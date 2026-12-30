@@ -21,7 +21,10 @@ export const ProjectCreateSchema = ProjectSchema.pick({
   name: true,
   description: true,
   condition: true,
-}).partial({ condition: true });
+}).partial({ condition: true }).extend({
+  /** A folder that exists already. Without it the project gets a new one. */
+  folder: z.string().optional(),
+});
 export type ProjectCreate = z.infer<typeof ProjectCreateSchema>;
 
 // id/createdAt/workspaceDir/sessionIds aren't updatable via the API (workspaceDir is set once at

@@ -1,0 +1,8 @@
+early mistake,rests on,where it shows,what it looks like,earliest test
+128 instead of 64 MACs per cycle,array.peak,roofline plot,the design seems to reach half its peak,TEST-007
+Write-after-read not checked,REQ-ARCH-011,large products with some bus delays,rare wrong results that move when timing changes,TEST-004
+Old data in the cache of the core,REQ-ARCH-016,final result check,right in the unit and wrong in the program,TEST-008
+Work started before commit,REQ-IFACE-002,after an exception or a mispredicted branch,a tile changes without a reason,TEST-003
+Partial sums lost at a buffer change,REQ-ARCH-007,K beyond one buffer,wrong only for deep products,TEST-004
+Baseline without the array,REQ-PPA-002,final report,a very large speed-up that proves little,TEST-009
+No disturbance in the jitter test,REQ-PPA-008,final report,no variation at all,TEST-011

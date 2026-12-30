@@ -15,6 +15,13 @@ export interface GitLogEntry {
   author: string;
 }
 
+export interface GitAbout {
+  branch: string;
+  name: string;
+  email: string;
+  remotes: Array<{ name: string; url: string }>;
+}
+
 export interface GitBlameLine {
   line: number;
   hash: string;
@@ -96,8 +103,11 @@ export class GitService {
     if (hasOwnGitDir) return;
 
     await this.git.init();
-    await this.git.addConfig('user.email', 'agent@workbench.local');
-    await this.git.addConfig('user.name', 'RTL Workbench');
+    // The records of the chats stay out of the history. The agents of the folder may go in.
+    await fs.mkdir(path.join(this.repoDir, '.git', 'info'), { recursive: true });
+    await fs.appendFile(path.join(this.repoDir, '.git', 'info', 'exclude'), '\n/.nailong/*\n!/.nailong/agents/\n');
+    await this.git.addConfig('user.email', 'agent@nailong.local');
+    await this.git.addConfig('user.name', 'Nailong');
 
     const entries = await fs.readdir(this.repoDir);
     if (entries.some((f) => f !== '.git')) {
@@ -119,6 +129,29 @@ export class GitService {
       if (!status.staged.includes(f)) entries.push({ path: f, status: 'deleted' });
     }
     return entries;
+  }
+
+  /** Looking at the settings must not make a repository, so a folder without one gives null. */
+  async about(): Promise<GitAbout | null> {
+    if (!await fs.access(path.join(this.repoDir, '.git')).then(() => true).catch(() => false)) return null;
+    const [branch, remotes, name, email] = await Promise.all([
+      this.git.raw(['branch', '--show-current']),
+      this.git.getRemotes(true),
+      this.git.raw(['config', '--get', 'user.name']).catch(() => ''),
+      this.git.raw(['config', '--get', 'user.email']).catch(() => ''),
+    ]);
+    return {
+      branch: branch.trim(),
+      name: name.trim(),
+      email: email.trim(),
+      // An address can hold a password or a token, which the page has no use for.
+      remotes: remotes.map((item) => ({ name: item.name, url: item.refs.fetch.replace(/\/\/[^/@]*@/, '//') })),
+    };
+  }
+
+  async setIdentity(name: string, email: string): Promise<void> {
+    await this.git.addConfig('user.name', name);
+    await this.git.addConfig('user.email', email);
   }
 
   async diff(filePath: string, staged: boolean): Promise<string> {

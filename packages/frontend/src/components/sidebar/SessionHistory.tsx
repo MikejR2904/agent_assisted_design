@@ -80,14 +80,14 @@ function SessionRow({ session, isActive, onSelect, onDelete, onRename }: Session
                 if (e.key === 'Enter') commitRename();
                 if (e.key === 'Escape') setIsEditing(false);
               }}
-              className="flex-1 min-w-0 bg-surface border border-accent/40 rounded px-1.5 py-0.5 text-[11px] font-mono text-white focus:outline-none"
+              className="flex-1 min-w-0 bg-surface border border-accent/40 rounded px-1.5 py-0.5 text-[11px] text-gray-100 focus:outline-none"
             />
             <button onClick={commitRename} className="text-success flex-shrink-0"><Check size={11} /></button>
             <button onClick={() => setIsEditing(false)} className="text-gray-500 flex-shrink-0"><X size={11} /></button>
           </div>
         ) : (
           <span className={clsx(
-            'text-[11px] font-mono truncate leading-tight',
+            'text-[11px] truncate leading-tight',
             isActive ? 'text-gray-200' : 'text-gray-400',
           )}>
             {session.title}
@@ -97,18 +97,18 @@ function SessionRow({ session, isActive, onSelect, onDelete, onRename }: Session
 
       {/* Meta row */}
       <div className="flex items-center gap-1.5 pl-[19px]">
-        <span className={clsx('text-[9px] font-mono px-1 rounded', badge.cls)}>
+        <span className={clsx('text-[11px] px-1 rounded', badge.cls)}>
           {badge.label}
         </span>
-        <span className={clsx('text-[9px] font-mono', GATE_COLORS[session.currentGate])}>
+        <span className={clsx('text-[11px]', GATE_COLORS[session.currentGate])}>
           {session.currentGate}
         </span>
         {session.totalTokens > 0 && (
-          <span className="text-[9px] text-gray-600 font-mono">
+          <span className="text-[11px] text-gray-600">
             {session.totalTokens > 999 ? `${Math.round(session.totalTokens / 1000)}k` : session.totalTokens}tok
           </span>
         )}
-        <span className="text-[9px] text-gray-700 font-mono ml-auto">
+        <span className="text-[11px] text-gray-700 ml-auto">
           {formatRelativeTime(session.updatedAt)}
         </span>
       </div>
@@ -128,7 +128,7 @@ function SessionRow({ session, isActive, onSelect, onDelete, onRename }: Session
           </button>
           {showDelete ? (
             <>
-              <button onClick={onDelete} className="p-1 text-error text-[9px] font-mono">del?</button>
+              <button onClick={onDelete} className="p-1 text-error text-[11px]">del?</button>
               <button onClick={() => setShowDelete(false)} className="p-1 text-gray-600"><X size={10} /></button>
             </>
           ) : (
@@ -157,7 +157,7 @@ function ConditionSelector() {
     <div className="relative px-3 py-2 border-b border-surface-overlay">
       <button
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between px-2 py-1.5 bg-surface rounded border border-surface-overlay text-[11px] font-mono text-gray-400 hover:border-gray-600 transition-colors"
+        className="w-full flex items-center justify-between px-2 py-1.5 bg-surface rounded border border-surface-overlay text-[11px] text-gray-400 hover:border-gray-600 transition-colors"
       >
         <span className="truncate text-gray-300">{meta.label}</span>
         <ChevronDown size={11} className="flex-shrink-0 text-gray-600" />
@@ -176,10 +176,10 @@ function ConditionSelector() {
                   activeCondition === c.id && 'bg-accent/5',
                 )}
               >
-                <p className={clsx('text-[11px] font-mono', activeCondition === c.id ? 'text-accent' : 'text-gray-300')}>
+                <p className={clsx('text-[11px]', activeCondition === c.id ? 'text-accent' : 'text-gray-300')}>
                   {c.label}
                 </p>
-                <p className="text-[9px] text-gray-600 mt-0.5">{c.description}</p>
+                <p className="text-[11px] text-gray-600 mt-0.5">{c.description}</p>
               </button>
             ))}
           </div>
@@ -203,10 +203,10 @@ export function SessionHistory() {
     <div className="flex flex-col h-full bg-surface-raised">
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-surface-overlay flex-shrink-0">
-        <span className="text-[10px] font-mono text-gray-500 uppercase tracking-wider">Sessions</span>
+        <span className="text-[11px] text-gray-500">Sessions</span>
         <button
           onClick={handleNew}
-          className="flex items-center gap-1 px-2 py-1 rounded bg-accent/15 hover:bg-accent/25 text-accent text-[10px] font-mono transition-colors"
+          className="flex items-center gap-1 px-2 py-1 rounded bg-accent/15 hover:bg-accent/25 text-accent text-[11px] transition-colors"
           title="New session"
         >
           <Plus size={11} />
@@ -222,7 +222,7 @@ export function SessionHistory() {
         {sessions.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-32 gap-2 opacity-40">
             <MessageSquare size={20} className="text-gray-600" />
-            <p className="text-[10px] text-gray-500 font-mono text-center">
+            <p className="text-[11px] text-gray-500 text-center">
               No sessions yet.<br />Send a message to start.
             </p>
           </div>

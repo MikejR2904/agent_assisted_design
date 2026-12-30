@@ -1,0 +1,57 @@
+# Set status to approved and approved_by to your name, or change the default first.
+- id: DEC-001
+  question: What is the baseline?
+  default: The same 8 x 8 array, fed through the data cache. Software on the core is kept for context only.
+  why: Then only the memory path and the scheduling differ.
+  otherwise: A speed-up cannot be credited to the scratchpad or the scoreboard.
+  severity: CRITICAL
+- id: DEC-002
+  question: What does the scoreboard track?
+  default: Every slot of both buffers, named directly by the instruction.
+  why: It keeps the claim of tracking single tiles. The 16 names of the proposal cannot reach all slots.
+  otherwise: 16 names for groups of tiles need less hardware and fewer instructions, but track groups.
+  severity: CRITICAL
+- id: DEC-003
+  question: Who converts INT32 sums to INT8?
+  default: STORE_TILE, by a rounding shift and a limit, with INT32 as an option.
+  why: INT32 results take four times the bus time.
+  otherwise: The bus limits the unit even for the best block shape.
+  severity: IMPORTANT
+- id: DEC-004
+  question: How do the core and the DMA engine see the same data?
+  default: Software keeps them in step. The hardware does not.
+  why: It matches the non-coherent scratchpad of the proposal.
+  otherwise: Hardware coherence is a project of its own.
+  severity: IMPORTANT
+- id: DEC-005
+  question: Where does it run?
+  default: Verilator for correctness and sizes up to 128, an FPGA board for larger sizes and jitter.
+  why: A 512 x 512 x 512 product takes at least 2.1 million cycles on the array and far more in software.
+  otherwise: Without a board, limit the sizes to 256 and drop the area numbers.
+  severity: CRITICAL
+- id: DEC-006
+  question: Which addresses and which software?
+  default: Physical addresses, bare metal, one program.
+  why: It avoids address translation in the DMA engine.
+  otherwise: Linux needs translation, page faults and saving of tile state.
+  severity: IMPORTANT
+- id: DEC-007
+  question: Is an area or energy benefit claimed?
+  default: Area and clock speed on the FPGA are reported. No energy claim is made.
+  why: The hypothesis names hardware simplicity.
+  otherwise: Without area numbers, drop that claim.
+  severity: IMPORTANT
+- id: DEC-008
+  question: Are the thresholds right?
+  default: The values h1.points, h2.ratio and h3.percent of values.yaml.
+  why: They have to be fixed before the first measurement.
+  otherwise: A threshold chosen after the results proves little.
+  severity: CRITICAL
+- id: DEC-009
+  question: Which part becomes a chip layout, and in which process?
+  default: The matrix unit without the core, in the open 130 nm process SKY130, up to a checked layout. No chip is ordered.
+  why: The process can be made, its files are public and it has memories of 4 KB with one read/write and one read port.
+  otherwise: ASAP7 is nearer to a modern process but cannot be made. A commercial process needs licences, and its files may not go to a model.
+  severity: CRITICAL
+  status: "approved"
+  approved_by: "David Michael"

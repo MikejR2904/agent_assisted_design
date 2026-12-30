@@ -3,6 +3,7 @@ import http from 'http';
 import path from 'path';
 import fs from 'fs';
 import { createApp } from './app';
+import { AgentChatEngine } from './agent-chat/AgentChatEngine';
 import { createWebSocketServer } from './websocket/WebSocketServer';
 import { createTerminalServer } from './websocket/TerminalServer';
 import { Orchestrator } from './orchestrator/Orchestrator';
@@ -109,7 +110,8 @@ async function main(): Promise<void> {
   // at the first one that responds — so if Express were also wired to handle every request
   // unconditionally, it would run a second time on top of a response Socket.IO already sent for
   // its own paths, corrupting it. Skip Express entirely for Socket.IO's own path prefix.
-  const app = createApp(orchestrator);
+  const agentChat = new AgentChatEngine();
+  const app = createApp(orchestrator, agentChat);
   const socketIoPath = '/socket.io/';
   httpServer.on('request', (req, res) => {
     if (req.url?.startsWith(socketIoPath)) return;
@@ -119,7 +121,8 @@ async function main(): Promise<void> {
   createTerminalServer(httpServer);
   const configWatcher = startConfigHotReload();
 
-  httpServer.listen(PORT, () => {
+  // Files, git and the terminal have no login, so only this computer reaches them unless HOST says so.
+  httpServer.listen(PORT, process.env.HOST ?? 'localhost', () => {
     logger.info(`🚀 Backend running on http://localhost:${PORT}`);
     logger.info(`   Workspace root: ${WORKSPACE_ROOT}`);
     logger.info(`   Config root:    ${CONFIG_ROOT}`);
@@ -129,6 +132,7 @@ async function main(): Promise<void> {
   // Graceful shutdown
   const shutdown = async (signal: string): Promise<void> => {
     logger.info(`Received ${signal}, shutting down gracefully`);
+    agentChat.stop();
     await configService.destroy();
     await configWatcher.close();
     httpServer.close(() => {

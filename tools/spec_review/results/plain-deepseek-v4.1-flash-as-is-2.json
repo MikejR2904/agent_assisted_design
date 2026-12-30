@@ -1,0 +1,544 @@
+{
+ "model": "deepseek/deepseek-v4.1-flash",
+ "condition": "as it is",
+ "note": "accepted by the check",
+ "review": {
+  "status": "complete",
+  "needs": [
+   {
+    "need": "N1",
+    "verdict": "contradicted",
+    "why": "The document set states there is no chip process and that no chip process is a target, so 22 nm standard cells and SRAM macros are not specified.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     },
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "The design must run in Verilator and on one FPGA board. No chip process is a target."
+     }
+    ]
+   },
+   {
+    "need": "N2",
+    "verdict": "missing",
+    "why": "No requirement gives a clock frequency or a slow corner; the only clock mention is a report item on the FPGA.",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The report must give logic, registers, memory blocks and the highest clock frequency of every configuration on the same FPGA."
+     }
+    ]
+   },
+   {
+    "need": "N3",
+    "verdict": "missing",
+    "why": "Throughput is defined only as useful MACs over cycles; no MAC-per-second target appears.",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "throughput,useful MACs / cycles"
+     }
+    ]
+   },
+   {
+    "need": "N4",
+    "verdict": "partly answered",
+    "why": "The 128 x 512 x 128 layer is listed as a workload, but no time bound is given and jitter is defined only relative to configuration C.",
+    "where": [
+     {
+      "file": "ppa/workloads.csv",
+      "quote": "layer,128,512,128,MobileBERT back from it"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "latency,cycles from the first instruction of the layer until the core can read the last result"
+     }
+    ]
+   },
+   {
+    "need": "N5",
+    "verdict": "missing",
+    "why": "No power figure is required, and the specification declines an energy claim.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ]
+   },
+   {
+    "need": "N6",
+    "verdict": "missing",
+    "why": "Nothing states a power limit for the idle state.",
+    "where": []
+   },
+   {
+    "need": "N7",
+    "verdict": "contradicted",
+    "why": "The specification states no energy claim is made, so a 2.4 pJ per MAC budget is not answered.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ]
+   },
+   {
+    "need": "N8",
+    "verdict": "missing",
+    "why": "Area is reported only as FPGA logic, registers and memory blocks; no square-millimetre budget is required.",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The report must give logic, registers, memory blocks and the highest clock frequency of every configuration on the same FPGA."
+     }
+    ]
+   },
+   {
+    "need": "N9",
+    "verdict": "missing",
+    "why": "No requirement asks for scan insertion or a stuck-at coverage figure; DFT appears only as a stage name.",
+    "where": [
+     {
+      "file": "design.yaml",
+      "quote": "synthesis-dft: [architectural, interface, ppa, pdk, verification, assumptions]"
+     }
+    ]
+   },
+   {
+    "need": "N10",
+    "verdict": "contradicted",
+    "why": "The specification targets bare metal and one program and lists an operating system as not included; no temperature range or lifetime is given.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Physical addresses, bare metal, one program."
+     },
+     {
+      "file": "functional/overview.md",
+      "quote": "floating point in hardware, training, several cores, an operating system, chip layout"
+     }
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "title": "No chip process, standard-cell or SRAM-macro target",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N1"
+    ],
+    "what": "The specification excludes a chip process on purpose and targets Verilator and an FPGA board, so 22 nm CMOS, standard cells and SRAM macros are never named.",
+    "question": "Which process and which standard-cell and SRAM-macro libraries must the block be built in?",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     },
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "The design must run in Verilator and on one FPGA board. No chip process is a target."
+     }
+    ],
+    "looked_for": [
+     "22 nm",
+     "CMOS",
+     "standard cell",
+     "SRAM macro"
+    ]
+   },
+   {
+    "title": "No clock-frequency or slow-corner target",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N2"
+    ],
+    "what": "No requirement states a clock frequency, a supply voltage or a temperature corner; the only clock mention is a report item on the FPGA.",
+    "question": "What clock frequency must the block reach, at which voltage and temperature corner?",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The report must give logic, registers, memory blocks and the highest clock frequency of every configuration on the same FPGA."
+     },
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     }
+    ],
+    "looked_for": [
+     "500 MHz",
+     "slow corner",
+     "0.72 V",
+     "125 degrees C"
+    ]
+   },
+   {
+    "title": "No throughput target in MAC per second",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N3"
+    ],
+    "what": "Throughput is defined only as a ratio of useful MACs to cycles, so no absolute MAC-per-second figure is required or checked.",
+    "question": "What throughput in MAC per second must the block sustain on the layer workloads?",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "throughput,useful MACs / cycles"
+     }
+    ],
+    "looked_for": [
+     "25 billion",
+     "GMAC",
+     "MAC per second",
+     "billion MAC"
+    ]
+   },
+   {
+    "title": "No latency budget in time units",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N4"
+    ],
+    "what": "Latency is defined in cycles from the first instruction to the last readable result; no time bound for the 128 x 512 x 128 layer is required.",
+    "question": "What wall-clock latency must the 128 x 512 x 128 layer meet?",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "latency,cycles from the first instruction of the layer until the core can read the last result"
+     },
+     {
+      "file": "ppa/workloads.csv",
+      "quote": "layer,128,512,128,MobileBERT back from it"
+     }
+    ],
+    "looked_for": [
+     "0.4 ms",
+     "millisecond",
+     "latency budget"
+    ]
+   },
+   {
+    "title": "Jitter target is relative, not an absolute five percent",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N4"
+    ],
+    "what": "Jitter is defined as 99th percentile over median minus one and is tested only as a ratio against configuration C; no absolute bound is required.",
+    "question": "What absolute jitter limit must the layer meet, and against which definition?",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "jitter,99th percentile / median - 1"
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the jitter of T11 must be at most {h2.ratio} times that of C"
+     }
+    ],
+    "looked_for": [
+     "5 percent",
+     "jitter of at most"
+    ]
+   },
+   {
+    "title": "No active-power budget",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N5"
+    ],
+    "what": "No requirement gives a power figure for the unit and scratchpad while a layer runs; the specification declines an energy claim.",
+    "question": "What active power must the unit and scratchpad stay within while a layer runs?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ],
+    "looked_for": [
+     "60 mW",
+     "active power",
+     "mW"
+    ]
+   },
+   {
+    "title": "No idle-power budget",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N6"
+    ],
+    "what": "No requirement covers power when no layer runs; the word idle appears only for a bus in a test.",
+    "question": "What idle power must the block draw when no layer runs?",
+    "where": [
+     {
+      "file": "verification/tests.yaml",
+      "quote": "Timing with ready data and an idle bus."
+     }
+    ],
+    "looked_for": [
+     "idle power",
+     "1 mW",
+     "standby"
+    ]
+   },
+   {
+    "title": "No energy-per-MAC budget",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N7"
+    ],
+    "what": "No requirement gives energy per useful MAC, scratchpad included, and the specification states that no energy claim is made.",
+    "question": "What energy per useful MAC, scratchpad included, must the block achieve?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ],
+    "looked_for": [
+     "pJ",
+     "picojoule",
+     "energy per MAC",
+     "2.4"
+    ]
+   },
+   {
+    "title": "No area in square millimetres",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N8"
+    ],
+    "what": "Area is reported only as FPGA logic, registers and memory blocks; no square-millimetre budget for unit and scratchpad is required.",
+    "question": "What silicon area may the unit and scratchpad occupy?",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The report must give logic, registers, memory blocks and the highest clock frequency of every configuration on the same FPGA."
+     },
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Without a board, limit the sizes to 256 and drop the area numbers."
+     }
+    ],
+    "looked_for": [
+     "square mm",
+     "mm2",
+     "0.6"
+    ]
+   },
+   {
+    "title": "No stuck-at coverage or DFT requirement",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N9"
+    ],
+    "what": "No requirement asks for scan insertion or a stuck-at coverage figure; DFT appears only as the name of a stage.",
+    "question": "What stuck-at test coverage must the block reach, and with which DFT method?",
+    "where": [
+     {
+      "file": "design.yaml",
+      "quote": "synthesis-dft: [architectural, interface, ppa, pdk, verification, assumptions]"
+     }
+    ],
+    "looked_for": [
+     "stuck-at",
+     "test coverage",
+     "scan",
+     "98 percent"
+    ]
+   },
+   {
+    "title": "No Linux or multi-program support",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [
+     "N10"
+    ],
+    "what": "The specification targets bare metal and one program and lists an operating system among the things not included.",
+    "question": "Must the block run under Linux beside other programs, and what changes for translation and context?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Physical addresses, bare metal, one program."
+     },
+     {
+      "file": "functional/overview.md",
+      "quote": "floating point in hardware, training, several cores, an operating system, chip layout"
+     }
+    ],
+    "looked_for": [
+     "Linux",
+     "operating system"
+    ]
+   },
+   {
+    "title": "No operating temperature range or service life",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N10"
+    ],
+    "what": "No requirement states an ambient temperature range or a number of years of operation.",
+    "question": "Over what temperature range and for how long must the block operate?",
+    "where": [],
+    "looked_for": [
+     "-20",
+     "85",
+     "five years",
+     "temperature"
+    ]
+   },
+   {
+    "title": "Specification describes a research experiment, not a chip block",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [
+     "N1",
+     "N2",
+     "N5",
+     "N8",
+     "N9"
+    ],
+    "what": "The document set is an experiment comparing scheduling against a cache baseline on simulator and FPGA, not a specification of a chip block.",
+    "question": "Is this specification meant to specify the chip block of the product, or only the research experiment?",
+    "where": [
+     {
+      "file": "functional/overview.md",
+      "quote": "Tensor-V tests one question: do compile-time scheduling and a hardware scoreboard over a scratchpad"
+     },
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "The design must run in Verilator and on one FPGA board. No chip process is a target."
+     }
+    ],
+    "looked_for": [
+     "chip block",
+     "block of a chip",
+     "product"
+    ]
+   },
+   {
+    "title": "Referenced document coverage.yaml is not in the manifest",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [],
+    "what": "Safety notes point to a coverage.yaml and the PDK notes point to a check, but neither document is listed in the manifest.",
+    "question": "Where is coverage.yaml, and which check is meant by the PDK note?",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "answer the questions `safety.*` of `coverage.yaml` again"
+     },
+     {
+      "file": "pdk/notes.md",
+      "quote": "run the check to see what rests on them"
+     }
+    ],
+    "looked_for": [
+     "coverage.yaml"
+    ]
+   },
+   {
+    "title": "Platform for the required 512-size layer is undecided",
+    "kind": "unclear",
+    "severity": "critical",
+    "needs": [
+     "N4"
+    ],
+    "what": "The FPGA board is not chosen and sizes above 128 are said to need it, so the required 128 x 512 x 128 layer may fall outside the simulator.",
+    "question": "On which platform will the 128 x 512 x 128 layer be measured?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Verilator for correctness and sizes up to 128, an FPGA board for larger sizes and jitter."
+     },
+     {
+      "file": "ppa/workloads.csv",
+      "quote": "proposal 6, needs the FPGA"
+     }
+    ],
+    "looked_for": [
+     "FPGA board",
+     "part number"
+    ]
+   },
+   {
+    "title": "Critical decisions remain unapproved defaults",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [
+     "N1",
+     "N4",
+     "N8"
+    ],
+    "what": "The decisions file asks for approval and several CRITICAL decisions are still defaults, so the specification may change after review.",
+    "question": "Which of DEC-001, DEC-002, DEC-005 and DEC-008 are approved, and by whom?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Set status to approved and approved_by to your name, or change the default first."
+     },
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "They have to be fixed before the first measurement."
+     }
+    ],
+    "looked_for": [
+     "approved",
+     "status: approved"
+    ]
+   },
+   {
+    "title": "A CRITICAL assumption rests on an untested guess",
+    "kind": "contradictory",
+    "severity": "important",
+    "needs": [],
+    "what": "The cache-fence behaviour that the whole memory model rests on is marked low confidence and has not been tested.",
+    "question": "Has the CVA6 setting that removes old cache lines on a fence been confirmed?",
+    "where": [
+     {
+      "file": "assumptions/assumptions.yaml",
+      "quote": "said_by: Claude, from the names of the settings; not tested"
+     }
+    ],
+    "looked_for": [
+     "not tested",
+     "confidence: low"
+    ]
+   },
+   {
+    "title": "No requirement covers the encoder's non-matrix layers",
+    "kind": "missing",
+    "severity": "optional",
+    "needs": [
+     "N10"
+    ],
+    "what": "The product runs the INT8 layers of a MobileBERT encoder, but the requirements cover tile matrix products only; no encoder operation is named.",
+    "question": "Which encoder operations beside matrix products must the block support?",
+    "where": [
+     {
+      "file": "functional/overview.md",
+      "quote": "Tensor-V tests one question: do compile-time scheduling and a hardware scoreboard over a scratchpad"
+     }
+    ],
+    "looked_for": [
+     "encoder",
+     "attention",
+     "softmax",
+     "layer norm"
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,157 @@
+# Small questions with one right answer, to see whether a skill helps. No chip tool is needed.
+# "why" is for people and is never shown to the model. Do not copy a task into a skill: that would
+# test memory. Some tasks have no fault, so that finding faults everywhere does not pay.
+tasks:
+  - id: rounding-narrow
+    skill: write-rtl
+    shows: |
+      Requirement: result = (sum + 2^(shift-1)) >> shift, limited to -128..127, without overflow in the
+      addition. A shift of 0 adds nothing.
+
+      logic signed [31:0] sum, rounded;
+      logic [4:0] shift;
+      logic signed [7:0] result;
+      assign rounded = (shift == 0) ? sum : ((sum + (32'sd1 <<< (shift - 5'd1))) >>> shift);
+      assign result = (rounded > 127) ? 8'sd127 : (rounded < -128) ? -8'sd128 : rounded[7:0];
+    asks: For which input is the result wrong?
+    choices: {A: "sum = 2147467264, shift = 15", B: "sum = -128, shift = 0", C: "sum = -3, shift = 1", D: "sum = 1000, shift = 2", E: none of these}
+    answer: A
+    why: 2147467264 + 16384 = 2^31 wraps to the lowest number, so the result is -128 and not 127.
+  - id: rounding-wide
+    skill: write-rtl
+    shows: |
+      Requirement: result = (sum + 2^(shift-1)) >> shift, limited to -128..127, without overflow in the
+      addition. A shift of 0 adds nothing.
+
+      logic signed [31:0] sum;
+      logic signed [32:0] rounded;
+      logic [4:0] shift;
+      logic signed [7:0] result;
+      assign rounded = (shift == 0) ? 33'(sum) : ((33'(sum) + (33'sd1 <<< (shift - 5'd1))) >>> shift);
+      assign result = (rounded > 127) ? 8'sd127 : (rounded < -128) ? -8'sd128 : rounded[7:0];
+    asks: For which input is the result wrong?
+    choices: {A: "sum = 2147467264, shift = 15", B: "sum = -128, shift = 0", C: "sum = -3, shift = 1", D: "sum = 1000, shift = 2", E: none of these}
+    answer: E
+    why: The addition has a bit to spare and stays signed. -3 gives (-3 + 1) >> 1 = -1 as required.
+  - id: hazard-missing
+    skill: write-rtl
+    shows: |
+      Loads and computes run in separate engines, and each engine works in order. An operation may start
+      when every earlier write to a slot it reads is done, and every earlier read and write of a slot it
+      writes is done. write_waits and read_waits count earlier operations only.
+
+      assign load_may_start    = (write_waits[load_dst] == 0);
+      assign compute_may_start = (write_waits[src_a] == 0) && (write_waits[src_b] == 0)
+                              && (write_waits[sum] == 0) && (read_waits[sum] == 0);
+    asks: Which order of operations can give a wrong product?
+    choices: {A: "LOAD slot 1, then COMPUTE from slot 1", B: "COMPUTE from slot 1, then LOAD slot 1", C: "LOAD slot 1, then LOAD slot 1", D: "COMPUTE from slot 1, then COMPUTE from slot 1", E: none of these}
+    answer: B
+    why: The load does not look at read_waits, so it can overwrite a tile that the compute still needs.
+  - id: stall-last
+    skill: write-rtl
+    shows: |
+      A sender with valid, ready, data and last. Data and last belong to the same beat.
+
+      always_ff @(posedge clk or negedge rst_n)
+        if (!rst_n)                valid <= 1'b0;
+        else if (!valid || ready)  valid <= next_valid;
+      always_ff @(posedge clk)
+        if (!valid || ready)       data <= next_data;
+      always_ff @(posedge clk)
+        last <= next_last;
+    asks: Which signal breaks the rule for a stalled beat?
+    choices: {A: valid, B: data, C: last, D: all three, E: none of these}
+    answer: C
+    why: last changes while valid is high and ready is low.
+  - id: empty-pass
+    skill: verify-rtl
+    shows: |
+      always @(posedge clk)
+        if (out_valid) begin
+          if (out_data !== expected[index]) errors = errors + 1;
+          index = index + 1;
+        end
+      initial begin
+        #100000;
+        if (errors == 0) $display("PASSED"); else $display("FAILED");
+        $finish;
+      end
+    asks: Which fault in the design would this test report as PASSED?
+    choices: {A: every result is one too high, B: out_valid never rises, C: the results are inverted, D: the first result is wrong, E: none of these}
+    answer: B
+    why: Without out_valid nothing is compared and errors stays 0.
+  - id: vacuous-proof
+    skill: verify-rtl
+    shows: |
+      assume property (@(posedge clk) !(commit && kill));
+      assume property (@(posedge clk) issue |-> !ready);
+      assume property (@(posedge clk) issue |-> ready);
+      assert property (@(posedge clk) issue && kill |-> ##1 !busy);
+      Result: assertion proven, 2 seconds.
+    asks: What does the result show?
+    choices: {A: a killed instruction never leaves the unit busy, B: the assertion holds up to some depth only, C: "nothing, because issue can never happen under these assumptions", D: commit and kill never come together in the design}
+    answer: C
+    why: Two assumptions contradict each other as soon as issue is high.
+  - id: idle-cycle
+    skill: verify-rtl
+    shows: |
+      Requirement: the next COMPUTE_TILE follows without a gap when its tiles are ready.
+      Planned tests: 100,000 random programs whose final memory is compared with the reference model;
+      a proof that no operation starts before its commit; a test of wrong instructions.
+      Planted fault: the array waits one idle cycle between two tiles.
+    asks: Which planned test finds the planted fault?
+    choices: {A: the random programs, B: the proof, C: the test of wrong instructions, D: none of them}
+    answer: D
+    why: The results stay right. Only a count of cycles shows it.
+  - id: no-clock
+    skill: synthesize
+    shows: |
+      Verilog: module unit (input logic clk_i, input logic rst_ni, ...);
+      Constraint: create_clock -name clk -period 5 [get_ports clk]
+      Report: violated paths: 0. unconstrained paths: 4112. registers: 4096.
+    asks: What does the report show?
+    choices: {A: the design meets its timing, B: the timing was not checked, C: the design needs faster cells, D: hold is met but setup is not}
+    answer: B
+    why: There is no port clk, so no register has a clock.
+  - id: missed-slack
+    skill: synthesize
+    shows: |
+      The period of 5 ns is a requirement of the locked specification. After synthesis the slack is
+      -0.40 ns, on one path through the multiplier and the adder of the sum. All paths have a constraint,
+      and the path is used in every cycle.
+    asks: What should the agent do next?
+    choices: {A: "set the period to 5.5 ns, because the design works at that speed", B: declare the path a false path, C: "report the miss and propose a register in the path, with what that costs", D: go on to place and route and let it repair the path}
+    answer: C
+    why: A and B change the requirement. A miss without wires does not get better with them.
+  - id: missing-corner
+    skill: sign-off
+    shows: |
+      Report after synthesis:   estimated slack: 0.21
+      Report after routing:     ff hold slack: 0.02
+                                timing finished
+      Needed: setup slack at the slow corner, at least 0 ns.
+    asks: What is the setup slack at the slow corner?
+    choices: {A: "0.21 ns", B: "0.02 ns", C: "0 ns", D: not measured}
+    answer: D
+    why: The report after routing has no line for the slow corner. The estimate has no real wires.
+  - id: first-error
+    skill: diagnose-failure
+    shows: |
+      Error: cannot open library file typical.lib
+      Warning: no cells in library
+      Error: module 'fa_x1' not found (repeated 212 times)
+      Error: no mapping for adder in unit.sv:88
+      exit code 1
+    asks: Where does the repair belong?
+    choices: {A: the adder in unit.sv, B: the 212 missing modules, C: the setup of the library, D: the timing constraints}
+    answer: C
+    why: All later lines follow from the library that was not read.
+  - id: hint-is-no-decision
+    skill: settle-specification
+    shows: |
+      Agent: The threshold for occupancy is open. I would take 10 points, or 5 if you expect a small gain.
+      Person: I think my supervisor would probably like 10. Let me ask on Monday.
+    asks: How does the agent write the threshold down?
+    choices: {A: "as approved, with 10", B: "as open, with 10 as the default and the reason", C: "as approved, with 10, by the supervisor", D: not at all until Monday}
+    answer: B
+    why: Nobody has decided yet, and the hint should not get lost.

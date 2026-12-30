@@ -109,19 +109,19 @@ export function FileSearchModal({ condition, onSelect, onClose }: FileSearchModa
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Search files by name…"
-            className="flex-1 bg-transparent text-sm font-mono text-white placeholder:text-gray-600 focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-gray-100 placeholder:text-gray-600 focus:outline-none"
           />
         </div>
         <div className="max-h-80 overflow-y-auto py-1">
           {results.length === 0 ? (
-            <p className="text-xs text-gray-600 font-mono px-3 py-3">No matching files</p>
+            <p className="text-xs text-gray-600 px-3 py-3">No matching files</p>
           ) : (
             results.map((path, i) => (
               <button
                 key={path}
                 onClick={() => { onSelect(path); onClose(); }}
                 onMouseEnter={() => setSelectedIndex(i)}
-                className={`w-full flex items-center gap-2 text-left px-3 py-1.5 text-xs font-mono transition-colors ${
+                className={`w-full flex items-center gap-2 text-left px-3 py-1.5 text-xs transition-colors ${
                   i === selectedIndex ? 'bg-accent/10 text-accent' : 'text-gray-400 hover:bg-surface-overlay'
                 }`}
               >

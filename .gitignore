@@ -28,6 +28,7 @@ __pycache__/
 .agent-runtime/
 .agent-orchestrations/
 .agent-telemetry/
+.nailong/
 .agent-audit-logs/
 .agent-tool-results/
 .agent-project-state/

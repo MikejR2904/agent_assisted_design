@@ -1,0 +1,11 @@
+flowchart TD
+    TensorC[TensorC] -->|custom-0 program| Core[CVA6 core]
+    Core -->|CV-X-IF| Queues[Issue queues]
+    Queues --> Scoreboard[Scoreboard]
+    Scoreboard --> DMA[DMA engine]
+    Scoreboard --> Array[8 x 8 array]
+    Core --> Cache[Data cache]
+    Cache --> Bus[Memory bus]
+    DMA --> Bus
+    DMA <--> Scratchpad[Scratchpad, two buffers]
+    Array <--> Scratchpad

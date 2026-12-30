@@ -5,9 +5,8 @@ import { FileService } from '../tools/FileService';
 import { parseVerilatorOutput } from '../utils/verilatorParser';
 import { logger } from '../utils/logger';
 import { ConfigManager } from '../config/ConfigManager';
+import { workspaceDir } from '../services/workspaceDirs';
 
-const { paths } = ConfigManager.getInstance().get();
-const WORKSPACE_ROOT = paths.workspaceRoot ?? path.resolve(process.cwd(), '../../workspaces');
 const LINT_TIMEOUT_MS = 15000;
 
 interface LintResult {
@@ -56,7 +55,7 @@ export function lintRouter(): Router {
         return res.json({ diagnostics: [], toolAvailable: true });
       }
 
-      const conditionDir = path.join(WORKSPACE_ROOT, `condition_${condition ?? 'agent-assisted'}`);
+      const conditionDir = workspaceDir(condition);
       const fileService = new FileService(conditionDir);
       const absoluteFile = fileService.resolve(filePath);
 

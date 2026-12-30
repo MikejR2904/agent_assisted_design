@@ -1,0 +1,17 @@
+- id: REQ-PDK-001
+  text: The design must run in Verilator and on one FPGA board. That is where it is tested and measured.
+  source: proposed; the proposal names no platform
+  decided_by: [DEC-005]
+  tests: [TEST-011]
+- id: REQ-PDK-002
+  text: The memories of the scratchpad must be inferred as block memory with one read and one write port each.
+  source: proposed
+  depends_on: [REQ-ARCH-006]
+  decided_by: [DEC-005]
+  tests: [TEST-011]
+- id: REQ-PDK-003
+  text: The matrix unit must also go through synthesis, layout and layout checks in a chip process, from the same Verilog. Only the memories may be exchanged.
+  source: the thesis covers all steps of chip design
+  depends_on: [REQ-PDK-001]
+  decided_by: [DEC-009]
+  tests: [TEST-012]

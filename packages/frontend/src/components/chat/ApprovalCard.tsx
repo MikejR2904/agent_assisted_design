@@ -51,7 +51,7 @@ export function ApprovalCard({ request }: ApprovalCardProps) {
       <div className="flex items-center justify-between px-4 py-2.5 bg-accent/10 border-b border-accent/20">
         <div className="flex items-center gap-2">
           <Brain size={14} className="text-accent" />
-          <span className="text-sm font-mono text-accent">
+          <span className="text-sm text-accent">
             {agent?.name ?? 'Agent'}
           </span>
           <span className="text-xs text-gray-500">
@@ -72,16 +72,16 @@ export function ApprovalCard({ request }: ApprovalCardProps) {
           <Terminal size={13} className="text-gray-400 mt-0.5 flex-shrink-0" />
           {isEditing ? (
             <div className="flex-1">
-              <div className="text-xs text-gray-500 mb-1 font-mono">{request.command}</div>
+              <div className="text-xs text-gray-500 mb-1">{request.command}</div>
               <textarea
                 value={editedArgs}
                 onChange={(e) => setEditedArgs(e.target.value)}
-                className="w-full bg-surface text-white text-xs font-mono p-2 rounded border border-accent/40 focus:outline-none focus:border-accent resize-none"
+                className="w-full bg-surface text-gray-100 text-xs p-2 rounded border border-accent/40 focus:outline-none focus:border-accent resize-none"
                 rows={3}
               />
             </div>
           ) : (
-            <code className="text-xs font-mono text-green-400 break-all">
+            <code className="text-xs text-green-400 break-all">
               {request.command} {request.args.join(' ')}
             </code>
           )}
@@ -116,7 +116,7 @@ export function ApprovalCard({ request }: ApprovalCardProps) {
             'flex items-center gap-1.5 px-3 py-1.5 border rounded text-xs font-medium transition-colors',
             isEditing
               ? 'bg-warning/20 text-warning border-warning/30 hover:bg-warning/30'
-              : 'bg-surface-overlay text-gray-400 border-surface-overlay hover:text-white',
+              : 'bg-surface-overlay text-gray-400 border-surface-overlay hover:text-gray-100',
           )}
         >
           <Edit3 size={13} />

@@ -89,7 +89,7 @@ export function TelemetryPanel() {
   return (
     <div className="flex flex-col h-full bg-surface-raised border-l border-surface-overlay overflow-y-auto">
       <div className="px-4 py-3 border-b border-surface-overlay flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm font-mono text-gray-300">
+        <div className="flex items-center gap-2 text-sm text-gray-300">
           <Activity size={14} className="text-accent" />
           Telemetry
         </div>
@@ -119,7 +119,7 @@ export function TelemetryPanel() {
               return (
                 <div key={agentId} className="flex justify-between text-xs">
                   <span className="text-gray-400 truncate">{agent?.name ?? agentId.slice(0, 8)}</span>
-                  <span className="text-gray-300 font-mono">{(tokens.input + tokens.output).toLocaleString()}</span>
+                  <span className="text-gray-300">{(tokens.input + tokens.output).toLocaleString()}</span>
                 </div>
               );
             })}
@@ -147,9 +147,9 @@ export function TelemetryPanel() {
             <div key={tool} className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className={clsx('w-2 h-2 rounded-full', statusDots[edaStatus[tool]])} />
-                <span className="text-xs text-gray-400 font-mono">{tool}</span>
+                <span className="text-xs text-gray-400">{tool}</span>
               </div>
-              <span className={clsx('text-xs font-mono', statusColors[edaStatus[tool]])}>
+              <span className={clsx('text-xs', statusColors[edaStatus[tool]])}>
                 {edaStatus[tool]}
               </span>
             </div>
@@ -234,7 +234,7 @@ export function TelemetryPanel() {
           </div>
           <div className="mt-3 space-y-1">
             {runtimeEvents.slice(-5).reverse().map((event) => (
-              <div key={event.event_id} className="text-xs font-mono text-gray-500 truncate" title={event.event_type}>
+              <div key={event.event_id} className="text-xs text-gray-500 truncate" title={event.event_type}>
                 <span className={event.severity === 'error' ? 'text-error' : 'text-gray-400'}>{event.sequence}</span>
                 {' '}{event.event_type} · {event.status}
               </div>
@@ -266,7 +266,7 @@ export function TelemetryPanel() {
 function Section({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="px-4 py-3 border-b border-surface-overlay">
-      <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-3 font-mono uppercase tracking-wider">
+      <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-3">
         {icon}
         {title}
       </div>
@@ -279,7 +279,7 @@ function TokenRow({ label, value, color, bold }: { label: string; value: number;
   return (
     <div className="flex justify-between items-center">
       <span className="text-xs text-gray-400">{label}</span>
-      <span className={clsx('text-xs font-mono', color, bold && 'font-bold')}>
+      <span className={clsx('text-xs', color, bold && 'font-bold')}>
         {value.toLocaleString()}
       </span>
     </div>
@@ -290,7 +290,7 @@ function StatRow({ label, value, color }: { label: string; value: string | numbe
   return (
     <div className="flex justify-between items-center">
       <span className="text-xs text-gray-400">{label}</span>
-      <span className={clsx('text-xs font-mono', color ?? 'text-gray-300')}>{value}</span>
+      <span className={clsx('text-xs', color ?? 'text-gray-300')}>{value}</span>
     </div>
   );
 }

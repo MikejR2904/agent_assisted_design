@@ -1,0 +1,633 @@
+name: Tensor-V
+version: 0.1.0
+documents:
+- id: design
+  category: functional
+  path: design.yaml
+  sha256: c3a3ed9329329de567beac4dac75fc914f943886adc123c27eb3d55383f213fe
+- id: values
+  category: functional
+  path: values.yaml
+  sha256: ef650c1e970772cee4c82bf59dfbe56fa94e1bf0b4b5e57a61393432f8635412
+- id: coverage
+  category: assumptions
+  path: coverage.yaml
+  sha256: 316595c0967c74adec3e70ee9d322ad19bd860f729869562bf8a386cb9f213e1
+- id: functional-overview
+  category: functional
+  path: functional/overview.md
+  sha256: e778be74acae86c80ae917b47fc52e971deab04d627e4f2d1ebd4bd035c6c27a
+- id: functional-requirements
+  category: functional
+  path: functional/requirements.yaml
+  sha256: cb8b48610b0e123f52fc3820561da51ea38921ea8a4830109c04b479975b1b0a
+- id: architectural-requirements
+  category: architectural
+  path: architectural/requirements.yaml
+  sha256: 856cbd9b77ae6ded33c5ed7389168f3f76cfffefc6bb29e203d08e6737c0614e
+- id: block-diagram
+  category: architectural
+  path: architectural/block-diagram.mmd
+  sha256: 22dcd04fccbfe13e8fca81b8dfc5093cda50d35d3f93074ee630bb264662f9ce
+- id: capacity
+  category: architectural
+  path: architectural/capacity.csv
+  sha256: 31ba9ece87dcab598b25dd7881ae391b0561de0f85c3e052c2c5a2a73d8a671e
+- id: architectural-notes
+  category: architectural
+  path: architectural/notes.md
+  sha256: 6d7de3cebd77c22e61040ca3bbb266567ec81256815d30ee8968514fd0f01a7f
+- id: interface-requirements
+  category: interface
+  path: interface/requirements.yaml
+  sha256: 5b31eb4dff6ff2c83d8d7026ca833b768a1eb8b7c1675ca05bf81dcdda3d3fe2
+- id: instructions
+  category: interface
+  path: interface/instructions.csv
+  sha256: ecae4bfec28b47d43fd431bd83abe1989eb1b048b7647c2709c740184254e795
+- id: errors
+  category: interface
+  path: interface/errors.csv
+  sha256: d9b1781ee421d7f8f4f84683f1dd9ec9fdbf71e2d89be9db091ef299fc9099d2
+- id: ppa-requirements
+  category: ppa
+  path: ppa/requirements.yaml
+  sha256: 1086635205c84b74fbc350b5c01538c95a2c94187ab0a0f66e5611b04c73ed35
+- id: configurations
+  category: ppa
+  path: ppa/configurations.csv
+  sha256: 81732f4d6d320653124e126fe116433a5bfab9827076ec3184c8442d3fbb2b0b
+- id: metrics
+  category: ppa
+  path: ppa/metrics.csv
+  sha256: dbbf8dbfc8856405afb2b76bb8c5589aa653fb026850d4c9fc4d894cbb69a8e2
+- id: workloads
+  category: ppa
+  path: ppa/workloads.csv
+  sha256: 9110980fa55bb5d4c9c9a0d7e424c2b66c17780baee40bd2213aeda0740230a3
+- id: pdk-requirements
+  category: pdk
+  path: pdk/requirements.yaml
+  sha256: 529709e98341a53b784f7f0120debd752ec5357bf365778a71872afb8d059cee
+- id: pdk-notes
+  category: pdk
+  path: pdk/notes.md
+  sha256: 503459535f9ab97be66e00ac5366d238150fcb556b8ad05ebe059f39f6ea2e45
+- id: verification-requirements
+  category: verification
+  path: verification/requirements.yaml
+  sha256: 20460731dd0450830e23ceec32041620ba2ff1fe7df911ca03508c3a06b1f48c
+- id: tests
+  category: verification
+  path: verification/tests.yaml
+  sha256: 2ac1fcaf208988bf0ac7d8e54d16518ee61787f0bc68f1fcf29ca3d1c7139200
+- id: early-mistakes
+  category: verification
+  path: verification/early-mistakes.csv
+  sha256: a566c01e8360daffe1e893bc324b767edc8a2a33d882bbda63c5a56fae93b1b6
+- id: order-of-work
+  category: verification
+  path: verification/order-of-work.csv
+  sha256: 9882c8fc4b9a26270c13e63fa257c68a999a74b805898208e7e0cf335914e9f1
+- id: safety-notes
+  category: safety-security
+  path: safety-security/notes.md
+  sha256: 622b0d3323a827e4fdaa4a46690bd7195e5ba69771dee6ee257af74843b21e96
+- id: decisions
+  category: assumptions
+  path: assumptions/decisions.yaml
+  sha256: 2e57ec51d75d0f670a65a11e4a3c61b577564d978786a067111ea84fa41843ef
+- id: assumptions
+  category: assumptions
+  path: assumptions/assumptions.yaml
+  sha256: 40cf3cca425f315a6a5bf2a508047acb07b858a580f013103d76648b390f5865
+- id: proposal-conflicts
+  category: assumptions
+  path: assumptions/proposal-conflicts.csv
+  sha256: 7bf60c45a865f7437c8a8f2b072131786df6ed3635de98347ff1f995ac9b1da2
+requirements:
+- id: REQ-FUNC-001
+  category: functional
+  text: The unit must multiply INT8 matrices and add the products in INT32, exactly, for a K of at most
+    131,071.
+  tests:
+  - TEST-002
+  - TEST-004
+  rests_on:
+  - array.max_k
+- id: REQ-FUNC-002
+  category: functional
+  text: An INT8 result must be (sum + 2^(shift - 1)) >> shift, limited to -128 to 127, without overflow
+    in the addition. A shift of 0 adds nothing.
+  tests:
+  - TEST-002
+  rests_on:
+  - DEC-003
+  - result.least
+  - result.most
+- id: REQ-FUNC-003
+  category: functional
+  text: Each instruction must act as interface/instructions.csv says.
+  tests:
+  - TEST-001
+  - TEST-004
+  rests_on: []
+- id: REQ-FUNC-004
+  category: functional
+  text: A configuration value must apply to later operations only, also while earlier ones wait.
+  tests:
+  - TEST-004
+  rests_on:
+  - REQ-FUNC-003
+- id: REQ-FUNC-005
+  category: functional
+  text: A tile operation is complete when its result can be seen by every later tile operation. FENCE_TILE
+    must return only when all earlier ones are complete.
+  tests:
+  - TEST-003
+  - TEST-004
+  rests_on:
+  - REQ-FUNC-003
+- id: REQ-FUNC-006
+  category: functional
+  text: TensorC must accept INT8 inputs with INT32 sums and refuse every other type for this target with
+    a message that names the type.
+  tests:
+  - TEST-006
+  rests_on: []
+- id: REQ-FUNC-007
+  category: functional
+  text: TensorC must split every M x K x N product with sizes of at most 512 into tiles, including edges
+    that do not fill a tile.
+  tests:
+  - TEST-006
+  rests_on:
+  - shape.max
+- id: REQ-FUNC-008
+  category: functional
+  text: TensorC must never plan more than 96 input slots and 8 sum slots in a buffer.
+  tests:
+  - TEST-006
+  rests_on:
+  - REQ-ARCH-005
+  - spm.input_slots
+  - spm.sum_slots
+- id: REQ-FUNC-009
+  category: functional
+  text: TensorC must emit exactly the instructions of interface/instructions.csv.
+  tests:
+  - TEST-006
+  rests_on:
+  - REQ-FUNC-003
+- id: REQ-FUNC-010
+  category: functional
+  text: TensorC must offer two orders. One loads, computes and stores block by block. The other loads
+    the next block while the array works on this one.
+  tests:
+  - TEST-006
+  rests_on: []
+- id: REQ-FUNC-011
+  category: functional
+  text: When the hazard checks are off, TensorC must insert FENCE_TILE wherever a hazard could occur.
+  tests:
+  - TEST-006
+  rests_on:
+  - REQ-ARCH-013
+  - REQ-FUNC-005
+- id: REQ-FUNC-012
+  category: functional
+  text: TensorC must insert FENCE_TILE between a load and a store whose addresses overlap.
+  tests:
+  - TEST-006
+  rests_on:
+  - REQ-ARCH-009
+- id: REQ-FUNC-013
+  category: functional
+  text: The same source and settings must give the same program each time.
+  tests:
+  - TEST-006
+  rests_on: []
+- id: REQ-FUNC-014
+  category: functional
+  text: After reset every slot must be free, the queues empty, the error status 0 and the hazard checks
+    on. The contents of the slots are undefined.
+  tests:
+  - TEST-003
+  rests_on: []
+- id: REQ-ARCH-001
+  category: architectural
+  text: The array must have 8 x 8 cells and do 64 multiply-accumulates per cycle when full.
+  tests:
+  - TEST-002
+  - TEST-007
+  rests_on:
+  - array.side
+  - array.peak
+- id: REQ-ARCH-002
+  category: architectural
+  text: One COMPUTE_TILE must occupy the array for 8 cycles. The next must follow without a gap when its
+    tiles are ready.
+  tests:
+  - TEST-007
+  rests_on:
+  - REQ-ARCH-001
+  - array.compute_cycles
+- id: REQ-ARCH-003
+  category: architectural
+  text: The next weights must be loadable while the current ones are in use, so that changing weights
+    costs no array cycle.
+  tests:
+  - TEST-007
+  rests_on:
+  - REQ-ARCH-002
+- id: REQ-ARCH-004
+  category: architectural
+  text: The base core must be CVA6 as RV64GC, the same in every configuration.
+  tests:
+  - TEST-009
+  rests_on: []
+- id: REQ-ARCH-005
+  category: architectural
+  text: The scratchpad must hold 16,384 bytes in 2 buffers, each with 96 input slots and 8 sum slots.
+  tests:
+  - TEST-002
+  rests_on:
+  - spm.bytes
+  - spm.buffers
+  - spm.input_slots
+  - spm.sum_slots
+- id: REQ-ARCH-006
+  category: architectural
+  text: In one cycle the scratchpad must serve one input row, one weight row, one row of sums read, one
+    row of sums written, and one DMA transfer to the other buffer.
+  tests:
+  - TEST-007
+  rests_on:
+  - REQ-ARCH-002
+  - REQ-ARCH-005
+- id: REQ-ARCH-007
+  category: architectural
+  text: Input and sum buffers must be chosen separately, so that partial sums stay in place when the input
+    buffer changes.
+  tests:
+  - TEST-004
+  rests_on:
+  - REQ-ARCH-005
+- id: REQ-ARCH-008
+  category: architectural
+  text: The DMA engine must have its own port to the memory bus and use physical addresses.
+  tests:
+  - TEST-003
+  rests_on:
+  - DEC-006
+  - ASM-001
+- id: REQ-ARCH-009
+  category: architectural
+  text: Loads must run in program order among themselves, and stores too. A load and a store may overtake
+    each other.
+  tests:
+  - TEST-004
+  rests_on:
+  - REQ-ARCH-008
+- id: REQ-ARCH-010
+  category: architectural
+  text: For each of the 208 slots the scoreboard must record whether a write waits and how many reads
+    wait.
+  tests:
+  - TEST-003
+  rests_on:
+  - scoreboard.slots
+- id: REQ-ARCH-011
+  category: architectural
+  text: An operation must start only when every earlier write to a slot it reads is done, and every earlier
+    read and write of a slot it writes is done.
+  tests:
+  - TEST-003
+  - TEST-004
+  - TEST-010
+  rests_on:
+  - REQ-ARCH-010
+- id: REQ-ARCH-012
+  category: architectural
+  text: An operation must wait only for earlier ones. Two operations without a shared slot that use different
+    units must be able to overlap.
+  tests:
+  - TEST-003
+  - TEST-007
+  rests_on:
+  - REQ-ARCH-010
+- id: REQ-ARCH-013
+  category: architectural
+  text: A switch must turn the hazard checks off.
+  tests:
+  - TEST-004
+  rests_on:
+  - REQ-ARCH-011
+- id: REQ-ARCH-014
+  category: architectural
+  text: A waiting operation must not stop the core. The core must wait only when a queue of 8 operations
+    is full or at FENCE_TILE.
+  tests:
+  - TEST-007
+  rests_on:
+  - queue.depth
+- id: REQ-ARCH-015
+  category: architectural
+  text: Before a load, all earlier writes of the core to that memory must have left its write buffer.
+  tests:
+  - TEST-008
+  rests_on:
+  - DEC-004
+- id: REQ-ARCH-016
+  category: architectural
+  text: After a store and a FENCE_TILE, the core must not read an old value from its data cache.
+  tests:
+  - TEST-008
+  - TEST-010
+  rests_on:
+  - DEC-004
+  - ASM-002
+- id: REQ-ARCH-017
+  category: architectural
+  text: The unit must use the clock and the reset of the core.
+  tests:
+  - TEST-009
+  rests_on: []
+- id: REQ-ARCH-018
+  category: architectural
+  text: The unit must count cycles in which the array works, in which an operation waits for a slot, in
+    which the bus moves tiles, and in which the core waits for a queue.
+  tests:
+  - TEST-007
+  rests_on: []
+- id: REQ-IFACE-001
+  category: interface
+  text: The unit must connect through CV-X-IF and use only its issue, commit and result parts.
+  tests:
+  - TEST-003
+  rests_on:
+  - ASM-001
+- id: REQ-IFACE-002
+  category: interface
+  text: No tile operation may start before the core commits it. A killed one must leave no trace.
+  tests:
+  - TEST-003
+  - TEST-005
+  - TEST-010
+  rests_on:
+  - REQ-IFACE-001
+- id: REQ-IFACE-003
+  category: interface
+  text: Every accepted and committed instruction must return exactly one result. For all but FENCE_TILE
+    this must happen when it enters its queue.
+  tests:
+  - TEST-003
+  rests_on:
+  - REQ-IFACE-001
+  - ASM-003
+- id: REQ-IFACE-004
+  category: interface
+  text: An instruction with an unknown funct7 must be refused, so that the core raises an illegal instruction.
+  tests:
+  - TEST-005
+  rests_on:
+  - REQ-IFACE-001
+- id: REQ-IFACE-005
+  category: interface
+  text: Rows and columns must lie between 1 and 8. Values outside them must not be read from or written
+    to memory. The rest of a loaded tile must become 0.
+  tests:
+  - TEST-004
+  rests_on:
+  - array.side
+- id: REQ-IFACE-006
+  category: interface
+  text: An input slot above 95, a size outside its limits, or an INT32 store to an address that is no
+    multiple of 4 must set the error status and change no memory.
+  tests:
+  - TEST-005
+  rests_on:
+  - REQ-IFACE-005
+  - spm.last_input_slot
+  - result.int32_bytes
+- id: REQ-IFACE-007
+  category: interface
+  text: A bus error must set the error status. No later store may change memory until FENCE_TILE has returned
+    the status.
+  tests:
+  - TEST-005
+  rests_on:
+  - REQ-FUNC-005
+- id: REQ-IFACE-008
+  category: interface
+  text: The port to memory must be an AXI4 master of 64 bits and move one transfer per cycle when memory
+    is ready.
+  tests:
+  - TEST-007
+  rests_on:
+  - REQ-ARCH-008
+  - bus.bits
+- id: REQ-PPA-001
+  category: ppa
+  text: Every configuration of ppa/configurations.csv must be measured on the workloads of ppa/workloads.csv.
+  tests:
+  - TEST-009
+  rests_on:
+  - DEC-001
+- id: REQ-PPA-002
+  category: ppa
+  text: All configurations must share core, bus width, memory delay and clock. All but S must share the
+    array.
+  tests:
+  - TEST-009
+  rests_on:
+  - REQ-ARCH-001
+  - REQ-ARCH-004
+  - REQ-IFACE-008
+  - DEC-001
+- id: REQ-PPA-003
+  category: ppa
+  text: Configuration C must load tiles through the data cache and keep only 16 input slots and the sum
+    slots of the unit.
+  tests:
+  - TEST-004
+  - TEST-009
+  rests_on:
+  - REQ-PPA-001
+  - baseline.input_slots
+- id: REQ-PPA-004
+  category: ppa
+  text: Configuration C must be measured with a data cache of 16,384 bytes and with one of 32,768 bytes.
+    Ways and line size must be stated with each result.
+  tests:
+  - TEST-009
+  rests_on:
+  - REQ-PPA-003
+  - ASM-004
+  - core.cache_bytes
+  - baseline.cache_bytes_large
+- id: REQ-PPA-005
+  category: ppa
+  text: The core cache of configurations S and T must have 16,384 bytes, 4 ways and lines of 64 bytes.
+  tests:
+  - TEST-009
+  rests_on:
+  - ASM-004
+  - core.cache_bytes
+  - core.cache_ways
+  - core.cache_line_bytes
+- id: REQ-PPA-006
+  category: ppa
+  text: Every measured product must equal the reference before its time counts.
+  tests:
+  - TEST-011
+  rests_on:
+  - REQ-FUNC-001
+- id: REQ-PPA-007
+  category: ppa
+  text: The metrics must be computed as ppa/metrics.csv defines them, from the counters of the unit.
+  tests:
+  - TEST-011
+  rests_on:
+  - REQ-ARCH-018
+- id: REQ-PPA-008
+  category: ppa
+  text: Each configuration must run 1,000 times with the same list of seeds. A seed sets start addresses,
+    cache contents, bus traffic of 0, a quarter or half of the bandwidth, and the arrival of timer interrupts.
+  tests:
+  - TEST-011
+  rests_on:
+  - jitter.runs
+- id: REQ-PPA-009
+  category: ppa
+  text: 'Occupancy: T11 must exceed C by 10 percentage points of array occupancy on average over the square
+    and the layer workloads, with either cache size. Otherwise the hypothesis is rejected.'
+  tests:
+  - TEST-011
+  rests_on:
+  - REQ-PPA-001
+  - REQ-PPA-004
+  - REQ-PPA-007
+  - h1.points
+- id: REQ-PPA-010
+  category: ppa
+  text: 'Jitter: the jitter of T11 must be at most 0.5 times that of C, with either cache size, and the
+    95 percent interval over the seeds must lie below it. Otherwise the hypothesis is rejected.'
+  tests:
+  - TEST-011
+  rests_on:
+  - REQ-PPA-004
+  - REQ-PPA-007
+  - REQ-PPA-008
+  - h2.ratio
+  - h2.interval
+- id: REQ-PPA-011
+  category: ppa
+  text: 'Both parts: T11 must exceed both T10 and T01 by 5% of throughput. Otherwise the claim that both
+    parts are needed is rejected.'
+  tests:
+  - TEST-011
+  rests_on:
+  - REQ-PPA-001
+  - REQ-PPA-007
+  - REQ-ARCH-013
+  - REQ-FUNC-010
+  - h3.percent
+- id: REQ-PPA-012
+  category: ppa
+  text: The report must list every workload in which C beats T11, with its bus time, waiting time and
+    instruction overhead.
+  tests:
+  - TEST-011
+  rests_on:
+  - REQ-PPA-007
+- id: REQ-PPA-013
+  category: ppa
+  text: The report must give logic, registers, memory blocks and the highest clock frequency of every
+    configuration on the same FPGA.
+  tests:
+  - TEST-011
+  rests_on:
+  - DEC-005
+  - DEC-007
+- id: REQ-PPA-014
+  category: ppa
+  text: For blocks of 2 x 4 tiles with K = 64, moving the tiles (448 cycles) must take no longer than
+    computing them (512 cycles).
+  tests:
+  - TEST-007
+  rests_on:
+  - REQ-IFACE-008
+  - REQ-ARCH-002
+  - block.rows
+  - block.columns
+  - block.k
+  - block.bus_cycles
+  - block.array_cycles
+- id: REQ-PDK-001
+  category: pdk
+  text: The design must run in Verilator and on one FPGA board. That is where it is tested and measured.
+  tests:
+  - TEST-011
+  rests_on:
+  - DEC-005
+- id: REQ-PDK-002
+  category: pdk
+  text: The memories of the scratchpad must be inferred as block memory with one read and one write port
+    each.
+  tests:
+  - TEST-011
+  rests_on:
+  - REQ-ARCH-006
+  - DEC-005
+- id: REQ-PDK-003
+  category: pdk
+  text: The matrix unit must also go through synthesis, layout and layout checks in a chip process, from
+    the same Verilog. Only the memories may be exchanged.
+  tests:
+  - TEST-012
+  rests_on:
+  - REQ-PDK-001
+  - DEC-009
+- id: REQ-VERIF-001
+  category: verification
+  text: A reference model of the instructions in plain Python must exist before any hardware is tested.
+  tests:
+  - TEST-001
+  rests_on:
+  - REQ-FUNC-003
+- id: REQ-VERIF-002
+  category: verification
+  text: Every check must be shown to fail when the fault it looks for is planted.
+  tests:
+  - TEST-010
+  rests_on: []
+- id: REQ-VERIF-003
+  category: verification
+  text: At least 100,000 random programs that use slots again and meet random bus delays must agree with
+    the reference.
+  tests:
+  - TEST-004
+  rests_on:
+  - REQ-VERIF-001
+  - verification.programs
+- id: REQ-VERIF-004
+  category: verification
+  text: The hazard, commit and result rules must hold as assertions, and each assertion must have been
+    reached.
+  tests:
+  - TEST-003
+  rests_on:
+  - REQ-ARCH-011
+  - REQ-IFACE-002
+  - REQ-IFACE-003
+- id: REQ-VERIF-005
+  category: verification
+  text: The core must write, the unit compute and the core read the same addresses 1,000 times without
+    one old value.
+  tests:
+  - TEST-008
+  rests_on:
+  - REQ-ARCH-015
+  - REQ-ARCH-016
+  - verification.cache_rounds

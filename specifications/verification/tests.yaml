@@ -1,0 +1,12 @@
+- {id: TEST-001, stage: M1, text: Reference model against examples worked by hand., passes_when: Every example agrees.}
+- {id: TEST-002, stage: M2, text: "Array and scratchpad alone, with random and extreme values.", passes_when: Every result equals the reference.}
+- {id: TEST-003, stage: M3, text: "Assertions on scoreboard, queues and core interface, proven for four slots.", passes_when: No assertion fails and each was reached.}
+- {id: TEST-004, stage: M3, text: Random programs with slot reuse and random bus delays., passes_when: Memory equals the reference after each.}
+- {id: TEST-005, stage: M4, text: "Wrong instructions, bus errors and killed instructions.", passes_when: The status is right and memory is unchanged.}
+- {id: TEST-006, stage: M5, text: TensorC output on the reference model for shapes at and next to tile edges., passes_when: "Results equal a plain product, slot limits hold and two builds are identical."}
+- {id: TEST-007, stage: M3, text: Timing with ready data and an idle bus., passes_when: Cycle counts and overlap equal the requirement.}
+- {id: TEST-008, stage: M0 and M4, text: "Core writes, unit computes, core reads, again and again on the same addresses.", passes_when: No old value is read.}
+- {id: TEST-009, stage: M6, text: A script compares the settings of all configurations., passes_when: They differ only where ppa/configurations.csv says so.}
+- {id: TEST-010, stage: M3 and M4, text: "Planted faults: remove each hazard check, the commit check and the cache step, one at a time.", passes_when: "TEST-003, TEST-004 or TEST-008 fails for each, or the fault is shown to be harmless."}
+- {id: TEST-011, stage: M7, text: "The measurement script, first run on made-up counters with a known answer.", passes_when: "It returns the known metrics and verdicts, and refuses a run with a wrong product."}
+- {id: TEST-012, stage: after M4, text: "Netlist against Verilog, timing in all corners, layout rules, and layout against netlist.", passes_when: "Nothing differs, no rule is broken and every limit is kept."}

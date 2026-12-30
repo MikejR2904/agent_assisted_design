@@ -1,0 +1,389 @@
+nodes:
+- ASM-001
+- ASM-002
+- ASM-003
+- ASM-004
+- DEC-001
+- DEC-002
+- DEC-003
+- DEC-004
+- DEC-005
+- DEC-006
+- DEC-007
+- DEC-008
+- DEC-009
+- REQ-ARCH-001
+- REQ-ARCH-002
+- REQ-ARCH-003
+- REQ-ARCH-004
+- REQ-ARCH-005
+- REQ-ARCH-006
+- REQ-ARCH-007
+- REQ-ARCH-008
+- REQ-ARCH-009
+- REQ-ARCH-010
+- REQ-ARCH-011
+- REQ-ARCH-012
+- REQ-ARCH-013
+- REQ-ARCH-014
+- REQ-ARCH-015
+- REQ-ARCH-016
+- REQ-ARCH-017
+- REQ-ARCH-018
+- REQ-FUNC-001
+- REQ-FUNC-002
+- REQ-FUNC-003
+- REQ-FUNC-004
+- REQ-FUNC-005
+- REQ-FUNC-006
+- REQ-FUNC-007
+- REQ-FUNC-008
+- REQ-FUNC-009
+- REQ-FUNC-010
+- REQ-FUNC-011
+- REQ-FUNC-012
+- REQ-FUNC-013
+- REQ-FUNC-014
+- REQ-IFACE-001
+- REQ-IFACE-002
+- REQ-IFACE-003
+- REQ-IFACE-004
+- REQ-IFACE-005
+- REQ-IFACE-006
+- REQ-IFACE-007
+- REQ-IFACE-008
+- REQ-PDK-001
+- REQ-PDK-002
+- REQ-PDK-003
+- REQ-PPA-001
+- REQ-PPA-002
+- REQ-PPA-003
+- REQ-PPA-004
+- REQ-PPA-005
+- REQ-PPA-006
+- REQ-PPA-007
+- REQ-PPA-008
+- REQ-PPA-009
+- REQ-PPA-010
+- REQ-PPA-011
+- REQ-PPA-012
+- REQ-PPA-013
+- REQ-PPA-014
+- REQ-VERIF-001
+- REQ-VERIF-002
+- REQ-VERIF-003
+- REQ-VERIF-004
+- REQ-VERIF-005
+- array.compute_cycles
+- array.max_k
+- array.peak
+- array.side
+- baseline.cache_bytes_large
+- baseline.input_slots
+- block.array_cycles
+- block.bus_cycles
+- block.columns
+- block.k
+- block.k_tiles
+- block.max_k
+- block.rows
+- bus.bits
+- bus.tile_cycles
+- core.cache_bytes
+- core.cache_line_bytes
+- core.cache_ways
+- h1.points
+- h2.interval
+- h2.ratio
+- h3.percent
+- isa.input_slot_bits
+- isa.sum_slot_bits
+- jitter.percentile
+- jitter.runs
+- jitter.runs_above
+- queue.depth
+- result.int32_bytes
+- result.least
+- result.most
+- scoreboard.slots
+- shape.max
+- spm.buffer_bytes
+- spm.buffers
+- spm.bytes
+- spm.input_slots
+- spm.last_input_slot
+- spm.last_sum_slot
+- spm.sum_slots
+- tile.input_bytes
+- tile.sum_bytes
+- verification.cache_rounds
+- verification.programs
+edges:
+- from: tile.input_bytes
+  rests_on: array.side
+- from: tile.sum_bytes
+  rests_on: array.side
+- from: tile.sum_bytes
+  rests_on: result.int32_bytes
+- from: spm.last_input_slot
+  rests_on: spm.input_slots
+- from: spm.last_sum_slot
+  rests_on: spm.sum_slots
+- from: scoreboard.slots
+  rests_on: DEC-002
+- from: bus.tile_cycles
+  rests_on: tile.input_bytes
+- from: bus.tile_cycles
+  rests_on: bus.bits
+- from: block.k_tiles
+  rests_on: block.k
+- from: block.k_tiles
+  rests_on: array.side
+- from: block.max_k
+  rests_on: spm.input_slots
+- from: block.max_k
+  rests_on: block.rows
+- from: block.max_k
+  rests_on: block.columns
+- from: block.max_k
+  rests_on: array.side
+- from: block.array_cycles
+  rests_on: block.rows
+- from: block.array_cycles
+  rests_on: block.columns
+- from: block.array_cycles
+  rests_on: block.k_tiles
+- from: block.array_cycles
+  rests_on: array.compute_cycles
+- from: block.bus_cycles
+  rests_on: block.rows
+- from: block.bus_cycles
+  rests_on: block.columns
+- from: block.bus_cycles
+  rests_on: block.k_tiles
+- from: block.bus_cycles
+  rests_on: bus.tile_cycles
+- from: block.bus_cycles
+  rests_on: DEC-003
+- from: baseline.cache_bytes_large
+  rests_on: DEC-001
+- from: baseline.input_slots
+  rests_on: DEC-001
+- from: h1.points
+  rests_on: DEC-008
+- from: h2.ratio
+  rests_on: DEC-008
+- from: h2.interval
+  rests_on: DEC-008
+- from: h3.percent
+  rests_on: DEC-008
+- from: REQ-FUNC-001
+  rests_on: array.max_k
+- from: REQ-FUNC-002
+  rests_on: DEC-003
+- from: REQ-FUNC-002
+  rests_on: result.least
+- from: REQ-FUNC-002
+  rests_on: result.most
+- from: REQ-FUNC-004
+  rests_on: REQ-FUNC-003
+- from: REQ-FUNC-005
+  rests_on: REQ-FUNC-003
+- from: REQ-FUNC-007
+  rests_on: shape.max
+- from: REQ-FUNC-008
+  rests_on: REQ-ARCH-005
+- from: REQ-FUNC-008
+  rests_on: spm.input_slots
+- from: REQ-FUNC-008
+  rests_on: spm.sum_slots
+- from: REQ-FUNC-009
+  rests_on: REQ-FUNC-003
+- from: REQ-FUNC-011
+  rests_on: REQ-ARCH-013
+- from: REQ-FUNC-011
+  rests_on: REQ-FUNC-005
+- from: REQ-FUNC-012
+  rests_on: REQ-ARCH-009
+- from: REQ-ARCH-001
+  rests_on: array.side
+- from: REQ-ARCH-001
+  rests_on: array.peak
+- from: REQ-ARCH-002
+  rests_on: REQ-ARCH-001
+- from: REQ-ARCH-002
+  rests_on: array.compute_cycles
+- from: REQ-ARCH-003
+  rests_on: REQ-ARCH-002
+- from: REQ-ARCH-005
+  rests_on: spm.bytes
+- from: REQ-ARCH-005
+  rests_on: spm.buffers
+- from: REQ-ARCH-005
+  rests_on: spm.input_slots
+- from: REQ-ARCH-005
+  rests_on: spm.sum_slots
+- from: REQ-ARCH-006
+  rests_on: REQ-ARCH-002
+- from: REQ-ARCH-006
+  rests_on: REQ-ARCH-005
+- from: REQ-ARCH-007
+  rests_on: REQ-ARCH-005
+- from: REQ-ARCH-008
+  rests_on: DEC-006
+- from: REQ-ARCH-008
+  rests_on: ASM-001
+- from: REQ-ARCH-009
+  rests_on: REQ-ARCH-008
+- from: REQ-ARCH-010
+  rests_on: scoreboard.slots
+- from: REQ-ARCH-011
+  rests_on: REQ-ARCH-010
+- from: REQ-ARCH-012
+  rests_on: REQ-ARCH-010
+- from: REQ-ARCH-013
+  rests_on: REQ-ARCH-011
+- from: REQ-ARCH-014
+  rests_on: queue.depth
+- from: REQ-ARCH-015
+  rests_on: DEC-004
+- from: REQ-ARCH-016
+  rests_on: DEC-004
+- from: REQ-ARCH-016
+  rests_on: ASM-002
+- from: REQ-IFACE-001
+  rests_on: ASM-001
+- from: REQ-IFACE-002
+  rests_on: REQ-IFACE-001
+- from: REQ-IFACE-003
+  rests_on: REQ-IFACE-001
+- from: REQ-IFACE-003
+  rests_on: ASM-003
+- from: REQ-IFACE-004
+  rests_on: REQ-IFACE-001
+- from: REQ-IFACE-005
+  rests_on: array.side
+- from: REQ-IFACE-006
+  rests_on: REQ-IFACE-005
+- from: REQ-IFACE-006
+  rests_on: spm.last_input_slot
+- from: REQ-IFACE-006
+  rests_on: result.int32_bytes
+- from: REQ-IFACE-007
+  rests_on: REQ-FUNC-005
+- from: REQ-IFACE-008
+  rests_on: REQ-ARCH-008
+- from: REQ-IFACE-008
+  rests_on: bus.bits
+- from: REQ-PPA-001
+  rests_on: DEC-001
+- from: REQ-PPA-002
+  rests_on: REQ-ARCH-001
+- from: REQ-PPA-002
+  rests_on: REQ-ARCH-004
+- from: REQ-PPA-002
+  rests_on: REQ-IFACE-008
+- from: REQ-PPA-002
+  rests_on: DEC-001
+- from: REQ-PPA-003
+  rests_on: REQ-PPA-001
+- from: REQ-PPA-003
+  rests_on: baseline.input_slots
+- from: REQ-PPA-004
+  rests_on: REQ-PPA-003
+- from: REQ-PPA-004
+  rests_on: ASM-004
+- from: REQ-PPA-004
+  rests_on: core.cache_bytes
+- from: REQ-PPA-004
+  rests_on: baseline.cache_bytes_large
+- from: REQ-PPA-005
+  rests_on: ASM-004
+- from: REQ-PPA-005
+  rests_on: core.cache_bytes
+- from: REQ-PPA-005
+  rests_on: core.cache_ways
+- from: REQ-PPA-005
+  rests_on: core.cache_line_bytes
+- from: REQ-PPA-006
+  rests_on: REQ-FUNC-001
+- from: REQ-PPA-007
+  rests_on: REQ-ARCH-018
+- from: REQ-PPA-008
+  rests_on: jitter.runs
+- from: REQ-PPA-009
+  rests_on: REQ-PPA-001
+- from: REQ-PPA-009
+  rests_on: REQ-PPA-004
+- from: REQ-PPA-009
+  rests_on: REQ-PPA-007
+- from: REQ-PPA-009
+  rests_on: h1.points
+- from: REQ-PPA-010
+  rests_on: REQ-PPA-004
+- from: REQ-PPA-010
+  rests_on: REQ-PPA-007
+- from: REQ-PPA-010
+  rests_on: REQ-PPA-008
+- from: REQ-PPA-010
+  rests_on: h2.ratio
+- from: REQ-PPA-010
+  rests_on: h2.interval
+- from: REQ-PPA-011
+  rests_on: REQ-PPA-001
+- from: REQ-PPA-011
+  rests_on: REQ-PPA-007
+- from: REQ-PPA-011
+  rests_on: REQ-ARCH-013
+- from: REQ-PPA-011
+  rests_on: REQ-FUNC-010
+- from: REQ-PPA-011
+  rests_on: h3.percent
+- from: REQ-PPA-012
+  rests_on: REQ-PPA-007
+- from: REQ-PPA-013
+  rests_on: DEC-005
+- from: REQ-PPA-013
+  rests_on: DEC-007
+- from: REQ-PPA-014
+  rests_on: REQ-IFACE-008
+- from: REQ-PPA-014
+  rests_on: REQ-ARCH-002
+- from: REQ-PPA-014
+  rests_on: block.rows
+- from: REQ-PPA-014
+  rests_on: block.columns
+- from: REQ-PPA-014
+  rests_on: block.k
+- from: REQ-PPA-014
+  rests_on: block.bus_cycles
+- from: REQ-PPA-014
+  rests_on: block.array_cycles
+- from: REQ-PDK-001
+  rests_on: DEC-005
+- from: REQ-PDK-002
+  rests_on: REQ-ARCH-006
+- from: REQ-PDK-002
+  rests_on: DEC-005
+- from: REQ-PDK-003
+  rests_on: REQ-PDK-001
+- from: REQ-PDK-003
+  rests_on: DEC-009
+- from: REQ-VERIF-001
+  rests_on: REQ-FUNC-003
+- from: REQ-VERIF-003
+  rests_on: REQ-VERIF-001
+- from: REQ-VERIF-003
+  rests_on: verification.programs
+- from: REQ-VERIF-004
+  rests_on: REQ-ARCH-011
+- from: REQ-VERIF-004
+  rests_on: REQ-IFACE-002
+- from: REQ-VERIF-004
+  rests_on: REQ-IFACE-003
+- from: REQ-VERIF-005
+  rests_on: REQ-ARCH-015
+- from: REQ-VERIF-005
+  rests_on: REQ-ARCH-016
+- from: REQ-VERIF-005
+  rests_on: verification.cache_rounds

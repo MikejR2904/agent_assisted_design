@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Brain, RefreshCw, ChevronDown, ChevronRight, Sparkles, CheckCircle,
 } from 'lucide-react';
@@ -8,6 +8,7 @@ import { useProjectStore } from '@/lib/stores/projectStore';
 import { useAgentStore } from '@/lib/stores/agentStore';
 import { useSessionStore } from '@/lib/stores/sessionStore';
 import type { AgentSummary } from '@agent_design/shared/types';
+import { projectsApi } from '@/lib/api/client';
 import { clsx } from 'clsx';
 
 // API Call
@@ -30,7 +31,12 @@ async function requestSummary(
 }
 
 // Single agent summary card
-function AgentSummaryCard({ agentId, projectId }: { agentId: string; projectId: string }) {
+function AgentSummaryCard({ agentId, projectId, saved, onSaved }: {
+  agentId: string;
+  projectId: string;
+  saved: AgentSummary[];
+  onSaved: () => Promise<void>;
+}) {
   const { agents } = useAgentStore();
   const { getSummary, setSummary } = useProjectStore();
   const { getSessionsByProject } = useSessionStore();
@@ -42,6 +48,24 @@ function AgentSummaryCard({ agentId, projectId }: { agentId: string; projectId: 
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+
+  const isSaved = saved.some((item) => item.agentId === agentId && item.summaryText === summary?.summaryText);
+
+  // A generated summary reaches the agents only when a person saves it to the project.
+  const handleSave = async () => {
+    if (!summary) return;
+    setError(null);
+    try {
+      await projectsApi.addSummary(projectId, {
+        agentId,
+        summaryText: summary.summaryText,
+        tokensUsed: summary.tokensUsed,
+      });
+      await onSaved();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
 
   const totalMessages = sessions.reduce((acc, s) => acc + s.messages.length, 0);
 
@@ -83,18 +107,18 @@ function AgentSummaryCard({ agentId, projectId }: { agentId: string; projectId: 
       >
         <Brain size={13} className={clsx(summary ? 'text-accent' : 'text-gray-600')} />
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-mono text-gray-300 truncate">{agent.name}</p>
-          <p className="text-[9px] text-gray-600 truncate">{agent.roleDescription}</p>
+          <p className="text-sm text-gray-300 truncate">{agent.name}</p>
+          <p className="text-xs text-gray-600 truncate">{agent.roleDescription}</p>
         </div>
         {summary ? (
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <CheckCircle size={11} className="text-success" />
-            <span className="text-[9px] text-gray-600 font-mono">
+            <span className="text-xs text-gray-600">
               {new Date(summary.timestamp).toLocaleDateString()}
             </span>
           </div>
         ) : (
-          <span className="text-[9px] text-gray-700 font-mono flex-shrink-0">No summary</span>
+          <span className="text-xs text-gray-700 flex-shrink-0">No summary</span>
         )}
         {expanded ? <ChevronDown size={11} className="text-gray-600" /> : <ChevronRight size={11} className="text-gray-600" />}
       </div>
@@ -102,7 +126,7 @@ function AgentSummaryCard({ agentId, projectId }: { agentId: string; projectId: 
       {expanded && (
         <div className="px-3 py-3 space-y-3 border-t border-surface-overlay">
           {/* Stats row */}
-          <div className="flex items-center gap-3 text-[10px] font-mono text-gray-600">
+          <div className="flex items-center gap-3 text-xs text-gray-600">
             <span>{sessions.length} session{sessions.length !== 1 ? 's' : ''}</span>
             <span>·</span>
             <span>{totalMessages} messages</span>
@@ -119,7 +143,7 @@ function AgentSummaryCard({ agentId, projectId }: { agentId: string; projectId: 
             onClick={handleGenerate}
             disabled={isGenerating || sessions.length === 0}
             className={clsx(
-              'w-full flex items-center justify-center gap-2 py-2 rounded text-xs font-mono transition-colors',
+              'w-full flex items-center justify-center gap-2 py-2 rounded text-sm transition-colors',
               isGenerating
                 ? 'bg-surface-overlay text-gray-500'
                 : 'bg-accent/15 hover:bg-accent/25 text-accent border border-accent/30',
@@ -132,16 +156,23 @@ function AgentSummaryCard({ agentId, projectId }: { agentId: string; projectId: 
           </button>
 
           {error && (
-            <p className="text-[10px] text-error font-mono bg-error/10 rounded px-2.5 py-1.5">⚠ {error}</p>
+            <p className="text-xs text-error bg-error/10 rounded px-2.5 py-1.5">⚠ {error}</p>
           )}
 
           {/* Summary prose */}
           {summary && (
             <div className="space-y-1">
-              <p className="text-[10px] font-mono text-gray-500">Summary</p>
-              <pre className="text-[10px] font-mono text-gray-400 whitespace-pre-wrap leading-relaxed bg-surface rounded p-2.5 overflow-x-auto">
+              <p className="text-xs text-gray-500">Summary</p>
+              <pre className="text-xs text-gray-400 whitespace-pre-wrap leading-relaxed bg-surface rounded p-2.5 overflow-x-auto">
                 {summary.summaryText}
               </pre>
+              <button
+                onClick={() => void handleSave()}
+                disabled={isSaved}
+                className="text-xs text-accent disabled:text-gray-600"
+              >
+                {isSaved ? 'Saved: every agent of this project gets it' : 'Give this to the agents of this project'}
+              </button>
             </div>
           )}
         </div>
@@ -156,11 +187,30 @@ export function AgentSummaryPanel() {
   const { agents } = useAgentStore();
 
   const project = getActiveProject();
+  const projectId = project?.id;
+  const [saved, setSaved] = useState<AgentSummary[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadSaved = useCallback(async () => {
+    if (!projectId) return;
+    try {
+      setSaved(await projectsApi.getSummaries(projectId));
+      setLoadError(null);
+    } catch (err) {
+      setLoadError((err as Error).message);
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    setSaved([]);
+    void loadSaved();
+  }, [loadSaved]);
+
   if (!project) {
     return (
       <div className="flex flex-col items-center justify-center h-32 gap-2 px-4 opacity-40">
         <Brain size={20} className="text-gray-600" />
-        <p className="text-[10px] text-gray-500 font-mono text-center">
+        <p className="text-xs text-gray-500 text-center">
           Select a project to view agent summaries
         </p>
       </div>
@@ -177,22 +227,34 @@ export function AgentSummaryPanel() {
       <div className="px-3 py-2.5 border-b border-surface-overlay flex-shrink-0">
         <div className="flex items-center gap-1.5">
           <Brain size={12} className="text-accent" />
-          <span className="text-[10px] font-mono text-gray-400 uppercase tracking-wider">Agent Memory</span>
+          <span className="text-xs text-gray-400">Agent Memory</span>
         </div>
-        <p className="text-[9px] text-gray-600 font-mono mt-1">
+        <p className="text-xs text-gray-600 mt-1">
           Project: <span className="text-gray-400">{project.name}</span>
         </p>
       </div>
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
         {projectAgents.length === 0 ? (
-          <p className="text-[10px] text-gray-700 font-mono text-center py-4">
+          <p className="text-xs text-gray-700 text-center py-4">
             No agents linked to this project.<br/>Add agents via Project Settings.
           </p>
         ) : (
           projectAgents.map((agent) => (
-            <AgentSummaryCard key={agent.id} agentId={agent.id} projectId={project.id} />
+            <AgentSummaryCard key={agent.id} agentId={agent.id} projectId={project.id} saved={saved} onSaved={loadSaved} />
           ))
         )}
+        <div className="pt-2 border-t border-surface-overlay space-y-2">
+          <p className="text-xs text-gray-500">Given to every agent of this project ({saved.length})</p>
+          {loadError && <p className="text-xs text-error">Could not load: {loadError}</p>}
+          {saved.map((item, index) => (
+            <details key={`${item.timestamp}-${index}`} className="text-xs text-gray-400">
+              <summary className="cursor-pointer">
+                {agents.find((agent) => agent.id === item.agentId)?.name ?? item.agentId}, {new Date(item.timestamp).toLocaleString()}
+              </summary>
+              <pre className="whitespace-pre-wrap p-2">{item.summaryText}</pre>
+            </details>
+          ))}
+        </div>
       </div>
     </div>
   );

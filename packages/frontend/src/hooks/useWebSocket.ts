@@ -33,7 +33,7 @@ function buildApiKeyGuidance(raw: string): string {
   return (
     'API key error — one or more configured models are unavailable.\n\n' +
     'To fix:\n' +
-    '1. Open Agent Registry (top-right) → Edit the agent.\n' +
+    '1. Open Registered agents (top-right) → Edit the agent.\n' +
     '2. Check the API Key field. Free-tier models (Groq, Gemini Flash, Ollama) don\'t need a key.\n' +
     '3. Or switch the agent\'s Base Model to a free-tier option.\n\n' +
     `Original error: ${raw}`

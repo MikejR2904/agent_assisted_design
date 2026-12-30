@@ -1,0 +1,211 @@
+document_version: 0.1.0
+gaps:
+- type: unstated_assumption
+  locations:
+  - DEC-001
+  description: 'What is the baseline? The default is used and nobody has approved it: The same 8 x 8 array,
+    fed through the data cache. Software on the core is kept for context only.'
+  categories_touched:
+  - ppa
+  suggested_fix: Approve the default or choose otherwise.
+  severity: CRITICAL
+  blast_radius: 7
+  source: decisions
+- type: unstated_assumption
+  locations:
+  - DEC-002
+  description: 'What does the scoreboard track? The default is used and nobody has approved it: Every
+    slot of both buffers, named directly by the instruction.'
+  categories_touched:
+  - architectural
+  - functional
+  - ppa
+  - verification
+  suggested_fix: Approve the default or choose otherwise.
+  severity: CRITICAL
+  blast_radius: 7
+  source: decisions
+- type: unstated_assumption
+  locations:
+  - DEC-005
+  description: 'Where does it run? The default is used and nobody has approved it: Verilator for correctness
+    and sizes up to 128, an FPGA board for larger sizes and jitter.'
+  categories_touched:
+  - pdk
+  - ppa
+  suggested_fix: Approve the default or choose otherwise.
+  severity: CRITICAL
+  blast_radius: 4
+  source: decisions
+- type: unstated_assumption
+  locations:
+  - DEC-008
+  description: 'Are the thresholds right? The default is used and nobody has approved it: The values h1.points,
+    h2.ratio and h3.percent of values.yaml.'
+  categories_touched:
+  - ppa
+  suggested_fix: Approve the default or choose otherwise.
+  severity: CRITICAL
+  blast_radius: 3
+  source: decisions
+- type: unstated_assumption
+  locations:
+  - ASM-002
+  description: A setting of CVA6 can make a fence remove old lines from the write-through data cache.
+    This is active.
+  categories_touched:
+  - architectural
+  - verification
+  suggested_fix: 'Settle it: TEST-008 has run in stage M0.'
+  severity: CRITICAL
+  blast_radius: 2
+  source: assumptions
+- type: absence
+  locations:
+  - interface.a
+  description: Port list with names, widths and reset values? Take the signals from the CV-X-IF and AXI4
+    versions of the chosen CVA6 release.
+  categories_touched: []
+  suggested_fix: Answer it with a requirement, or say why it does not apply.
+  severity: CRITICAL
+  blast_radius: 0
+  source: coverage
+- type: unstated_assumption
+  locations:
+  - DEC-006
+  description: 'Which addresses and which software? The default is used and nobody has approved it: Physical
+    addresses, bare metal, one program.'
+  categories_touched:
+  - architectural
+  - functional
+  - interface
+  - ppa
+  suggested_fix: Approve the default or choose otherwise.
+  severity: IMPORTANT
+  blast_radius: 6
+  source: decisions
+- type: unstated_assumption
+  locations:
+  - DEC-004
+  description: 'How do the core and the DMA engine see the same data? The default is used and nobody has
+    approved it: Software keeps them in step. The hardware does not.'
+  categories_touched:
+  - architectural
+  - verification
+  suggested_fix: Approve the default or choose otherwise.
+  severity: IMPORTANT
+  blast_radius: 3
+  source: decisions
+- type: unstated_assumption
+  locations:
+  - DEC-003
+  description: 'Who converts INT32 sums to INT8? The default is used and nobody has approved it: STORE_TILE,
+    by a rounding shift and a limit, with INT32 as an option.'
+  categories_touched:
+  - functional
+  - ppa
+  suggested_fix: Approve the default or choose otherwise.
+  severity: IMPORTANT
+  blast_radius: 2
+  source: decisions
+- type: unstated_assumption
+  locations:
+  - DEC-007
+  description: 'Is an area or energy benefit claimed? The default is used and nobody has approved it:
+    Area and clock speed on the FPGA are reported. No energy claim is made.'
+  categories_touched:
+  - ppa
+  suggested_fix: Approve the default or choose otherwise.
+  severity: IMPORTANT
+  blast_radius: 1
+  source: decisions
+- type: absence
+  locations:
+  - architectural.c
+  description: Memories, caches, coherence, external memory? The external memory and its delay follow
+    from the board (DEC-005).
+  categories_touched: []
+  suggested_fix: Answer it with a requirement, or say why it does not apply.
+  severity: IMPORTANT
+  blast_radius: 0
+  source: coverage
+- type: absence
+  locations:
+  - architectural.g
+  description: Interrupts and events? May an interrupt arrive between tile operations, and must its handler
+    avoid the unit?
+  categories_touched: []
+  suggested_fix: Answer it with a requirement, or say why it does not apply.
+  severity: IMPORTANT
+  blast_radius: 0
+  source: coverage
+- type: absence
+  locations:
+  - interface.g
+  description: Debug and test signals? Needed if a chip may be made (DEC-009).
+  categories_touched: []
+  suggested_fix: Answer it with a requirement, or say why it does not apply.
+  severity: IMPORTANT
+  blast_radius: 0
+  source: coverage
+- type: absence
+  locations:
+  - ppa.a
+  description: Clock frequency and voltage? A target frequency follows from the board (DEC-005). Results
+    are in cycles until then.
+  categories_touched: []
+  suggested_fix: Answer it with a requirement, or say why it does not apply.
+  severity: IMPORTANT
+  blast_radius: 0
+  source: coverage
+- type: absence
+  locations:
+  - pdk.b
+  description: Cell library? Follows from the process (DEC-009).
+  categories_touched: []
+  suggested_fix: Answer it with a requirement, or say why it does not apply.
+  severity: IMPORTANT
+  blast_radius: 0
+  source: coverage
+- type: absence
+  locations:
+  - pdk.d
+  description: Corners and margins? Follows from the process (DEC-009).
+  categories_touched: []
+  suggested_fix: Answer it with a requirement, or say why it does not apply.
+  severity: IMPORTANT
+  blast_radius: 0
+  source: coverage
+- type: absence
+  locations:
+  - pdk.e
+  description: Design rules, pins, package? Follows from the process (DEC-009).
+  categories_touched: []
+  suggested_fix: Answer it with a requirement, or say why it does not apply.
+  severity: IMPORTANT
+  blast_radius: 0
+  source: coverage
+- type: absence
+  locations:
+  - verification.d
+  description: Design for test? Needed if a chip may be made (DEC-009).
+  categories_touched: []
+  suggested_fix: Answer it with a requirement, or say why it does not apply.
+  severity: IMPORTANT
+  blast_radius: 0
+  source: coverage
+- type: absence
+  locations:
+  - ppa.e
+  description: Timing and power constraints? Written once the board and the clock are known.
+  categories_touched: []
+  suggested_fix: Answer it with a requirement, or say why it does not apply.
+  severity: OPTIONAL
+  blast_radius: 0
+  source: coverage
+summary:
+  total_gaps: 19
+  critical: 6
+  important: 12
+  optional: 1
+  completeness_score: 80%

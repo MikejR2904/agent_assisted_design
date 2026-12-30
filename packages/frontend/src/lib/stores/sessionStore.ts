@@ -13,6 +13,8 @@ export interface GateApproval {
 export interface ChatSession {
   id: string;
   projectId: string | null;
+  /** The folder the agent works in, as lib/workspace.ts names it. Chats from before have none. */
+  workspace?: string;
   title: string; // Auto-derived from first user message
   condition: ExperimentalCondition;
   currentGate: Gate;
@@ -31,7 +33,13 @@ interface SessionStore {
   activeCondition: ExperimentalCondition;
 
   // Session management
-  createSession: (opts?: { condition?: ExperimentalCondition; projectId?: string}) => ChatSession;
+  createSession: (opts?: { condition?: ExperimentalCondition; projectId?: string; workspace?: string }) => ChatSession;
+  /** Go on with a chat whose record lies in the folder but which this browser does not list. */
+  openSaved: (id: string, title: string, workspace: string) => void;
+  /** Go on in a copy of a chat, which the engine made under this id. */
+  openFork: (from: ChatSession, id: string) => void;
+  /** Choose the folder of the open chat, or of a new one when that chat has begun. */
+  setWorkspace: (workspace: string) => void;
   switchSession: (id: string) => void;
   deleteSession: (id: string) => void;
   renameSession: (id: string, title: string) => void;
@@ -65,12 +73,17 @@ function generateTitle(firstUserMessage: string): string {
   return trimmed.slice(0, 37) + '…';
 }
 
-function newSession(condition: ExperimentalCondition, projectId: string | null = null): ChatSession {
+const UNTITLED = 'New session';
+const projectOf = (workspace: string) =>
+  workspace.startsWith('project:') ? workspace.slice('project:'.length) : null;
+
+function newSession(condition: ExperimentalCondition, workspace: string): ChatSession {
   const now = new Date().toISOString();
   return {
     id: uuidv4(),
-    projectId,
-    title: 'New session',
+    projectId: projectOf(workspace),
+    workspace,
+    title: UNTITLED,
     condition,
     currentGate: 'G1',
     messages: [],
@@ -95,14 +108,46 @@ export const useSessionStore = create<SessionStore>()(
       activeSessionId: null,
       activeCondition: 'agent-assisted',
 
-      createSession: ({ condition, projectId }: { condition?: ExperimentalCondition; projectId?: string } = {}) => {
+      createSession: ({ condition, projectId, workspace } = {}) => {
         const c = condition ?? get().activeCondition;
-        const session = newSession(c, projectId ?? null);
+        const session = newSession(c, workspace ?? (projectId ? `project:${projectId}` : c));
         set((state) => ({
           sessions: [session, ...state.sessions],
           activeSessionId: session.id,
         }));
         return session;
+      },
+
+      openSaved: (id, title, workspace) => {
+        const session = { ...newSession(get().activeCondition, workspace), id, title };
+        set((state) => ({
+          sessions: [session, ...state.sessions.filter((s) => s.id !== id)],
+          activeSessionId: id,
+        }));
+      },
+
+      openFork: (from, id) => {
+        const where = from.workspace ?? (from.projectId ? `project:${from.projectId}` : from.condition);
+        // In front, because the list cuts long titles at the end.
+        const first = from.title.replace(/^Fork( \d+)? of /, '');
+        const taken = new Set(get().sessions.map((s) => s.title));
+        let title = `Fork of ${first}`;
+        for (let number = 2; taken.has(title); number += 1) title = `Fork ${number} of ${first}`;
+        const session = { ...newSession(from.condition, where), id, title };
+        set((state) => ({ sessions: [session, ...state.sessions], activeSessionId: id }));
+      },
+
+      setWorkspace: (workspace) => {
+        const active = get().getActiveSession();
+        if (!active || active.title !== UNTITLED) {
+          get().createSession({ workspace });
+          return;
+        }
+        set((state) => ({
+          sessions: state.sessions.map((s) =>
+            s.id === active.id ? { ...s, workspace, projectId: projectOf(workspace) } : s,
+          ),
+        }));
       },
 
       switchSession: (id) => {
@@ -137,12 +182,16 @@ export const useSessionStore = create<SessionStore>()(
       },
 
       setCondition: (c) => {
-        set({ activeCondition: c });
-        // Also update active session's condition
+        // The open chat changes its condition but keeps its folder, unless it has not begun and
+        // has the folder of the old condition.
         set((state) => ({
-          sessions: state.sessions.map((s) =>
-            s.id === state.activeSessionId ? { ...s, condition: c } : s,
-          ),
+          activeCondition: c,
+          sessions: state.sessions.map((s) => {
+            if (s.id !== state.activeSessionId) return s;
+            const kept = s.workspace ?? (s.projectId ? `project:${s.projectId}` : s.condition);
+            const moves = s.title === UNTITLED && kept === s.condition;
+            return { ...s, condition: c, workspace: moves ? c : kept };
+          }),
         }));
       },
 

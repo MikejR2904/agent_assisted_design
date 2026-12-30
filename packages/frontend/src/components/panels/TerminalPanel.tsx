@@ -6,33 +6,34 @@ import { FitAddon } from 'xterm-addon-fit';
 import { WebLinksAddon } from 'xterm-addon-web-links';
 import { Eraser } from 'lucide-react';
 import 'xterm/css/xterm.css';
+import { BACKEND_URL } from '@/lib/agentChat/api';
 
 interface TerminalPanelProps {
   sessionId: string; // used to identify terminal session
+  workspace: string;
   onClose?: () => void;
 }
 
-// Matches packages/frontend/tailwind.config.js's `surface`/`accent`/`success`/`warning`/`error`
-// palette, rather than the ad-hoc hex values this file used to hardcode independently.
+// The dark colours of globals.css, in light mode too: programs choose their own for a dark screen.
 const XTERM_THEME = {
-  background: '#0f1117',   // surface.DEFAULT
-  foreground: '#d4d4d4',
-  cursor: '#4f8ef7',        // accent.DEFAULT
-  cursorAccent: '#0f1117',
-  selectionBackground: '#1e3a6a', // accent.muted
-  black: '#0f1117',
-  red: '#ef4444',           // error
-  green: '#22c55e',         // success
-  yellow: '#f59e0b',        // warning
-  blue: '#4f8ef7',          // accent.DEFAULT
+  background: '#1f1e1c',
+  foreground: '#dcd8ce',
+  cursor: '#f4cb54',
+  cursorAccent: '#1f1e1c',
+  selectionBackground: '#4d4a42',
+  black: '#1f1e1c',
+  red: '#ef4444',
+  green: '#22c55e',
+  yellow: '#f59e0b',
+  blue: '#8abaec',
   magenta: '#a855f7',
   cyan: '#06b6d4',
-  white: '#d4d4d4',
+  white: '#dcd8ce',
   brightBlack: '#4b5563',
   brightRed: '#f87171',
   brightGreen: '#4ade80',
   brightYellow: '#fbbf24',
-  brightBlue: '#6ba3ff',    // accent.hover
+  brightBlue: '#a9cdf2',
   brightMagenta: '#c084fc',
   brightCyan: '#22d3ee',
   brightWhite: '#f9fafb',
@@ -44,7 +45,7 @@ interface ContextMenuState {
   hasSelection: boolean;
 }
 
-export function TerminalPanel({ sessionId, onClose }: TerminalPanelProps) {
+export function TerminalPanel({ sessionId, workspace, onClose }: TerminalPanelProps) {
   const terminalRef = useRef<HTMLDivElement>(null);
   const [, setSocket] = useState<WebSocket | null>(null);
   const terminalInstance = useRef<Terminal | null>(null);
@@ -95,8 +96,7 @@ export function TerminalPanel({ sessionId, onClose }: TerminalPanelProps) {
     fitAddon.current = fit;
 
     // Connect to WebSocket terminal backend
-    const hostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
-    const wsUrl = `ws://${hostname}:5000/terminal?sessionId=${sessionId}`;
+    const wsUrl = `${BACKEND_URL.replace(/^http/, 'ws')}/terminal?sessionId=${sessionId}&workspace=${encodeURIComponent(workspace)}`;
     const ws = new WebSocket(wsUrl);
     ws.onopen = () => {
       if (!isDestroyed) term.writeln('Connected to terminal session.');
@@ -169,7 +169,7 @@ export function TerminalPanel({ sessionId, onClose }: TerminalPanelProps) {
       terminalInstance.current = null;
       fitAddon.current = null;
     };
-  }, [sessionId]);
+  }, [sessionId, isMounted]);
 
   const handleClear = () => {
     terminalInstance.current?.clear();
@@ -206,7 +206,7 @@ export function TerminalPanel({ sessionId, onClose }: TerminalPanelProps) {
   return (
     <div className="flex flex-col h-full bg-surface">
       <div className="flex items-center justify-between px-3 py-1.5 bg-surface-raised border-b border-surface-overlay">
-        <span className="text-xs font-mono text-gray-400">Terminal</span>
+        <span className="text-sm text-gray-300">Terminal</span>
         <div className="flex items-center gap-3">
           <button
             onClick={handleClear}
@@ -216,13 +216,13 @@ export function TerminalPanel({ sessionId, onClose }: TerminalPanelProps) {
             <Eraser size={13} />
           </button>
           {onClose && (
-            <button onClick={onClose} title="Close terminal" className="text-gray-500 hover:text-white text-xs">
+            <button onClick={onClose} title="Close terminal" className="text-gray-500 hover:text-gray-100 text-xs">
               ✕
             </button>
           )}
         </div>
       </div>
-      <div ref={terminalRef} className="flex-1 overflow-hidden" onContextMenu={handleContextMenu} />
+      <div ref={terminalRef} className="flex-1 overflow-hidden px-3 py-2" onContextMenu={handleContextMenu} />
 
       {contextMenu && (
         <>

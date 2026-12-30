@@ -1,9 +1,16 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { PythonAgentRuntimeClient } from '../agent-runtime/PythonAgentRuntimeClient';
+import { runtimeCredentialsFromEnvironment } from '../agent-runtime/runtimeCredentials';
 import { ConfigManager } from '../config/ConfigManager';
+import { requireAuth } from '../middleware/auth';
+import { requireRole } from '../middleware/rbac';
 
 const JsonObjectSchema = z.record(z.unknown());
+// Decisions are recorded under the approver credential, which the backend presents only for a
+// signed-in person with one of these roles; viewers can read state but never decide.
+const DECIDING_ROLES = ['admin', 'engineer'] as const;
+const decisionGuards = [requireAuth, requireRole(...DECIDING_ROLES)];
 const StringArraySchema = z.array(z.string().min(1));
 const DefinitionRequestSchema = z.object({ definition: JsonObjectSchema });
 const ContextRequestSchema = z.object({ definition: JsonObjectSchema, task: JsonObjectSchema });
@@ -26,6 +33,7 @@ const ProjectStateInitializationSchema = z.object({
   stageSchema: JsonObjectSchema,
 });
 const HumanProjectDecisionSchema = z.object({
+  stateHash: z.string().min(1),
   decisionId: z.string().min(1),
   content: z.string().min(1).max(4096),
   status: z.enum(['open', 'locked', 'superseded']),
@@ -39,6 +47,11 @@ const ProjectQuestionSchema = z.object({
   evidenceId: z.string().min(1),
   sourceSpans: StringArraySchema.default([]),
 });
+const LessonDecisionSchema = z.object({
+  stateHash: z.string().min(1),
+  accept: z.boolean(),
+  reason: z.string().max(600).default(''),
+});
 const PlanRequestSchema = z.object({ plan: JsonObjectSchema });
 const OrchestrationPrepareRequestSchema = z.object({
   policy: JsonObjectSchema,
@@ -47,6 +60,7 @@ const OrchestrationPrepareRequestSchema = z.object({
 const OrchestrationIdRequestSchema = z.object({ orchestrationId: z.string().min(1) });
 const OrchestrationApprovalRequestSchema = z.object({
   orchestrationId: z.string().min(1),
+  planHash: z.string().min(1),
   approved: z.boolean(),
   reason: z.string().min(1).optional(),
 });
@@ -58,6 +72,7 @@ const RunIdRequestSchema = z.object({ runId: z.string().min(1) });
 const ApprovalRequestSchema = z.object({
   runId: z.string().min(1),
   approvalId: z.string().min(1),
+  requestHash: z.string().min(1),
   approved: z.boolean(),
   reason: z.string().min(1).optional(),
 });
@@ -72,6 +87,7 @@ const ControllerIdRequestSchema = z.object({ controllerId: z.string().min(1) });
 const ControllerPlanRequestSchema = z.object({ controllerId: z.string().min(1), plan: JsonObjectSchema });
 const ControllerApprovalRequestSchema = z.object({
   controllerId: z.string().min(1),
+  planHash: z.string().min(1),
   approved: z.boolean(),
   reason: z.string().min(1).optional(),
 });
@@ -88,26 +104,6 @@ const ProvenanceContractRequestSchema = z.object({
 });
 const ControllerReasonRequestSchema = z.object({ controllerId: z.string().min(1), reason: z.string().min(1) });
 const ProcessManifestRequestSchema = z.object({ manifestPath: z.string().min(1).default('specification-manifest.yaml') });
-const SelectContextRequestSchema = z.object({
-  trees: z.array(JsonObjectSchema),
-  stage: z.string().min(1),
-  taskText: z.string().min(1),
-  scopePointers: StringArraySchema.default([]),
-});
-const GateOneRequestSchema = z.object({
-  specification: JsonObjectSchema,
-  requiredCategories: StringArraySchema,
-  semanticFindings: z.array(JsonObjectSchema).max(64).default([]),
-});
-const SoftLockRequestSchema = z.object({
-  specification: JsonObjectSchema,
-  dependencyGraph: JsonObjectSchema,
-  gapReport: JsonObjectSchema,
-  metadata: JsonObjectSchema,
-  userApproved: z.boolean(),
-  proceedWithGaps: z.boolean().default(false),
-  plans: z.array(JsonObjectSchema).default([]),
-});
 const TelemetryListQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(1000).default(100) });
 const TelemetryEventsQuerySchema = z.object({
   afterSequence: z.coerce.number().int().min(0).default(0),
@@ -116,31 +112,6 @@ const TelemetryEventsQuerySchema = z.object({
 const RuntimeRunIdSchema = z.object({ runId: z.string().min(1) });
 const MetricDefinitionRequestSchema = z.object({ definition: JsonObjectSchema });
 const MetricObservationRequestSchema = z.object({ observation: JsonObjectSchema });
-const RepositoryQuerySchema = z.object({ repositoryPath: z.string().min(1) });
-const VersionClassificationRequestSchema = z.object({
-  repositoryPath: z.string().min(1),
-  version: z.string().min(1),
-  specification: JsonObjectSchema,
-  dependencyGraph: JsonObjectSchema,
-});
-const GitLockRequestSchema = z.object({
-  repositoryPath: z.string().min(1),
-  specification: JsonObjectSchema,
-  dependencyGraph: JsonObjectSchema,
-  gapReport: JsonObjectSchema,
-  metadata: JsonObjectSchema,
-  approval: JsonObjectSchema,
-});
-const WorktreeRequestSchema = z.object({
-  repositoryPath: z.string().min(1),
-  name: z.string().min(1),
-  branch: z.string().min(1),
-  baseRef: z.string().min(1),
-  specificationTag: z.string().min(1),
-  purpose: z.string().min(1),
-  approval: JsonObjectSchema,
-});
-
 /**
  * HTTP façade for the Python-owned agent runtime and deterministic harness.
  * It forwards typed MCP payloads; TypeScript never reimplements controller,
@@ -152,6 +123,7 @@ export function agentRuntimeRouter(client?: PythonAgentRuntimeClient): Router {
   const runtime = client ?? new PythonAgentRuntimeClient({
     mcpUrl: config.mcpUrl,
     requestTimeoutMs: config.requestTimeoutMs,
+    ...runtimeCredentialsFromEnvironment(),
   });
 
   router.get('/tools', async (_req, res, next) => {
@@ -188,7 +160,7 @@ export function agentRuntimeRouter(client?: PythonAgentRuntimeClient): Router {
     try { res.json(await runtime.getProjectState(parsed.data.projectId)); } catch (error) { next(error); }
   });
 
-  router.post('/project-state/:projectId/decisions', async (req, res, next) => {
+  router.post('/project-state/:projectId/decisions', ...decisionGuards, async (req, res, next) => {
     const project = ProjectIdRequestSchema.safeParse(req.params);
     const body = HumanProjectDecisionSchema.safeParse(req.body);
     if (!project.success) return res.status(400).json({ error: project.error.issues });
@@ -200,6 +172,7 @@ export function agentRuntimeRouter(client?: PythonAgentRuntimeClient): Router {
         body.data.content,
         body.data.status,
         body.data.evidenceId,
+        { hash: body.data.stateHash, approverLabel: req.user?.id },
         body.data.sourceSpans,
       ));
     } catch (error) { next(error); }
@@ -252,10 +225,17 @@ export function agentRuntimeRouter(client?: PythonAgentRuntimeClient): Router {
     try { res.json(await runtime.submitOrchestrationForApproval(parsed.data.orchestrationId)); } catch (error) { next(error); }
   });
 
-  router.post('/orchestrations/:orchestrationId/approval', async (req, res, next) => {
+  router.post('/orchestrations/:orchestrationId/approval', ...decisionGuards, async (req, res, next) => {
     const parsed = OrchestrationApprovalRequestSchema.safeParse({ orchestrationId: req.params.orchestrationId, ...req.body });
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
-    try { res.json(await runtime.approveOrchestration(parsed.data.orchestrationId, parsed.data.approved, parsed.data.reason)); } catch (error) { next(error); }
+    try {
+      res.json(await runtime.approveOrchestration(
+        parsed.data.orchestrationId,
+        parsed.data.approved,
+        { hash: parsed.data.planHash, approverLabel: req.user?.id },
+        parsed.data.reason,
+      ));
+    } catch (error) { next(error); }
   });
 
   router.post('/orchestrations/:orchestrationId/cancel', async (req, res, next) => {
@@ -282,10 +262,24 @@ export function agentRuntimeRouter(client?: PythonAgentRuntimeClient): Router {
     try { res.json(await runtime.resumeRun(parsed.data.runId)); } catch (error) { next(error); }
   });
 
-  router.post('/runs/:runId/approvals/:approvalId', async (req, res, next) => {
+  router.get('/runs/:runId/approvals', async (req, res, next) => {
+    const parsed = RunIdRequestSchema.safeParse(req.params);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
+    try { res.json(await runtime.listRunApprovals(parsed.data.runId)); } catch (error) { next(error); }
+  });
+
+  router.post('/runs/:runId/approvals/:approvalId', ...decisionGuards, async (req, res, next) => {
     const parsed = ApprovalRequestSchema.safeParse({ runId: req.params.runId, approvalId: req.params.approvalId, ...req.body });
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
-    try { res.json(await runtime.submitApproval(parsed.data.runId, parsed.data.approvalId, parsed.data.approved, parsed.data.reason)); } catch (error) { next(error); }
+    try {
+      res.json(await runtime.submitApproval(
+        parsed.data.runId,
+        parsed.data.approvalId,
+        parsed.data.approved,
+        { hash: parsed.data.requestHash, approverLabel: req.user?.id },
+        parsed.data.reason,
+      ));
+    } catch (error) { next(error); }
   });
 
   router.post('/controllers', async (req, res, next) => {
@@ -306,10 +300,17 @@ export function agentRuntimeRouter(client?: PythonAgentRuntimeClient): Router {
     try { res.json(await runtime.submitControllerPlan(parsed.data.controllerId, parsed.data.plan)); } catch (error) { next(error); }
   });
 
-  router.post('/controllers/:controllerId/plan-approval', async (req, res, next) => {
+  router.post('/controllers/:controllerId/plan-approval', ...decisionGuards, async (req, res, next) => {
     const parsed = ControllerApprovalRequestSchema.safeParse({ controllerId: req.params.controllerId, ...req.body });
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
-    try { res.json(await runtime.approveControllerPlan(parsed.data.controllerId, parsed.data.approved, parsed.data.reason)); } catch (error) { next(error); }
+    try {
+      res.json(await runtime.approveControllerPlan(
+        parsed.data.controllerId,
+        parsed.data.approved,
+        { hash: parsed.data.planHash, approverLabel: req.user?.id },
+        parsed.data.reason,
+      ));
+    } catch (error) { next(error); }
   });
 
   router.post('/controllers/:controllerId/dispatch', async (req, res, next) => {
@@ -372,28 +373,25 @@ export function agentRuntimeRouter(client?: PythonAgentRuntimeClient): Router {
     try { res.json(await runtime.processSpecificationManifest(parsed.data.manifestPath)); } catch (error) { next(error); }
   });
 
-  router.post('/specifications/select-context', async (req, res, next) => {
-    const parsed = SelectContextRequestSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
-    try { res.json(await runtime.selectTaskContext(parsed.data.trees, parsed.data.stage, parsed.data.taskText, parsed.data.scopePointers)); } catch (error) { next(error); }
+  router.get('/flow/state', async (_req, res, next) => {
+    try { res.json(await runtime.getFlowState()); } catch (error) { next(error); }
   });
 
-  router.post('/specifications/gate-one/validate', async (req, res, next) => {
-    const parsed = GateOneRequestSchema.safeParse(req.body);
+  router.get('/flow/memory', async (_req, res, next) => {
+    try { res.json(await runtime.getFlowMemory()); } catch (error) { next(error); }
+  });
+
+  router.post('/flow/lessons/:lessonId/decision', ...decisionGuards, async (req, res, next) => {
+    const parsed = LessonDecisionSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
     try {
-      res.json(await runtime.validateGateOne(
-        parsed.data.specification,
-        parsed.data.requiredCategories,
-        parsed.data.semanticFindings,
+      res.json(await runtime.decideLesson(
+        req.params.lessonId,
+        parsed.data.accept,
+        parsed.data.reason,
+        { hash: parsed.data.stateHash, approverLabel: req.user?.id },
       ));
     } catch (error) { next(error); }
-  });
-
-  router.post('/specifications/gate-one/soft-lock', async (req, res, next) => {
-    const parsed = SoftLockRequestSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
-    try { res.json(await runtime.softLockSpecification(parsed.data.specification, parsed.data.dependencyGraph, parsed.data.gapReport, parsed.data.metadata, parsed.data.userApproved, parsed.data.proceedWithGaps, parsed.data.plans)); } catch (error) { next(error); }
   });
 
   router.get('/telemetry/runs', async (req, res, next) => {
@@ -450,37 +448,6 @@ export function agentRuntimeRouter(client?: PythonAgentRuntimeClient): Router {
     const parsed = MetricObservationRequestSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
     try { res.status(201).json(await runtime.recordMetricObservation(parsed.data.observation)); } catch (error) { next(error); }
-  });
-
-  router.get('/git-repositories/state', async (req, res, next) => {
-    const parsed = RepositoryQuerySchema.safeParse(req.query);
-    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
-    try { res.json(await runtime.getGitRepositoryState(parsed.data.repositoryPath)); } catch (error) { next(error); }
-  });
-
-  router.post('/git-repositories/classify-version', async (req, res, next) => {
-    const parsed = VersionClassificationRequestSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
-    try {
-      res.json(await runtime.classifySpecificationVersion(
-        parsed.data.repositoryPath,
-        parsed.data.version,
-        parsed.data.specification,
-        parsed.data.dependencyGraph,
-      ));
-    } catch (error) { next(error); }
-  });
-
-  router.post('/git-repositories/specification-locks', async (req, res, next) => {
-    const parsed = GitLockRequestSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
-    try { res.status(201).json(await runtime.createSpecificationGitLock(parsed.data.repositoryPath, parsed.data.specification, parsed.data.dependencyGraph, parsed.data.gapReport, parsed.data.metadata, parsed.data.approval)); } catch (error) { next(error); }
-  });
-
-  router.post('/git-repositories/worktrees', async (req, res, next) => {
-    const parsed = WorktreeRequestSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
-    try { res.status(201).json(await runtime.createVariantWorktree(parsed.data.repositoryPath, parsed.data.name, parsed.data.branch, parsed.data.baseRef, parsed.data.specificationTag, parsed.data.purpose, parsed.data.approval)); } catch (error) { next(error); }
   });
 
   return router;

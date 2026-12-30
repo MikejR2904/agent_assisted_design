@@ -2,8 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import {
-  RefreshCw, ChevronDown, X, Lock, ChevronsLeft, ChevronsRight,
-  LayoutPanelLeft, MessageSquare, Code2, Users, Plug, GitBranch, Settings2,
+  RefreshCw, X, Lock, PanelLeft, PanelRight, Plus, SquareTerminal,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { GateStepper } from '@/components/panels/GateStepper';
@@ -14,6 +13,19 @@ const TerminalPanel = dynamic(
 );
 import { AgentSummaryPanel } from '@/components/panels/AgentSummaryPanel';
 import { ChatArea } from '@/components/chat/ChatArea';
+import { AgentChatPanel } from '@/components/agent/AgentChatPanel';
+import { ChatFacts } from '@/components/agent/ChatFacts';
+import { ChangesPanel } from '@/components/agent/ChangesPanel';
+import { FlowGates } from '@/components/agent/FlowGates';
+import { GatesPanel } from '@/components/agent/GatesPanel';
+import { StartHere } from '@/components/agent/StartHere';
+import { useAgentChat } from '@/hooks/useAgentChat';
+import { useGates } from '@/hooks/useGates';
+import { agentChatApi } from '@/lib/agentChat/api';
+import { useOpenChats } from '@/lib/stores/openChatsStore';
+import { useProjectStore } from '@/lib/stores/projectStore';
+import { REPOSITORY, useWorkspace, workspaceOf } from '@/lib/workspace';
+import toast from 'react-hot-toast';
 import { FileExplorer } from '@/components/sidebar/FileExplorer';
 import { GitPanel } from '@/components/sidebar/GitPanel';
 import { ProjectSidebar } from '@/components/sidebar/ProjectSidebar';
@@ -24,7 +36,10 @@ import { MonacoEditor } from '@/components/editor/MonacoEditor';
 import { FileSearchModal } from '@/components/FileSearchModal';
 import { CommandPaletteModal } from '@/components/CommandPaletteModal';
 import { StatusBar } from '@/components/StatusBar';
-import { SettingsPanel } from '@/components/SettingsPanel';
+import { SettingsPage, type SettingsSection } from '@/components/settings/SettingsPage';
+import { Drawer, IconButton, Nailong, Tabs } from '@/components/shell/Shell';
+import { SideMenu } from '@/components/shell/SideMenu';
+import { useDark } from '@/lib/theme';
 import { useAgentStore } from '@/lib/stores/agentStore';
 import { useConfigStore } from '@/lib/stores/configStore';
 import { useSessionStore } from '@/lib/stores/sessionStore';
@@ -36,11 +51,14 @@ import { EXPERIMENTAL_CONDITIONS } from '@agent_design/shared/constants';
 import { clsx } from 'clsx';
 
 // Layout tab type
-type CenterTab = 'chat' | 'editor';
+type CenterTab = 'chat' | 'gates' | 'changes' | 'editor' | 'classic';
 type SidebarTab = 'files' | 'agents' | 'projects' | 'git';
 type RightTab = 'telemetry' | 'memory';
 
 interface OpenFile {
+  /** Folder and path: two folders can hold a file with the same path. */
+  id: string;
+  workspace: string;
   path: string;
   content: string;
   locked: boolean;
@@ -49,35 +67,37 @@ interface OpenFile {
 // Condition selector
 const CONDITIONS = Object.values(EXPERIMENTAL_CONDITIONS);
 
-const MIN_PANEL_WIDTH = 180;
+const CHATS_EVERY_MS = 4000;
+const MIN_PANEL_WIDTH = 220;
 const MAX_PANEL_WIDTH = 480;
 
 function pathSegments(p: string): string[] {
   return p.split(/[/\\]/).filter(Boolean);
 }
 
-export default function WorkbenchPage() {
+export default function NailongPage() {
   const [centerTab, setCenterTab] = useState<CenterTab>('chat');
-  const [sidebarTab, setSidebarTab] = useState<SidebarTab>('files');
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>('projects');
   const [rightTab, setRightTab] = useState<RightTab>('telemetry');
   const [showAgentManager, setShowAgentManager] = useState(false);
   const [showProviderManager, setShowProviderManager] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [showConditionMenu, setShowConditionMenu] = useState(false);
+  const [settings, setSettings] = useState<SettingsSection | null>(null);
   const [showFileSearch, setShowFileSearch] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [openFiles, setOpenFiles] = useState<OpenFile[]>([]);
-  const [activeFilePath, setActiveFilePath] = useState<string | null>(null);
+  const [activeByWorkspace, setActiveByWorkspace] = useState<Record<string, string | null>>({});
   const [dirtyByPath, setDirtyByPath] = useState<Record<string, boolean>>({});
   const [eolByPath, setEolByPath] = useState<Record<string, 'LF' | 'CRLF'>>({});
   const [loadingFile, setLoadingFile] = useState(false);
   const [showTerminal, setShowTerminal] = useState(false);
   const [terminalSize, setTerminalSize] = useState<{ width: number; height: number } | null>(null);
 
-  const { agents, fetchAgents } = useAgentStore();
+  const { fetchAgents } = useAgentStore();
   const { setCondition, sessionId } = useConfigStore();
-  const { getActiveSession, activeCondition } = useSessionStore();
+  const { getActiveSession, activeCondition, createSession, renameSession, openFork } = useSessionStore();
   const session = getActiveSession();
+  const workspace = useWorkspace();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const { setCondition: setTelemetryCondition } = useTelemetryStore();
   const {
     leftWidth, setLeftWidth, rightWidth, setRightWidth,
@@ -87,6 +107,36 @@ export default function WorkbenchPage() {
 
   const [isMounted, setIsMounted] = useState(false);
   const isAnyFileDirty = Object.values(dirtyByPath).some(Boolean);
+  const chat = useAgentChat(isMounted ? session : null);
+  const gates = useGates(isMounted ? workspace : null, `${chat.view.filesVersion}-${chat.view.state?.busy ?? false}`);
+  const [shownGate, setShownGate] = useState<string | null>(null);
+  useEffect(() => { setShownGate(null); }, [workspace]);
+  // Choosing a chat, or a tab of one, leads back from the settings.
+  useEffect(() => { setSettings(null); }, [session?.id, centerTab]);
+  const { chats: openChats, refresh: refreshChats } = useOpenChats();
+  const { fetchProjects } = useProjectStore();
+
+  const shownFiles = openFiles.filter((f) => f.workspace === workspace);
+  const activeId = activeByWorkspace[workspace] ?? null;
+  const activeFilePath = shownFiles.find((f) => f.id === activeId)?.path ?? null;
+  const setActiveId = (id: string | null) => setActiveByWorkspace((prev) => ({ ...prev, [workspace]: id }));
+
+  const dark = useDark();
+  useEffect(() => {
+    if (isMounted) document.documentElement.classList.toggle('dark', dark);
+  }, [dark, isMounted]);
+
+  // Which other chats work or wait. The title says it when this page is not in front.
+  useEffect(() => {
+    void fetchProjects();
+    void refreshChats();
+    const timer = setInterval(() => { void refreshChats(); }, CHATS_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [fetchProjects, refreshChats]);
+  const waitingChats = Object.values(openChats).filter((item) => item.waiting > 0).length;
+  useEffect(() => {
+    document.title = waitingChats > 0 ? `(${waitingChats}) needs you · Nailong` : 'Nailong';
+  }, [waitingChats]);
 
   // Hydrate agents on mount; seed terminal visibility from the persisted preference.
   // Deliberately runs once on mount only (fetchAgents is a stable store action) — re-adding
@@ -130,15 +180,44 @@ export default function WorkbenchPage() {
   const handleSelectCondition = (c: ExperimentalCondition) => {
     setCondition(c);
     setTelemetryCondition(c);
-    setShowConditionMenu(false);
+  };
+
+  const handleSend = async (text: string, how: 'steer' | 'queue' = 'steer') => {
+    const target = session ?? createSession({ workspace });
+    setCenterTab('chat');
+    try {
+      await agentChatApi.open(target.id, workspaceOf(target), target.condition);
+      await agentChatApi.send(target.id, text, how);
+    } catch (err) {
+      toast.error((err as Error).message);
+      setDrafts((prev) => ({ ...prev, [target.id]: prev[target.id] || text }));
+      return;
+    }
+    // A message can also come from a button or the review, and then the draft stays.
+    setDrafts((prev) => {
+      const draft = (prev[draftKey] ?? '').trim();
+      return draft && text.startsWith(draft) ? { ...prev, [draftKey]: '' } : prev;
+    });
+    if (target.title === 'New session') renameSession(target.id, text.split('\n')[0].slice(0, 60));
+  };
+
+  const handleFork = async (before?: { turn: number; text: string }) => {
+    if (!session) return;
+    try {
+      const { id } = await agentChatApi.fork(session.id, before?.turn);
+      if (before) setDrafts((prev) => ({ ...prev, [id]: before.text }));
+      openFork(session, id);
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
   };
 
   const handleFileSelect = async (path: string) => {
-    if (!activeCondition) return;
+    const id = `${workspace}|${path}`;
     setCenterTab('editor');
-    const alreadyOpen = openFiles.some((f) => f.path === path);
+    const alreadyOpen = openFiles.some((f) => f.id === id);
     if (alreadyOpen) {
-      setActiveFilePath(path);
+      setActiveId(id);
       return;
     }
     setLoadingFile(true);
@@ -147,33 +226,33 @@ export default function WorkbenchPage() {
       let entry: OpenFile;
       if (path === 'architecture.toml' || path === 'gates.json') {
         const result = await filesApi.readConfig(path);
-        entry = { path, content: result.content, locked: result.locked };
+        entry = { id, workspace, path, content: result.content, locked: result.locked };
       } else {
-        const result = await filesApi.read(path, activeCondition);
-        entry = { path, content: result.content, locked: false };
+        const result = await filesApi.read(path, workspace);
+        entry = { id, workspace, path, content: result.content, locked: false };
       }
       setOpenFiles((prev) => [...prev, entry]);
-      setActiveFilePath(path);
+      setActiveId(id);
     } catch (err) {
-      console.error('Failed to read file', err);
+      toast.error(`${path}: ${(err as Error).message}`);
     } finally {
       setLoadingFile(false);
     }
   };
 
-  const handleCloseTab = (path: string) => {
-    if (dirtyByPath[path] && !window.confirm('You have unsaved changes in this file. Discard them and close the tab?')) {
+  const handleCloseTab = (id: string) => {
+    if (dirtyByPath[id] && !window.confirm('You have unsaved changes in this file. Discard them and close the tab?')) {
       return;
     }
-    const remaining = openFiles.filter((f) => f.path !== path);
-    setOpenFiles(remaining);
+    const remaining = shownFiles.filter((f) => f.id !== id);
+    setOpenFiles(openFiles.filter((f) => f.id !== id));
     setDirtyByPath((prev) => {
       const next = { ...prev };
-      delete next[path];
+      delete next[id];
       return next;
     });
-    if (activeFilePath === path) {
-      setActiveFilePath(remaining.length > 0 ? remaining[remaining.length - 1].path : null);
+    if (activeId === id) {
+      setActiveId(remaining.length > 0 ? remaining[remaining.length - 1].id : null);
     }
   };
 
@@ -198,243 +277,135 @@ export default function WorkbenchPage() {
     window.addEventListener('mouseup', onUp);
   };
 
-  const activeConditionMeta = EXPERIMENTAL_CONDITIONS[activeCondition as keyof typeof EXPERIMENTAL_CONDITIONS];
-  const activeEOL = activeFilePath ? eolByPath[activeFilePath] ?? null : null;
+  const activeEOL = activeId ? eolByPath[activeId] ?? null : null;
+  const draftKey = session?.id ?? 'none';
+  const classic = centerTab === 'classic';
+  const newChat = () => { createSession({ workspace }); setCenterTab('chat'); };
+
+  // Chats, widths and colours are kept in the browser, so the server cannot draw them.
+  if (!isMounted) return <div className="h-full bg-surface" />;
 
   return (
-    <div className="flex flex-col h-full bg-surface overflow-hidden">
-
-      {/* ── Top bar ──────────────────────────────────────────────────────── */}
-      <header className="flex items-center justify-between px-4 py-2 bg-surface-raised border-b border-surface-overlay flex-shrink-0 h-11">
-        {/* Brand */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <Code2 size={16} className="text-accent" />
-            <span className="text-sm font-mono text-gray-200 font-medium tracking-tight">
-              RTL Workbench
-            </span>
+    <div className="flex h-full overflow-hidden bg-surface">
+      {!leftCollapsed && (
+        <aside className="relative flex flex-shrink-0 flex-col bg-surface-raised" style={{ width: leftWidth }}>
+          <div className="flex items-center gap-2 px-4 pb-2 pt-3">
+            <Nailong size={24} />
+            <span className="flex-1 font-serif text-xl text-gray-100">Nailong</span>
+            <IconButton label="Hide the sidebar" onClick={() => setLeftCollapsed(true)}><PanelLeft size={16} /></IconButton>
           </div>
-          <span className="text-gray-700">|</span>
-          <span className="text-xs text-gray-500 font-mono hidden sm:block">
-            Human-Agent Collaboration
-          </span>
-        </div>
-
-        {/* Active session info */}
-        <div className="flex items-center gap-3">
-          {isMounted && session ? (
-            <div className="flex items-center gap-2 text-[10px] font-mono text-gray-600">
-              <span className="text-gray-500 truncate max-w-[200px]">{session.title}</span>
-              <span className="text-surface-overlay">·</span>
-              <span className="text-accent">{session.condition}</span>
-            </div>
-          ) : (
-            <span className="text-[10px] font-mono text-gray-700">No active session</span>
-          )}
-        </div>
-
-        {/* Center: condition selector */}
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <button
-              onClick={() => setShowConditionMenu(!showConditionMenu)}
-              className="flex items-center gap-2 px-3 py-1.5 bg-surface-elevated border border-surface-overlay rounded text-xs font-mono text-gray-300 hover:border-gray-500 transition-colors"
-            >
-              <span className="text-gray-500">Condition:</span>
-              <span className="text-accent">{activeConditionMeta.label}</span>
-              <ChevronDown size={11} className="text-gray-500" />
+          <div className="px-2">
+            <button onClick={newChat} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-gray-200 hover:bg-surface-elevated">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-on-accent"><Plus size={14} /></span>
+              New chat
             </button>
-
-            {showConditionMenu && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setShowConditionMenu(false)}
-                />
-                <div className="absolute top-full left-0 mt-1 w-72 bg-surface-raised border border-surface-overlay rounded-lg shadow-xl z-20 overflow-hidden">
-                  {CONDITIONS.map((c) => (
-                    <button
-                      key={c.id}
-                      onClick={() => handleSelectCondition(c.id as ExperimentalCondition)}
-                      className={clsx(
-                        'w-full text-left px-4 py-3 hover:bg-surface-elevated transition-colors border-b border-surface-overlay last:border-0',
-                        activeCondition === c.id && 'bg-accent/5',
-                      )}
-                    >
-                      <p className={clsx('text-xs font-mono font-medium', activeCondition === c.id ? 'text-accent' : 'text-gray-300')}>
-                        {c.label}
-                      </p>
-                      <p className="text-[10px] text-gray-500 mt-0.5">{c.description}</p>
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
           </div>
-        </div>
-
-        {/* Right: manage agents / providers */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowProviderManager(!showProviderManager)}
-            className={clsx(
-              'flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono transition-colors',
-              showProviderManager
-                ? 'bg-accent/20 text-accent border border-accent/30'
-                : 'text-gray-500 hover:text-gray-300 border border-surface-overlay',
-            )}
-          >
-            <Plug size={12} />
-            Providers
-          </button>
-          <button
-            onClick={() => setShowAgentManager(!showAgentManager)}
-            className={clsx(
-              'flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono transition-colors',
-              showAgentManager
-                ? 'bg-accent/20 text-accent border border-accent/30'
-                : 'text-gray-500 hover:text-gray-300 border border-surface-overlay',
-            )}
-          >
-            <Users size={12} />
-            Agents ({agents.length})
-          </button>
-          <button
-            onClick={() => setShowSettings(!showSettings)}
-            title="Settings"
-            className={clsx(
-              'flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono transition-colors',
-              showSettings
-                ? 'bg-accent/20 text-accent border border-accent/30'
-                : 'text-gray-500 hover:text-gray-300 border border-surface-overlay',
-            )}
-          >
-            <Settings2 size={12} />
-          </button>
-        </div>
-      </header>
-
-      {/* ── Gate stepper ─────────────────────────────────────────────────── */}
-      <GateStepper />
-
-      {/* ── Main 3-column layout ─────────────────────────────────────────── */}
-      <div className="flex flex-1 overflow-hidden">
-
-        {/* Left sidebar */}
-        {leftCollapsed ? (
-          <button
-            onClick={() => setLeftCollapsed(false)}
-            title="Expand sidebar"
-            className="w-6 flex-shrink-0 flex items-start justify-center pt-3 border-r border-surface-overlay text-gray-600 hover:text-accent transition-colors"
-          >
-            <ChevronsRight size={14} />
-          </button>
-        ) : (
-          <aside
-            className="flex-shrink-0 flex flex-col border-r border-surface-overlay overflow-hidden relative"
-            style={{ width: leftWidth }}
-          >
-            {/* Sidebar tabs */}
-            <div className="flex items-center border-b border-surface-overlay flex-shrink-0">
-              <SidebarTabBtn
-                active={sidebarTab === 'projects'}
-                onClick={() => setSidebarTab('projects')}
-                icon={<MessageSquare size={11} />}
-                label="History"
-              />
-              <SidebarTabBtn
-                active={sidebarTab === 'files'}
-                onClick={() => setSidebarTab('files')}
-                icon={<LayoutPanelLeft size={12} />}
-                label="Files"
-              />
-              <SidebarTabBtn
-                active={sidebarTab === 'agents'}
-                onClick={() => setSidebarTab('agents')}
-                icon={<Users size={12} />}
-                label="Agents"
-              />
-              <SidebarTabBtn
-                active={sidebarTab === 'git'}
-                onClick={() => setSidebarTab('git')}
-                icon={<GitBranch size={12} />}
-                label="Git"
-              />
-              <button
-                onClick={() => setLeftCollapsed(true)}
-                title="Collapse sidebar"
-                className="px-1.5 text-gray-600 hover:text-accent transition-colors flex-shrink-0"
-              >
-                <ChevronsLeft size={12} />
-              </button>
-            </div>
-
-            {/* Sidebar content */}
-            <div className="flex-1 overflow-hidden">
-              {sidebarTab === 'projects' ? (
-                <ProjectSidebar />
-              ) :
-              sidebarTab === 'files' ? (
-                <FileExplorer
-                  onFileSelect={handleFileSelect}
-                  selectedPath={activeFilePath ?? undefined}
-                  onTerminalToggle={() => setShowTerminal(!showTerminal)}
-                />
-              ) : sidebarTab === 'git' ? (
-                <GitPanel />
-              ) : (
-                <AgentList onManageClick={() => setShowAgentManager(true)} />
-              )}
-            </div>
-
-            {/* Resize handle */}
-            <div
-              onMouseDown={startPanelResize('left')}
-              className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-accent/40 transition-colors"
-            />
-          </aside>
-        )}
-
-        {/* Center panel: flexible */}
-        <main className="flex-1 flex flex-col overflow-hidden min-w-0">
-          {/* Center tabs */}
-          <div className="flex items-center border-b border-surface-overlay bg-surface-raised flex-shrink-0">
-            <CenterTabBtn
-              active={centerTab === 'chat'}
-              onClick={() => setCenterTab('chat')}
-              icon={<MessageSquare size={12} />}
-              label="Chat"
-            />
-            <CenterTabBtn
-              active={centerTab === 'editor'}
-              onClick={() => setCenterTab('editor')}
-              icon={<Code2 size={12} />}
-              label="Editor"
-              dirty={isAnyFileDirty}
+          <div className="px-3 pb-2 pt-3">
+            <Tabs<SidebarTab>
+              wide
+              shown={sidebarTab}
+              onShow={setSidebarTab}
+              tabs={[
+                { name: 'projects', label: 'Chats' },
+                { name: 'files', label: 'Files' },
+                { name: 'git', label: 'Git' },
+                ...(classic || sidebarTab === 'agents' ? [{ name: 'agents' as const, label: 'Agents' }] : []),
+              ]}
             />
           </div>
+          <div className="flex-1 overflow-hidden">
+            {sidebarTab === 'projects' ? (
+              <ProjectSidebar />
+            ) : sidebarTab === 'files' ? (
+              <FileExplorer
+                onFileSelect={handleFileSelect}
+                selectedPath={activeFilePath ?? undefined}
+                onTerminalToggle={() => setShowTerminal(!showTerminal)}
+              />
+            ) : sidebarTab === 'git' ? (
+              <GitPanel />
+            ) : (
+              <AgentList onManageClick={() => setShowAgentManager(true)} />
+            )}
+          </div>
+          {isMounted && (
+            <SideMenu
+              condition={activeCondition as ExperimentalCondition}
+              onCondition={handleSelectCondition}
+              entries={[
+                { label: 'Settings', onClick: () => setSettings('models') },
+                { label: 'Classic agent chat', onClick: () => setCenterTab('classic') },
+              ]}
+            />
+          )}
+          <div
+            onMouseDown={startPanelResize('left')}
+            className="absolute right-0 top-0 h-full w-1 cursor-col-resize transition-colors hover:bg-surface-overlay"
+          />
+        </aside>
+      )}
 
+      {settings && (
+        <SettingsPage
+          section={settings}
+          workspace={workspace}
+          onSection={setSettings}
+          onClose={() => setSettings(null)}
+          onClassicAgents={() => setShowAgentManager(true)}
+          onClassicProviders={() => setShowProviderManager(true)}
+        />
+      )}
+      <div className={clsx('min-w-0 flex-1 flex-col', settings ? 'hidden' : 'flex')}>
+        <header className="flex h-12 flex-shrink-0 items-center gap-2 px-3">
+          {leftCollapsed && (
+            <>
+              <IconButton label="Show the sidebar" onClick={() => setLeftCollapsed(false)}><PanelLeft size={16} /></IconButton>
+              <IconButton label="New chat" onClick={newChat}><Plus size={16} /></IconButton>
+            </>
+          )}
+          <span className="min-w-0 flex-1 truncate px-1 text-sm text-gray-300">
+            {isMounted && session && session.title !== 'New session' ? session.title : ''}
+          </span>
+          <Tabs<CenterTab>
+            shown={centerTab}
+            onShow={setCenterTab}
+            tabs={[
+              { name: 'chat', label: 'Chat' },
+              { name: 'gates', label: 'Gates' },
+              { name: 'changes', label: 'Changes' },
+              { name: 'editor', label: 'Editor', mark: isAnyFileDirty },
+              ...(classic ? [{ name: 'classic' as const, label: 'Classic agents' }] : []),
+            ]}
+          />
+          <IconButton label="Terminal" active={showTerminal} onClick={() => setShowTerminal(!showTerminal)}><SquareTerminal size={16} /></IconButton>
+          <IconButton label={rightCollapsed ? 'Show details' : 'Hide details'} active={!rightCollapsed} onClick={() => setRightCollapsed(!rightCollapsed)}><PanelRight size={16} /></IconButton>
+        </header>
+
+        {classic ? <GateStepper /> : centerTab !== 'gates' && <FlowGates board={gates.board} onShow={(gate) => { setShownGate(gate); setCenterTab('gates'); }} />}
+
+        <div className="flex min-h-0 flex-1">
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {/* Open-file tab strip */}
-          {centerTab === 'editor' && openFiles.length > 0 && (
+          {centerTab === 'editor' && shownFiles.length > 0 && (
             <div className="flex items-center border-b border-surface-overlay bg-surface-raised flex-shrink-0 overflow-x-auto">
-              {openFiles.map((f) => (
+              {shownFiles.map((f) => (
                 <button
-                  key={f.path}
-                  onClick={() => setActiveFilePath(f.path)}
+                  key={f.id}
+                  onClick={() => setActiveId(f.id)}
                   className={clsx(
-                    'flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-mono border-r border-surface-overlay transition-colors flex-shrink-0',
-                    f.path === activeFilePath ? 'bg-surface text-accent' : 'text-gray-500 hover:text-gray-300',
+                    'flex items-center gap-1.5 px-3 py-1.5 text-[11px] border-r border-surface-overlay transition-colors flex-shrink-0',
+                    f.id === activeId ? 'bg-surface text-accent' : 'text-gray-500 hover:text-gray-300',
                   )}
                 >
                   {f.locked && <Lock size={10} className="text-warning flex-shrink-0" />}
                   <span className="truncate max-w-[140px]">{pathSegments(f.path).pop()}</span>
-                  {dirtyByPath[f.path] && <span className="w-1.5 h-1.5 rounded-full bg-warning flex-shrink-0" />}
+                  {dirtyByPath[f.id] && <span className="w-1.5 h-1.5 rounded-full bg-warning flex-shrink-0" />}
                   <span
                     role="button"
                     tabIndex={0}
-                    onClick={(e) => { e.stopPropagation(); handleCloseTab(f.path); }}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); handleCloseTab(f.path); } }}
-                    className="ml-1 text-gray-600 hover:text-white flex-shrink-0"
+                    onClick={(e) => { e.stopPropagation(); handleCloseTab(f.id); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); handleCloseTab(f.id); } }}
+                    className="ml-1 text-gray-600 hover:text-gray-100 flex-shrink-0"
                     title="Close tab"
                   >
                     <X size={11} />
@@ -446,177 +417,108 @@ export default function WorkbenchPage() {
 
           {/* Content */}
           <div className="flex-1 overflow-hidden">
-            {centerTab === 'chat' ? (
+            {!isMounted ? null : centerTab === 'chat' ? (
+              <AgentChatPanel
+                chat={chat}
+                manual={(session?.condition ?? activeCondition) === 'manual'}
+                draft={drafts[draftKey] ?? ''}
+                onDraft={(text) => setDrafts((prev) => ({ ...prev, [draftKey]: text }))}
+                onSend={(text, how) => void handleSend(text, how)}
+                onOpenFile={(path) => void handleFileSelect(path)}
+                onFork={(before) => void handleFork(before)}
+                start={<StartHere onTask={(text) => setDrafts((prev) => ({ ...prev, [draftKey]: text }))} />}
+              />
+            ) : centerTab === 'gates' ? (
+              <GatesPanel
+                gates={gates}
+                shown={shownGate}
+                onShow={setShownGate}
+                onAsk={(text) => { setDrafts((prev) => ({ ...prev, [draftKey]: text })); setCenterTab('chat'); }}
+                onOpenFile={(path) => void handleFileSelect(path)}
+                onChipDesign={() => { createSession({ workspace: REPOSITORY }); }}
+              />
+            ) : centerTab === 'changes' ? (
+              <ChangesPanel
+                chat={chat}
+                onSend={(text) => void handleSend(text)}
+                onOpenFile={(path) => void handleFileSelect(path)}
+              />
+            ) : centerTab === 'classic' ? (
               <ChatArea />
-            ) : (
-              <div className="flex flex-col h-full overflow-hidden">
-                {/* Breadcrumb */}
-                {activeFilePath && (
-                  <div className="px-3 py-1 text-[10px] font-mono text-gray-600 border-b border-surface-overlay flex-shrink-0 truncate">
-                    {pathSegments(activeFilePath).join(' / ')}
-                  </div>
-                )}
+            ) : null}
+            {isMounted && (
+              // Stays mounted, so that what was typed is not lost when another tab is opened.
+              <div className={clsx('flex-col h-full overflow-hidden', centerTab === 'editor' ? 'flex' : 'hidden')}>
                 <div className="flex-1 overflow-hidden relative">
                   {loadingFile && (
-                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-surface text-xs text-gray-500 font-mono gap-2">
+                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-surface text-xs text-gray-500 gap-2">
                       <RefreshCw size={14} className="animate-spin" />
                       Loading file…
                     </div>
                   )}
-                  {openFiles.length === 0 && !loadingFile ? (
-                    <div className="flex flex-col items-center justify-center h-full opacity-40 gap-2">
-                      <Code2 size={28} className="text-gray-600" />
-                      <p className="text-xs text-gray-500 font-mono">Select a file from the sidebar</p>
-                    </div>
-                  ) : (
-                    openFiles.map((f) => (
-                      <div key={f.path} className={clsx('h-full', f.path === activeFilePath ? 'block' : 'hidden')}>
+                  {activeFilePath === null && !loadingFile && (
+                    <p className="flex h-full items-center justify-center text-sm text-gray-500">Choose a file under Files.</p>
+                  )}
+                  {openFiles.map((f) => (
+                      <div key={f.id} className={clsx('h-full', f.id === activeId && f.workspace === workspace ? 'block' : 'hidden')}>
                         <MonacoEditor
                           filePath={f.path}
+                          workspace={f.workspace}
+                          version={f.workspace === workspace ? chat.view.filesVersion : 0}
                           initialContent={f.content}
                           readOnly={f.locked}
-                          onDirtyChange={(d) => setDirtyByPath((prev) => ({ ...prev, [f.path]: d }))}
-                          onMetaChange={(meta) => setEolByPath((prev) => ({ ...prev, [f.path]: meta.eol }))}
+                          onDirtyChange={(d) => setDirtyByPath((prev) => (prev[f.id] === d ? prev : { ...prev, [f.id]: d }))}
+                          onMetaChange={(meta) => setEolByPath((prev) => (prev[f.id] === meta.eol ? prev : { ...prev, [f.id]: meta.eol }))}
                         />
                       </div>
-                    ))
-                  )}
+                  ))}
                 </div>
               </div>
             )}
           </div>
         </main>
 
-        {/* Right sidebar: telemetry */}
-        {rightCollapsed ? (
-          <button
-            onClick={() => setRightCollapsed(false)}
-            title="Expand panel"
-            className="w-6 flex-shrink-0 flex items-start justify-center pt-3 border-l border-surface-overlay text-gray-600 hover:text-accent transition-colors"
-          >
-            <ChevronsLeft size={14} />
-          </button>
-        ) : (
-          <aside className="flex-shrink-0 flex flex-col relative" style={{ width: rightWidth }}>
+        {!rightCollapsed && (
+          <aside className="relative flex flex-shrink-0 flex-col border-l border-surface-overlay" style={{ width: rightWidth }}>
             <div
               onMouseDown={startPanelResize('right')}
-              className="absolute top-0 left-0 w-1 h-full cursor-col-resize hover:bg-accent/40 transition-colors"
+              className="absolute left-0 top-0 h-full w-1 cursor-col-resize transition-colors hover:bg-surface-overlay"
             />
-            <div className="flex items-center border-b border-surface-overlay">
-              <RightTabBtn active={rightTab === 'telemetry'} onClick={() => setRightTab('telemetry')} label="Telemetry" />
-              <RightTabBtn active={rightTab === 'memory'} onClick={() => setRightTab('memory')} label="Memory" />
-              <button
-                onClick={() => setRightCollapsed(true)}
-                title="Collapse panel"
-                className="px-1.5 text-gray-600 hover:text-accent transition-colors flex-shrink-0"
-              >
-                <ChevronsRight size={12} />
-              </button>
-            </div>
-            {rightTab === 'telemetry' ? <TelemetryPanel /> : <AgentSummaryPanel />}
+            {classic && (
+              <div className="px-3 pb-2 pt-1">
+                <Tabs<RightTab>
+                  wide
+                  shown={rightTab}
+                  onShow={setRightTab}
+                  tabs={[{ name: 'telemetry', label: 'Telemetry' }, { name: 'memory', label: 'Memory' }]}
+                />
+              </div>
+            )}
+            {!classic ? <ChatFacts view={chat.view} /> : rightTab === 'memory' ? <AgentSummaryPanel /> : <TelemetryPanel />}
           </aside>
         )}
+        </div>
+
+        {(classic || (centerTab === 'editor' && activeEOL)) && <StatusBar activeFileEOL={activeEOL} classic={classic} />}
       </div>
 
-      {/* ── Status bar ───────────────────────────────────────────────────── */}
-      <StatusBar
-        showTerminal={showTerminal}
-        onToggleTerminal={() => setShowTerminal(!showTerminal)}
-        leftCollapsed={leftCollapsed}
-        onToggleLeft={() => setLeftCollapsed(!leftCollapsed)}
-        rightCollapsed={rightCollapsed}
-        onToggleRight={() => setRightCollapsed(!rightCollapsed)}
-        activeFileEOL={activeEOL}
-      />
-
-      {/* ── Agent Manager overlay ─────────────────────────────────────────── */}
       {showAgentManager && (
-        <div className="fixed inset-0 z-40 flex">
-          {/* Backdrop */}
-          <div
-            className="flex-1 bg-black/40 backdrop-blur-sm"
-            onClick={() => setShowAgentManager(false)}
-          />
-          {/* Panel slides in from right */}
-          <div className="w-[720px] flex flex-col border-l border-surface-overlay bg-surface-raised shadow-2xl">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-surface-overlay">
-              <span className="text-sm font-mono text-gray-300">Agent Registry</span>
-              <button
-                onClick={() => setShowAgentManager(false)}
-                className="text-gray-600 hover:text-white transition-colors text-xs font-mono"
-              >
-                Close ✕
-              </button>
-            </div>
-            <div className="flex-1 overflow-hidden">
-              <AgentManager />
-            </div>
-          </div>
-        </div>
+        <Drawer title="Agents" width={720} onClose={() => setShowAgentManager(false)}><AgentManager /></Drawer>
       )}
-
-      {/* ── Provider Manager overlay ──────────────────────────────────────── */}
       {showProviderManager && (
-        <div className="fixed inset-0 z-40 flex">
-          {/* Backdrop */}
-          <div
-            className="flex-1 bg-black/40 backdrop-blur-sm"
-            onClick={() => setShowProviderManager(false)}
-          />
-          {/* Panel slides in from right */}
-          <div className="w-[720px] flex flex-col border-l border-surface-overlay bg-surface-raised shadow-2xl">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-surface-overlay">
-              <span className="text-sm font-mono text-gray-300">Provider Registry</span>
-              <button
-                onClick={() => setShowProviderManager(false)}
-                className="text-gray-600 hover:text-white transition-colors text-xs font-mono"
-              >
-                Close ✕
-              </button>
-            </div>
-            <div className="flex-1 overflow-hidden">
-              <ProviderManager />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Settings overlay ─────────────────────────────────────────────── */}
-      {showSettings && (
-        <div className="fixed inset-0 z-40 flex">
-          {/* Backdrop */}
-          <div
-            className="flex-1 bg-black/40 backdrop-blur-sm"
-            onClick={() => setShowSettings(false)}
-          />
-          {/* Panel slides in from right */}
-          <div className="w-[480px] flex flex-col border-l border-surface-overlay bg-surface-raised shadow-2xl">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-surface-overlay">
-              <span className="text-sm font-mono text-gray-300">Settings</span>
-              <button
-                onClick={() => setShowSettings(false)}
-                className="text-gray-600 hover:text-white transition-colors text-xs font-mono"
-              >
-                Close ✕
-              </button>
-            </div>
-            <div className="flex-1 overflow-hidden">
-              <SettingsPanel />
-            </div>
-          </div>
-        </div>
+        <Drawer title="Model providers" width={720} onClose={() => setShowProviderManager(false)}><ProviderManager /></Drawer>
       )}
 
       {showTerminal && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/50">
           <div
-            className="relative bg-surface rounded-lg shadow-2xl overflow-hidden"
+            className="dark relative overflow-hidden rounded-xl bg-surface-raised text-gray-100 shadow-2xl"
             style={{
               width: terminalSize?.width ?? '75vw',
               height: terminalSize?.height ?? '75vh',
             }}
           >
-            <TerminalPanel sessionId={sessionId || 'default'} onClose={() => setShowTerminal(false)} />
+            <TerminalPanel sessionId={sessionId || 'default'} workspace={workspace} onClose={() => setShowTerminal(false)} />
 
             {/* Drag handle — bottom-right corner resize */}
             <div
@@ -655,7 +557,7 @@ export default function WorkbenchPage() {
 
       {showFileSearch && (
         <FileSearchModal
-          condition={activeCondition}
+          condition={workspace}
           onSelect={handleFileSelect}
           onClose={() => setShowFileSearch(false)}
         />
@@ -668,14 +570,20 @@ export default function WorkbenchPage() {
             { id: 'toggle-left', label: 'Toggle Left Sidebar', category: 'View', action: () => setLeftCollapsed(!leftCollapsed) },
             { id: 'toggle-right', label: 'Toggle Right Panel', category: 'View', action: () => setRightCollapsed(!rightCollapsed) },
             { id: 'tab-chat', label: 'Switch to Chat', category: 'Navigate', action: () => setCenterTab('chat') },
+            { id: 'tab-changes', label: 'Switch to Changes', category: 'Navigate', action: () => setCenterTab('changes') },
+            { id: 'tab-classic', label: 'Switch to Classic agents', category: 'Navigate', action: () => setCenterTab('classic') },
+            { id: 'new-chat', label: 'New Chat', category: 'Chat', action: newChat },
             { id: 'tab-editor', label: 'Switch to Editor', category: 'Navigate', action: () => setCenterTab('editor') },
             { id: 'sidebar-files', label: 'Show Files', category: 'Navigate', action: () => setSidebarTab('files') },
             { id: 'sidebar-agents', label: 'Show Agents', category: 'Navigate', action: () => setSidebarTab('agents') },
             { id: 'sidebar-history', label: 'Show History', category: 'Navigate', action: () => setSidebarTab('projects') },
-            { id: 'right-telemetry', label: 'Show Telemetry', category: 'Navigate', action: () => setRightTab('telemetry') },
-            { id: 'right-memory', label: 'Show Memory', category: 'Navigate', action: () => setRightTab('memory') },
-            { id: 'open-agents', label: 'Open Agent Registry', category: 'Manage', action: () => setShowAgentManager(true) },
-            { id: 'open-providers', label: 'Open Provider Registry', category: 'Manage', action: () => setShowProviderManager(true) },
+            { id: 'details', label: 'Show Details of the Chat', category: 'Navigate', action: () => setRightCollapsed(false) },
+            ...(['general', 'models', 'agents', 'permissions', 'memory', 'learning', 'usage', 'git'] as const).map((name) => ({
+              id: `settings-${name}`,
+              label: `Settings: ${name.replace(/^./, (letter) => letter.toUpperCase())}`,
+              category: 'Settings',
+              action: () => setSettings(name),
+            })),
             { id: 'file-search', label: 'Search Files…', category: 'Navigate', action: () => setShowFileSearch(true) },
             ...CONDITIONS.map((c) => ({
               id: `condition-${c.id}`,
@@ -688,81 +596,5 @@ export default function WorkbenchPage() {
         />
       )}
     </div>
-  );
-}
-
-// ─── Micro-components ─────────────────────────────────────────────────────────
-
-function SidebarTabBtn({
-  active, onClick, icon, label,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  label: string;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={clsx(
-        'flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-mono transition-colors border-b-2',
-        active
-          ? 'text-accent border-accent'
-          : 'text-gray-500 border-transparent hover:text-gray-300',
-      )}
-    >
-      {icon}
-      {label}
-    </button>
-  );
-}
-
-function CenterTabBtn({
-  active, onClick, icon, label, dirty,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  label: string;
-  dirty?: boolean;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={clsx(
-        'flex items-center gap-1.5 px-4 py-2 text-xs font-mono transition-colors border-b-2',
-        active
-          ? 'text-accent border-accent bg-surface/50'
-          : 'text-gray-500 border-transparent hover:text-gray-300',
-      )}
-    >
-      {icon}
-      {label}
-      {dirty && <span className="w-1.5 h-1.5 rounded-full bg-warning" />}
-    </button>
-  );
-}
-
-function RightTabBtn({
-  active,
-  onClick,
-  label,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={clsx(
-        'flex-1 flex items-center justify-center py-2 text-xs font-mono transition-colors border-b-2',
-        active
-          ? 'text-accent border-accent bg-surface/30'
-          : 'text-gray-500 border-transparent hover:text-gray-300',
-      )}
-    >
-      {label}
-    </button>
   );
 }

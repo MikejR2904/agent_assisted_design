@@ -1,0 +1,51 @@
+# What a specification has to answer: the lists of slides 4 to 20 of the framework document.
+# Each needs exactly one of by, not_applicable or open.
+- {id: functional.a, asks: "Purpose, use cases, workloads?", by: [functional-overview, REQ-PPA-001]}
+- {id: functional.b, asks: "Data formats, rounding, overflow?", by: [REQ-FUNC-001, REQ-FUNC-002]}
+- {id: functional.c, asks: "Hardware and software shares, unit of work, completion?", by: [functional-overview, REQ-FUNC-005]}
+- {id: functional.d, asks: "Modes, reset, recovery?", by: [REQ-FUNC-014, REQ-ARCH-013, REQ-IFACE-007]}
+- {id: architectural.a, asks: "Blocks and how they connect?", by: [block-diagram]}
+- {id: architectural.b, asks: "Pipeline, order, hazards, ISA extension?", by: [REQ-ARCH-002, REQ-ARCH-011, REQ-FUNC-003]}
+- {id: architectural.c, asks: "Memories, caches, coherence, external memory?", open: "The external memory and its delay follow from the board (DEC-005).", severity: IMPORTANT}
+- {id: architectural.d, asks: "Clocks, resets, power domains?", by: [REQ-ARCH-017]}
+- {id: architectural.e, asks: "Programmer's model: registers, interrupts, debug?", by: [instructions, errors]}
+- {id: architectural.f, asks: "Error detection, recovery, reporting?", by: [REQ-IFACE-006, REQ-IFACE-007]}
+- {id: architectural.g, asks: "Interrupts and events?", open: "May an interrupt arrive between tile operations, and must its handler avoid the unit?", severity: IMPORTANT}
+- {id: architectural.h, asks: "Debug, trace, profiling?", by: [REQ-ARCH-018]}
+- {id: interface.a, asks: "Port list with names, widths and reset values?", open: "Take the signals from the CV-X-IF and AXI4 versions of the chosen CVA6 release.", severity: CRITICAL}
+- {id: interface.b, asks: "Protocol, handshake, backpressure?", by: [REQ-IFACE-001, REQ-IFACE-003, REQ-ARCH-014]}
+- {id: interface.c, asks: "Timing between request and response?", by: [REQ-IFACE-003, REQ-IFACE-008]}
+- {id: interface.d, asks: "Clock and reset domain?", by: [REQ-ARCH-017]}
+- {id: interface.e, asks: "Errors at the interface, timeouts?", by: [errors, REQ-IFACE-007]}
+- {id: interface.f, asks: "Power management signals?", not_applicable: One power domain and no gating.}
+- {id: interface.g, asks: "Debug and test signals?", open: "Needed if a chip may be made (DEC-009).", severity: IMPORTANT}
+- {id: interface.h, asks: "Interrupt signals?", not_applicable: The unit raises none. Errors are read with FENCE_TILE.}
+- {id: ppa.a, asks: "Clock frequency and voltage?", open: "A target frequency follows from the board (DEC-005). Results are in cycles until then.", severity: IMPORTANT}
+- {id: ppa.b, asks: "Power budget?", not_applicable: No energy claim is made (DEC-007).}
+- {id: ppa.c, asks: "Area budget?", by: [REQ-PPA-013]}
+- {id: ppa.d, asks: "Latency, throughput, performance targets?", by: [REQ-PPA-009, REQ-PPA-010, REQ-PPA-011, REQ-PPA-014]}
+- {id: ppa.e, asks: "Timing and power constraints?", open: "Written once the board and the clock are known.", severity: OPTIONAL}
+- {id: pdk.a, asks: "Process and options?", by: [REQ-PDK-001, REQ-PDK-003]}
+- {id: pdk.b, asks: "Cell library?", open: "Follows from the process (DEC-009).", severity: IMPORTANT}
+- {id: pdk.c, asks: "Memories available?", by: [REQ-PDK-002]}
+- {id: pdk.d, asks: "Corners and margins?", open: "Follows from the process (DEC-009).", severity: IMPORTANT}
+- {id: pdk.e, asks: "Design rules, pins, package?", open: "Follows from the process (DEC-009).", severity: IMPORTANT}
+- {id: verification.a, asks: "Strategy, coverage, corner cases?", by: [REQ-VERIF-003, tests]}
+- {id: verification.b, asks: "Assertions and formal proof?", by: [REQ-VERIF-004]}
+- {id: verification.c, asks: "What counts as done?", by: [order-of-work]}
+- {id: verification.d, asks: "Design for test?", open: "Needed if a chip may be made (DEC-009).", severity: IMPORTANT}
+- {id: verification.e, asks: "Manufacturing test?", not_applicable: No chip is ordered (DEC-009).}
+- {id: safety.a, asks: "Safety standard and goals?", not_applicable: Research prototype.}
+- {id: safety.b, asks: "Fault handling?", not_applicable: Research prototype.}
+- {id: safety.c, asks: "Security needs?", not_applicable: One trusted program and no secret.}
+- {id: safety.d, asks: "Trust and supply chain?", not_applicable: Research prototype.}
+- {id: safety.e, asks: "Security architecture?", not_applicable: One trusted program.}
+- {id: safety.f, asks: "Safety and security tests?", not_applicable: Nothing to test.}
+- {id: assumptions.a, asks: "Which assumptions were stated and which inferred?", by: [assumptions]}
+- {id: assumptions.b, asks: "Who said it, and how sure?", by: [assumptions]}
+- {id: assumptions.c, asks: "How much rests on it, and what if it is false?", by: [assumptions]}
+- {id: assumptions.d, asks: "When to look again, and what depends on it?", by: [assumptions]}
+- {id: assumptions.e, asks: "Its state?", by: [assumptions]}
+- {id: assumptions.f, asks: "Risk and response?", by: [assumptions]}
+- {id: assumptions.g, asks: "Dependencies inside and outside?", by: [assumptions, decisions]}
+- {id: assumptions.h, asks: "What passes between function and architecture?", by: [decisions]}

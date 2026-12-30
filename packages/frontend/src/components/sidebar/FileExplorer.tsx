@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Folder, File, Lock, ChevronRight, ChevronDown, Upload, FolderUp, FileArchive, Terminal, Trash2, ChevronsDownUp, ChevronsUpDown, Scissors, Copy, ClipboardPaste, Pencil } from 'lucide-react';
-import { useTelemetryStore } from '../../lib/stores/telemetryStore';
+import { useWorkspace } from '../../lib/workspace';
 import { filesApi } from '../../lib/api/client';
 import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
@@ -104,15 +104,14 @@ export function FileExplorer({ onFileSelect, selectedPath, onTerminalToggle }: F
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const zipInputRef = useRef<HTMLInputElement>(null);
-  const { condition } = useTelemetryStore();
+  const condition = useWorkspace();
 
   const fetchFiles = useCallback(async () => {
     if (!condition) return;
     try {
-      const res = await fetch(`/api/files/tree?condition=${condition}`);
+      const res = await fetch(`/api/files/tree?condition=${encodeURIComponent(condition)}`);
       if (res.ok) {
         const data = await res.json() as FileEntry[];
-        console.log('File tree received:', data);
         setFiles(data);
       }
     } catch (err) {
@@ -345,7 +344,7 @@ export function FileExplorer({ onFileSelect, selectedPath, onTerminalToggle }: F
     <div className="flex flex-col h-full bg-surface-raised border-r border-surface-overlay relative">
       {/* Toolbar */}
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-surface-overlay">
-        <span className="text-xs font-mono text-gray-400 uppercase tracking-wider">Files</span>
+        <span className="text-xs text-gray-400">Files</span>
         <div className="flex items-center gap-1">
           {/* Upload File */}
           <label className="cursor-pointer text-gray-600 hover:text-accent transition-colors" title="Upload file">
@@ -448,10 +447,10 @@ export function FileExplorer({ onFileSelect, selectedPath, onTerminalToggle }: F
               />
             ))
           ) : (
-            <p className="text-xs text-gray-600 font-mono px-3 py-2">Empty workspace</p>
+            <p className="text-xs text-gray-600 px-3 py-2">Empty workspace</p>
           )
         ) : (
-          <p className="text-xs text-gray-600 font-mono px-3 py-2">Initialize workspace first</p>
+          <p className="text-xs text-gray-600 px-3 py-2">Initialize workspace first</p>
         )}
       </div>
 
@@ -507,13 +506,13 @@ export function FileExplorer({ onFileSelect, selectedPath, onTerminalToggle }: F
       {/* Drag overlay */}
       {isDragging && (
         <div className="absolute inset-0 bg-accent/5 border-2 border-dashed border-accent/50 rounded flex items-center justify-center pointer-events-none">
-          <p className="text-accent text-sm font-mono">Drop files/folders</p>
+          <p className="text-accent text-sm">Drop files/folders</p>
         </div>
       )}
 
       {/* Uploading indicator */}
       {uploading && (
-        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-surface-elevated border border-accent/30 rounded px-4 py-1.5 text-xs text-accent font-mono flex items-center gap-2">
+        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-surface-elevated border border-accent/30 rounded px-4 py-1.5 text-xs text-accent flex items-center gap-2">
           <div className="w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
           Uploading...
         </div>
@@ -536,7 +535,7 @@ function MenuItem({
       onClick={onClick}
       disabled={disabled}
       className={clsx(
-        'w-full flex items-center gap-2 text-left px-3 py-1.5 text-xs font-mono transition-colors',
+        'w-full flex items-center gap-2 text-left px-3 py-1.5 text-xs transition-colors',
         'hover:bg-surface-overlay disabled:opacity-30 disabled:hover:bg-transparent',
         danger ? 'text-error' : 'text-gray-300',
       )}
@@ -624,7 +623,7 @@ function FileNode({
               if (e.key === 'Enter') onRenameSubmit(entry, renameValue);
               if (e.key === 'Escape') onRenameCancel();
             }}
-            className="flex-1 bg-surface-elevated border border-accent/50 rounded px-1.5 py-0.5 text-xs font-mono text-white focus:outline-none"
+            className="flex-1 bg-surface-elevated border border-accent/50 rounded px-1.5 py-0.5 text-xs text-gray-100 focus:outline-none"
           />
         </div>
       ) : (
@@ -666,7 +665,7 @@ function FileNode({
               }
             </>
           )}
-          <span className="text-xs font-mono truncate">{entry.name}</span>
+          <span className="text-xs truncate">{entry.name}</span>
           {entry.locked && (
             <span className="ml-auto text-xs text-warning opacity-60">🔒</span>
           )}

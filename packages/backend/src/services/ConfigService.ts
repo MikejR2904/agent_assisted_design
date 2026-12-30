@@ -62,13 +62,18 @@ export class ConfigService {
       this.archConfig = TOML.parse(raw) as ArchitectureConfig;
       logger.info('Loaded architecture.toml');
     } catch (err) {
+      // config/ is not in the repository. Only the classic agents need this file.
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        logger.warn(`There is no ${tomlPath}: the classic agents cannot run without it`);
+        return;
+      }
       logger.error('Failed to load architecture.toml', { err });
       throw err;
     }
   }
 
   getArchConfig(): ArchitectureConfig {
-    if (!this.archConfig) throw new Error('Architecture config not loaded');
+    if (!this.archConfig) throw new Error('config/architecture.toml is missing. The classic agents need it.');
     return this.archConfig;
   }
 

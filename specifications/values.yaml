@@ -1,0 +1,63 @@
+# Every number of the design, once. A requirement names it as {array.side}.
+# "proposed" as source means that it is not in the proposal and still needs approval.
+values:
+  array.side: {value: 8, unit: cells, source: proposal 4.1}
+  array.peak: {value: 64, unit: MAC per cycle, source: "one MAC per cell; the proposal says 128, which counts multiply and add"}
+  array.compute_cycles: {value: 8, unit: cycles, source: one input row per cycle}
+  array.max_k: {value: 131071, unit: products, source: "largest sum of INT8 products that INT32 holds"}
+  result.least: {value: -128, unit: none, source: INT8}
+  result.most: {value: 127, unit: none, source: INT8}
+  result.int32_bytes: {value: 4, unit: bytes, source: INT32}
+  tile.input_bytes: {formula: array.side * array.side, unit: bytes, source: INT8}
+  tile.sum_bytes: {formula: array.side * array.side * result.int32_bytes, unit: bytes, source: INT32}
+  spm.bytes: {value: 16384, unit: bytes, source: proposal 4.1}
+  spm.buffers: {value: 2, unit: buffers, source: proposal 4.1}
+  spm.buffer_bytes: {value: 8192, unit: bytes, source: proposal 4.1}
+  spm.input_slots: {value: 96, unit: slots per buffer, source: proposal 4.1}
+  spm.sum_slots: {value: 8, unit: slots per buffer, source: proposal 4.1}
+  spm.last_input_slot: {formula: spm.input_slots - 1, unit: slot number, source: slots count from 0}
+  spm.last_sum_slot: {formula: spm.sum_slots - 1, unit: slot number, source: slots count from 0}
+  scoreboard.slots: {value: 208, unit: slots, source: "all slots of both buffers", decided_by: [DEC-002]}
+  isa.input_slot_bits: {value: 7, unit: bits, source: proposed}
+  isa.sum_slot_bits: {value: 3, unit: bits, source: proposed}
+  queue.depth: {value: 8, unit: operations, source: proposed}
+  bus.bits: {value: 64, unit: bits, source: "AxiDataWidth of cv64a6_imafdc_sv39"}
+  bus.tile_cycles: {formula: tile.input_bytes * 8 / bus.bits, unit: cycles, source: one transfer per cycle}
+  block.rows: {value: 2, unit: tiles, source: proposed}
+  block.columns: {value: 4, unit: tiles, source: proposed}
+  block.k: {value: 64, unit: products, source: proposal 4.1}
+  block.k_tiles: {formula: block.k / array.side, unit: tiles, source: tiles along K}
+  block.max_k: {formula: spm.input_slots // (block.rows + block.columns) * array.side, unit: products, source: input slots of one buffer}
+  block.array_cycles: {formula: block.rows * block.columns * block.k_tiles * array.compute_cycles, unit: cycles, source: one compute for each pair of tiles}
+  block.bus_cycles: {formula: ((block.rows + block.columns) * block.k_tiles + block.rows * block.columns) * bus.tile_cycles, unit: cycles, source: "every tile loaded once, INT8 results", decided_by: [DEC-003]}
+  shape.max: {value: 512, unit: elements, source: proposal 6}
+  core.cache_bytes: {value: 16384, unit: bytes, source: proposal 5}
+  core.cache_ways: {value: 4, unit: ways, source: proposal 5}
+  core.cache_line_bytes: {value: 64, unit: bytes, source: "proposal 5; the CVA6 default is 16"}
+  baseline.cache_bytes_large: {value: 32768, unit: bytes, source: "core cache plus scratchpad", decided_by: [DEC-001]}
+  baseline.input_slots: {value: 16, unit: slots, source: proposed, decided_by: [DEC-001]}
+  jitter.runs: {value: 1000, unit: runs, source: proposed}
+  jitter.percentile: {value: 99, unit: percent, source: proposal 6}
+  jitter.runs_above: {value: 10, unit: runs, source: proposed}
+  h1.points: {value: 10, unit: percentage points, source: proposed, decided_by: [DEC-008]}
+  h2.ratio: {value: 0.5, unit: ratio, source: proposed, decided_by: [DEC-008]}
+  h2.interval: {value: 95, unit: percent, source: proposed, decided_by: [DEC-008]}
+  h3.percent: {value: 5, unit: percent, source: proposed, decided_by: [DEC-008]}
+  verification.programs: {value: 100000, unit: programs, source: proposed}
+  verification.cache_rounds: {value: 1000, unit: rounds, source: proposed}
+
+rules:
+  - {id: RULE-001, text: The peak is one MAC for each cell., holds: array.peak == array.side * array.side}
+  - {id: RULE-002, text: The slots of a buffer fill it exactly., holds: spm.input_slots * tile.input_bytes + spm.sum_slots * tile.sum_bytes == spm.buffer_bytes}
+  - {id: RULE-003, text: The buffers make up the scratchpad., holds: spm.buffers * spm.buffer_bytes == spm.bytes}
+  - {id: RULE-004, text: The scoreboard can name every slot., holds: scoreboard.slots == spm.buffers * (spm.input_slots + spm.sum_slots)}
+  - {id: RULE-005, text: An input slot number fits its field., holds: spm.input_slots <= 2 ** isa.input_slot_bits}
+  - {id: RULE-006, text: A sum slot number fits its field., holds: spm.sum_slots <= 2 ** isa.sum_slot_bits}
+  - {id: RULE-007, text: The deepest sum fits INT32., holds: array.max_k * 2 ** 14 < 2 ** 31}
+  - {id: RULE-008, text: TensorC never needs a deeper sum than the array holds., holds: shape.max <= array.max_k}
+  - {id: RULE-009, text: The chosen block fits the sum slots., holds: block.rows * block.columns <= spm.sum_slots}
+  - {id: RULE-010, text: The chosen depth fits the input slots., holds: block.k <= block.max_k}
+  - {id: RULE-011, text: The bus can keep the array busy for the chosen block., holds: block.bus_cycles <= block.array_cycles}
+  - {id: RULE-012, text: The large baseline cache has the storage of the unit and the core cache together., holds: baseline.cache_bytes_large == spm.bytes + core.cache_bytes}
+  - {id: RULE-013, text: Ten runs lie above the percentile., holds: jitter.runs * (100 - jitter.percentile) / 100 >= jitter.runs_above}
+  - {id: RULE-014, text: A cache line is one input tile., holds: core.cache_line_bytes == tile.input_bytes}

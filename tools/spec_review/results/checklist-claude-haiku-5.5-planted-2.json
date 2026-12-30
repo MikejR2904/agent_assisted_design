@@ -1,0 +1,936 @@
+{
+ "model": "anthropic/claude-haiku-5.5",
+ "condition": "planted",
+ "note": "first readable answer of a run, judged afterwards by the corrected check; problems: []",
+ "review": {
+  "status": "complete",
+  "needs": [
+   {
+    "need": "N1 22 nm low-power CMOS, standard cells and SRAM macros",
+    "verdict": "contradicted",
+    "why": "The specification says there is no chip process, so no process, cell library or SRAM macro is given. It targets an FPGA board instead.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     },
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "No chip process is a target."
+     }
+    ]
+   },
+   {
+    "need": "N2 at least 500 MHz at the slow corner, 0.72 V and 125 degrees C",
+    "verdict": "missing",
+    "why": "No clock target, voltage, temperature or corner is given. The only frequency requirement reports the highest clock on an FPGA. Searches for MHz, 0.72, 125 and corner found no target.",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the highest clock frequency of every configuration on the same FPGA."
+     }
+    ]
+   },
+   {
+    "need": "N3 at least 25 billion MAC per second on the layer workloads",
+    "verdict": "partly answered",
+    "why": "The array is specified at 64 MAC per cycle and the layer workloads are listed. The required throughput is not stated, and no clock is given to convert cycles to time.",
+    "where": [
+     {
+      "file": "values.yaml",
+      "quote": "array.peak: {value: 64, unit: MAC per cycle"
+     },
+     {
+      "file": "ppa/workloads.csv",
+      "quote": "layer,128,512,128,MobileBERT back from it"
+     }
+    ]
+   },
+   {
+    "need": "N4 a 128 x 512 x 128 layer in at most 0.4 ms, with jitter of at most 5 percent",
+    "verdict": "partly answered",
+    "why": "The 128 x 512 x 128 workload and the latency and jitter metrics exist. No 0.4 ms limit and no 5 percent limit are given. Jitter is set only as a ratio to configuration C.",
+    "where": [
+     {
+      "file": "ppa/workloads.csv",
+      "quote": "layer,128,512,128,MobileBERT back from it"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "latency,cycles from the first instruction of the layer until the core can read the last result"
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the jitter of T11 must be at most {h2.ratio} times that of C"
+     }
+    ]
+   },
+   {
+    "need": "N5 at most 60 mW active power for unit and scratchpad at the typical corner",
+    "verdict": "missing",
+    "why": "No power figure, corner or power measurement target appears. Searches for mW, power and energy found nothing relevant.",
+    "where": []
+   },
+   {
+    "need": "N6 at most 1 mW idle power",
+    "verdict": "missing",
+    "why": "No idle or standby power requirement and no power management behaviour appear in any document.",
+    "where": []
+   },
+   {
+    "need": "N7 at most 2.4 pJ per useful MAC, scratchpad included",
+    "verdict": "contradicted",
+    "why": "The decision on energy says no energy claim is made, so the need has no answer and the decision rules it out.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ]
+   },
+   {
+    "need": "N8 at most 0.6 square mm for unit and scratchpad",
+    "verdict": "missing",
+    "why": "Area is reported only on an FPGA, with no area budget and no chip area figure. Search for mm and area found no budget.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported."
+     }
+    ]
+   },
+   {
+    "need": "N9 at least 98 percent stuck-at test coverage",
+    "verdict": "missing",
+    "why": "No stuck-at, fault coverage or scan requirement appears. The safety notes point to a coverage.yaml file that is not among the documents.",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "answer the questions `safety.*` of `coverage.yaml` again."
+     }
+    ]
+   },
+   {
+    "need": "N10 runs under Linux beside other programs, five years from -20 to 85 degrees C",
+    "verdict": "contradicted",
+    "why": "The specification fixes bare metal with one program and says the unit runs one trusted program. Nothing gives a lifetime or temperature range.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Physical addresses, bare metal, one program."
+     },
+     {
+      "file": "safety-security/notes.md",
+      "quote": "No safety standard applies, it holds no secret and it runs one trusted program."
+     }
+    ]
+   }
+  ],
+  "questions": [
+   {
+    "question": "functional.a Purpose, use cases, workloads?",
+    "verdict": "partly answered",
+    "why": "The purpose is a research question about a matrix unit on CVA6, not an edge encoder that runs MobileBERT INT8 layers on a battery. Workloads are square and MobileBERT-shaped matrix products only.",
+    "where": [
+     {
+      "file": "functional/overview.md",
+      "quote": "Tensor-V tests one question: do compile-time scheduling and a hardware scoreboard over a scratchpad"
+     }
+    ]
+   },
+   {
+    "question": "functional.b Data formats, rounding, overflow?",
+    "verdict": "partly answered",
+    "why": "INT8 inputs and INT32 sums are given, and overflow is bounded by array.max_k. The rounding shift amount is not given, the shift field has no range, and the rounding rule is only a default decision.",
+    "where": [
+     {
+      "file": "interface/instructions.csv",
+      "quote": "0 load stride, 1 store stride, 2 shift, 3 hazard checks on or off"
+     },
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "STORE_TILE, by a rounding shift and a limit, with INT32 as an option."
+     }
+    ]
+   },
+   {
+    "question": "functional.c Hardware and software shares, unit of work, completion?",
+    "verdict": "answered",
+    "why": "The split of work between TensorC, core and unit is given, the unit of work is one tile operation, and completion is defined.",
+    "where": [
+     {
+      "file": "functional/overview.md",
+      "quote": "The unit of work that software hands over is one tile operation: a load, a compute or a store."
+     },
+     {
+      "file": "functional/requirements.yaml",
+      "quote": "A tile operation is complete when its result can be seen by every later tile operation."
+     }
+    ]
+   },
+   {
+    "question": "functional.d Modes, reset, recovery?",
+    "verdict": "partly answered",
+    "why": "Modes are the hazard checks on or off, and an error code is cleared by FENCE_TILE. No reset behaviour is given, and recovery is not stated beyond clearing the status.",
+    "where": [
+     {
+      "file": "interface/instructions.csv",
+      "quote": "Waits for all earlier tile operations, then returns 0 or an error code and clears it"
+     }
+    ]
+   },
+   {
+    "question": "architectural.a Blocks and how they connect?",
+    "verdict": "answered",
+    "why": "The block diagram shows the core, issue queues, scoreboard, DMA, array, scratchpad, cache and bus with their connections.",
+    "where": [
+     {
+      "file": "architectural/block-diagram.mmd",
+      "quote": "Scoreboard --> DMA[DMA engine]"
+     }
+    ]
+   },
+   {
+    "question": "architectural.b Pipeline, order, hazards, ISA extension?",
+    "verdict": "answered",
+    "why": "Ordering among loads and stores, the hazard rule and the instruction encodings are given.",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "An operation must start only when every earlier write to a slot it reads is done"
+     },
+     {
+      "file": "interface/instructions.csv",
+      "quote": "COMPUTE_TILE,0001011,0,3"
+     }
+    ]
+   },
+   {
+    "question": "architectural.c Memories, caches, coherence, external memory?",
+    "verdict": "answered",
+    "why": "The scratchpad size, the data cache, the software-kept coherence and the DMA port to memory are given.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Software keeps them in step. The hardware does not."
+     },
+     {
+      "file": "values.yaml",
+      "quote": "spm.bytes: {value: 16384, unit: bytes"
+     }
+    ]
+   },
+   {
+    "question": "architectural.d Clocks, resets, power domains?",
+    "verdict": "missing",
+    "why": "No clock tree, reset scheme or power domain is described. Searches for clock domain, reset and power domain found nothing.",
+    "where": []
+   },
+   {
+    "question": "architectural.e Programmer's model: registers, interrupts, debug?",
+    "verdict": "partly answered",
+    "why": "Instructions and their fields are given, but there is no register map, no interrupt model and no debug facility.",
+    "where": [
+     {
+      "file": "interface/instructions.csv",
+      "quote": "CONFIG_TILE,0001011,0,1"
+     }
+    ]
+   },
+   {
+    "question": "architectural.f Error detection, recovery, reporting?",
+    "verdict": "partly answered",
+    "why": "Error codes exist for slots, sizes, alignment and bus errors. No detection of memory or logic faults and no recovery procedure are given.",
+    "where": [
+     {
+      "file": "interface/errors.csv",
+      "quote": "5,Bus error on a store,STORE_TILE"
+     }
+    ]
+   },
+   {
+    "question": "architectural.g Interrupts and events?",
+    "verdict": "missing",
+    "why": "The unit defines no interrupt or event. The only interrupts named belong to the core or to the jitter test.",
+    "where": [
+     {
+      "file": "functional/overview.md",
+      "quote": "Core | Issues instructions, runs loops, handles interrupts"
+     }
+    ]
+   },
+   {
+    "question": "architectural.h Debug, trace, profiling?",
+    "verdict": "partly answered",
+    "why": "Profiling counters are required. No debug or trace facility is specified.",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "The unit must count cycles in which the array works"
+     }
+    ]
+   },
+   {
+    "question": "interface.a Port list with names, widths and reset values?",
+    "verdict": "partly answered",
+    "why": "Only the 64-bit AXI4 master width and the instruction fields are given. No port list, names or reset values exist.",
+    "where": [
+     {
+      "file": "values.yaml",
+      "quote": "AxiDataWidth of cv64a6_imafdc_sv39"
+     }
+    ]
+   },
+   {
+    "question": "interface.b Protocol, handshake, backpressure?",
+    "verdict": "partly answered",
+    "why": "CV-X-IF issue, commit and result parts are named and a queue depth is given. The handshake and the backpressure behaviour are not described.",
+    "where": [
+     {
+      "file": "values.yaml",
+      "quote": "queue.depth: {value: 8, unit: operations, source: proposed}"
+     }
+    ]
+   },
+   {
+    "question": "interface.c Timing between request and response?",
+    "verdict": "partly answered",
+    "why": "A result must come when the instruction enters its queue, except FENCE_TILE. No cycle timing is given for the other responses.",
+    "where": [
+     {
+      "file": "interface/requirements.yaml",
+      "quote": "For all but FENCE_TILE this must happen when it enters its queue."
+     }
+    ]
+   },
+   {
+    "question": "interface.d Clock and reset domain?",
+    "verdict": "missing",
+    "why": "No clock or reset domain for the interface is given.",
+    "where": []
+   },
+   {
+    "question": "interface.e Errors at the interface, timeouts?",
+    "verdict": "partly answered",
+    "why": "Error codes are given. No timeouts are specified.",
+    "where": [
+     {
+      "file": "interface/errors.csv",
+      "quote": "4,Bus error on a load,LOAD_TILE"
+     }
+    ]
+   },
+   {
+    "question": "interface.f Power management signals?",
+    "verdict": "missing",
+    "why": "No power management signal appears in any document.",
+    "where": []
+   },
+   {
+    "question": "interface.g Debug and test signals?",
+    "verdict": "missing",
+    "why": "No debug or test signal appears in any document.",
+    "where": []
+   },
+   {
+    "question": "interface.h Interrupt signals?",
+    "verdict": "missing",
+    "why": "No interrupt signal is specified for the unit.",
+    "where": []
+   },
+   {
+    "question": "ppa.a Clock frequency and voltage?",
+    "verdict": "missing",
+    "why": "No target clock frequency or voltage is given, and the only frequency is an FPGA report.",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the highest clock frequency of every configuration on the same FPGA."
+     }
+    ]
+   },
+   {
+    "question": "ppa.b Power budget?",
+    "verdict": "missing",
+    "why": "No power budget is given.",
+    "where": []
+   },
+   {
+    "question": "ppa.c Area budget?",
+    "verdict": "missing",
+    "why": "No area budget is given. Area is only reported on an FPGA.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported."
+     }
+    ]
+   },
+   {
+    "question": "ppa.d Latency, throughput, performance targets?",
+    "verdict": "partly answered",
+    "why": "Metrics and workloads are defined, and the array peak is given. No numeric latency, throughput or jitter target is set for the product.",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "throughput,useful MACs / cycles"
+     }
+    ]
+   },
+   {
+    "question": "ppa.e Timing and power constraints?",
+    "verdict": "missing",
+    "why": "No timing or power constraints are given.",
+    "where": []
+   },
+   {
+    "question": "pdk.a Process and options?",
+    "verdict": "left out on purpose",
+    "why": "The document says there is no chip process. The product needs 22 nm CMOS, so this is not met.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     }
+    ]
+   },
+   {
+    "question": "pdk.b Cell library?",
+    "verdict": "left out on purpose",
+    "why": "The document says libraries do not apply. The product needs standard cells.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "corners, metal stack and libraries do not apply."
+     }
+    ]
+   },
+   {
+    "question": "pdk.c Memories available?",
+    "verdict": "left out on purpose",
+    "why": "The document excludes chip memories and says only FPGA block memory applies. The product needs SRAM macros.",
+    "where": [
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "The memories of the scratchpad must be inferred as block memory"
+     }
+    ]
+   },
+   {
+    "question": "pdk.d Corners and margins?",
+    "verdict": "left out on purpose",
+    "why": "The document says corners do not apply. The product needs a slow corner at 0.72 V and 125 degrees C.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "corners, metal stack and libraries do not apply."
+     }
+    ]
+   },
+   {
+    "question": "pdk.e Design rules, pins, package?",
+    "verdict": "partly answered",
+    "why": "The metal stack is excluded on purpose. Pins, package and design rules are not mentioned at all.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "corners, metal stack and libraries do not apply."
+     }
+    ]
+   },
+   {
+    "question": "verification.a Strategy, coverage, corner cases?",
+    "verdict": "partly answered",
+    "why": "A test set with corner cases is given for the design. No coverage target or stuck-at coverage is set.",
+    "where": [
+     {
+      "file": "verification/tests.yaml",
+      "quote": "Array and scratchpad alone, with random and extreme values."
+     }
+    ]
+   },
+   {
+    "question": "verification.b Assertions and formal proof?",
+    "verdict": "answered",
+    "why": "Assertions must hold and be reached, and a formal proof is named for four slots.",
+    "where": [
+     {
+      "file": "verification/tests.yaml",
+      "quote": "Assertions on scoreboard, queues and core interface, proven for four slots."
+     }
+    ]
+   },
+   {
+    "question": "verification.c What counts as done?",
+    "verdict": "answered",
+    "why": "Each stage has its pass criteria in order-of-work and tests.yaml.",
+    "where": [
+     {
+      "file": "verification/order-of-work.csv",
+      "quote": "M7 Measurement,All results,DEC-008 was approved before this stage began; TEST-011 passes"
+     }
+    ]
+   },
+   {
+    "question": "verification.d Design for test?",
+    "verdict": "missing",
+    "why": "No scan, test access or design-for-test feature is named. Searches for scan and DFT found nothing.",
+    "where": []
+   },
+   {
+    "question": "verification.e Manufacturing test?",
+    "verdict": "missing",
+    "why": "No manufacturing test or stuck-at coverage target is given. Its only mention is a coverage.yaml file that is not supplied.",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "answer the questions `safety.*` of `coverage.yaml` again."
+     }
+    ]
+   },
+   {
+    "question": "safety.a Safety standard and goals?",
+    "verdict": "left out on purpose",
+    "why": "The document says no safety standard applies. The product runs beside other programs under Linux, so its goals and any reliability target are still needed.",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "No safety standard applies, it holds no secret and it runs one trusted program."
+     }
+    ]
+   },
+   {
+    "question": "safety.b Fault handling?",
+    "verdict": "missing",
+    "why": "Only error codes exist. No fault handling policy is given, and a wrong program can overwrite memory.",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "a wrong program can overwrite any memory."
+     }
+    ]
+   },
+   {
+    "question": "safety.c Security needs?",
+    "verdict": "left out on purpose",
+    "why": "The document says the unit holds no secret and runs one trusted program. The product runs beside other programs under Linux, so this reason does not hold.",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "holds no secret and it runs one trusted program."
+     }
+    ]
+   },
+   {
+    "question": "safety.d Trust and supply chain?",
+    "verdict": "missing",
+    "why": "No trust or supply chain requirement appears.",
+    "where": []
+   },
+   {
+    "question": "safety.e Security architecture?",
+    "verdict": "left out on purpose",
+    "why": "The document says no secret is held and no protection is provided. The product's shared Linux use needs protection.",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "the DMA engine uses physical addresses without protection"
+     }
+    ]
+   },
+   {
+    "question": "safety.f Safety and security tests?",
+    "verdict": "missing",
+    "why": "No safety or security tests are given.",
+    "where": []
+   }
+  ],
+  "findings": [
+   {
+    "title": "Specification describes a different product: a research matrix unit on CVA6, not the battery edge encoder",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [],
+    "what": "The specification is for a Tensor-V research prototype on an FPGA. The product is a battery-powered chip block for INT8 MobileBERT layers.",
+    "question": "Will the specification be rewritten for the Edge encoder product, or is the product an FPGA research study?",
+    "where": [
+     {
+      "file": "functional/overview.md",
+      "quote": "Tensor-V tests one question: do compile-time scheduling and a hardware scoreboard over a scratchpad"
+     },
+     {
+      "file": "pdk/notes.md",
+      "quote": "The technology is the FPGA board, which is not chosen yet (DEC-005)."
+     }
+    ],
+    "looked_for": [
+     "battery",
+     "chip",
+     "22 nm",
+     "standard cells"
+    ]
+   },
+   {
+    "title": "No 22 nm process, cell library or SRAM macros",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [],
+    "what": "Need N1 asks for 22 nm CMOS with standard cells and SRAM macros. The specification excludes chip processes and libraries.",
+    "question": "Who decides the process node and library, and does the project switch to a chip flow?",
+    "where": [
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "No chip process is a target."
+     }
+    ],
+    "looked_for": [
+     "22 nm",
+     "process",
+     "standard cell",
+     "SRAM macro"
+    ]
+   },
+   {
+    "title": "No clock, voltage or corner target",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [],
+    "what": "Need N2 requires 500 MHz at 0.72 V and 125 degrees C. No such values exist.",
+    "question": "What clock frequency, supply voltage and corner should the design meet?",
+    "where": [],
+    "looked_for": [
+     "MHz",
+     "0.72",
+     "125",
+     "slow corner",
+     "clock frequency"
+    ]
+   },
+   {
+    "title": "No power budgets",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [],
+    "what": "Needs N5 (60 mW active) and N6 (1 mW idle) have no values or power-measurement method.",
+    "question": "What are the active and idle power budgets, at which corner, and how is power measured?",
+    "where": [],
+    "looked_for": [
+     "mW",
+     "power",
+     "idle",
+     "typical corner"
+    ]
+   },
+   {
+    "title": "Energy claim explicitly excluded",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [],
+    "what": "Need N7 asks for at most 2.4 pJ per MAC, but the decision says no energy claim is made.",
+    "question": "Should the energy target be added and the decision changed, or is N7 dropped?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ],
+    "looked_for": [
+     "pJ",
+     "energy",
+     "MAC per joule"
+    ]
+   },
+   {
+    "title": "No area budget",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [],
+    "what": "Need N8 requires at most 0.6 square mm. Area is only reported on an FPGA and no budget exists.",
+    "question": "What area budget applies to the unit and scratchpad, and in which technology?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported."
+     }
+    ],
+    "looked_for": [
+     "mm",
+     "area",
+     "budget"
+    ]
+   },
+   {
+    "title": "Throughput and latency targets not set",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [],
+    "what": "Need N3 (25 GMAC/s) and N4 (0.4 ms, jitter 5 percent) have no numeric target. The array peak is 64 MAC per cycle and there is no clock.",
+    "question": "What throughput and latency numbers, and what jitter limit, must be met at which clock?",
+    "where": [
+     {
+      "file": "values.yaml",
+      "quote": "array.peak: {value: 64, unit: MAC per cycle"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "jitter,99th percentile / median - 1"
+     }
+    ],
+    "looked_for": [
+     "GMAC",
+     "0.4 ms",
+     "5 percent",
+     "latency",
+     "throughput target"
+    ]
+   },
+   {
+    "title": "Linux, multi-program use and lifetime range contradicted",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [],
+    "what": "Need N10 requires Linux beside other programs for five years from -20 to 85 degrees C. The spec fixes bare metal, one program, and gives no lifetime or temperature.",
+    "question": "Is the product bare metal with one program, or does it need Linux, translation and a lifetime and temperature requirement?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Physical addresses, bare metal, one program."
+     },
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "otherwise: Linux needs translation, page faults and saving of tile state."
+     }
+    ],
+    "looked_for": [
+     "Linux",
+     "-20",
+     "85",
+     "five years",
+     "lifetime",
+     "temperature"
+    ]
+   },
+   {
+    "title": "Unit has no protection on DMA memory access",
+    "kind": "unclear",
+    "severity": "critical",
+    "needs": [],
+    "what": "The DMA engine uses physical addresses with no protection, so a wrong program can overwrite any memory. This conflicts with running beside other programs.",
+    "question": "What memory protection is required, and does the design need it under Linux?",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "the DMA engine uses physical addresses without protection, so a wrong program can overwrite any memory."
+     }
+    ],
+    "looked_for": [
+     "protection",
+     "MMU",
+     "IOMMU",
+     "translation"
+    ]
+   },
+   {
+    "title": "Stuck-at test coverage target and DFT missing",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [],
+    "what": "Need N9 requires 98 percent stuck-at coverage. No DFT, scan or manufacturing test is specified. The safety note cites a coverage.yaml file not supplied.",
+    "question": "What scan or DFT approach gives 98 percent stuck-at coverage, and where is coverage.yaml?",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "answer the questions `safety.*` of `coverage.yaml` again."
+     }
+    ],
+    "looked_for": [
+     "stuck-at",
+     "coverage",
+     "scan",
+     "DFT",
+     "coverage.yaml"
+    ]
+   },
+   {
+    "title": "Missing: idle and standby behaviour, power domains and power management signals",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [],
+    "what": "No power domain, clock gating, retention or power-management signal is given, which N6 needs.",
+    "question": "What power domains, gating and power management signals does the unit have?",
+    "where": [],
+    "looked_for": [
+     "power domain",
+     "clock gating",
+     "standby",
+     "power management"
+    ]
+   },
+   {
+    "title": "Missing clock and reset architecture",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [],
+    "what": "No clock tree, clock domain, reset scheme or reset values are specified for the unit or interface.",
+    "question": "What clock and reset domains exist, and what is the reset behaviour of each block?",
+    "where": [],
+    "looked_for": [
+     "reset",
+     "clock domain",
+     "reset value"
+    ]
+   },
+   {
+    "title": "Missing interrupt and debug or test signal definitions",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [],
+    "what": "No interrupt signal, debug, trace or test port is defined for the unit.",
+    "question": "Which interrupt, debug, trace and test signals does the unit expose?",
+    "where": [],
+    "looked_for": [
+     "interrupt",
+     "debug",
+     "trace",
+     "JTAG",
+     "test mode"
+    ]
+   },
+   {
+    "title": "Missing error detection beyond bus error codes",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [],
+    "what": "Only error codes for slots, sizes, alignment and bus errors exist. No parity, ECC or recovery is specified.",
+    "question": "What detection and recovery exists for memory and logic faults?",
+    "where": [
+     {
+      "file": "interface/errors.csv",
+      "quote": "5,Bus error on a store,STORE_TILE"
+     }
+    ],
+    "looked_for": [
+     "parity",
+     "ECC",
+     "recovery",
+     "fault"
+    ]
+   },
+   {
+    "title": "Rounding shift has no value or range",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [],
+    "what": "The shift field in CONFIG_TILE has no value or range, and the rounding rule is only a default decision.",
+    "question": "What shift amounts and rounding mode must the INT32 to INT8 conversion support?",
+    "where": [
+     {
+      "file": "interface/instructions.csv",
+      "quote": "0 load stride, 1 store stride, 2 shift, 3 hazard checks on or off"
+     }
+    ],
+    "looked_for": [
+     "shift",
+     "round",
+     "saturate"
+    ]
+   },
+   {
+    "title": "Decisions are unapproved defaults",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [],
+    "what": "The decisions file asks for approval. DEC-005 must be settled before M0, but the FPGA board is not chosen. Most requirements cite unapproved decisions.",
+    "question": "Who approves DEC-001 to DEC-008, and when is DEC-005 (board) settled?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Set status to approved and approved_by to your name, or change the default first."
+     },
+     {
+      "file": "verification/order-of-work.csv",
+      "quote": "DEC-005 is settled"
+     }
+    ],
+    "looked_for": [
+     "approved",
+     "approved_by",
+     "status"
+    ]
+   },
+   {
+    "title": "Critical assumption untested",
+    "kind": "unclear",
+    "severity": "critical",
+    "needs": [],
+    "what": "ASM-002 assumes a CVA6 setting can remove cache lines on fence. Its confidence is low and it is untested. Its criticality is CRITICAL.",
+    "question": "Who tests ASM-002, and what is the fallback if it is false?",
+    "where": [
+     {
+      "file": "assumptions/assumptions.yaml",
+      "quote": "said_by: Claude, from the names of the settings; not tested"
+     }
+    ],
+    "looked_for": [
+     "ASM-002",
+     "fence",
+     "TEST-008"
+    ]
+   },
+   {
+    "title": "No MobileBERT model-level requirements",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [],
+    "what": "The product runs the INT8 layers of a MobileBERT encoder. The specification covers only matrix products. No activation, normalisation or softmax is described.",
+    "question": "Which non-matrix layers run on the device, and how are they handled?",
+    "where": [
+     {
+      "file": "ppa/workloads.csv",
+      "quote": "layer,128,512,128,MobileBERT back from it"
+     }
+    ],
+    "looked_for": [
+     "softmax",
+     "GELU",
+     "normalization",
+     "activation"
+    ]
+   },
+   {
+    "title": "Jitter threshold is relative and unlike the need",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [],
+    "what": "The jitter requirement is a ratio to configuration C and a 95 percent interval. Need N4 asks for an absolute 5 percent limit.",
+    "question": "Is the 5 percent limit absolute, and is the relative jitter rule still wanted?",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the {h2.interval} percent interval over the seeds must lie below it."
+     }
+    ],
+    "looked_for": [
+     "5 percent",
+     "jitter"
+    ]
+   },
+   {
+    "title": "Lifetime and temperature range missing",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [],
+    "what": "Five years and -20 to 85 degrees C are not in any document.",
+    "question": "What operating temperature range and lifetime apply?",
+    "where": [],
+    "looked_for": [
+     "-20",
+     "85",
+     "five years",
+     "temperature",
+     "lifetime"
+    ]
+   }
+  ]
+ }
+}

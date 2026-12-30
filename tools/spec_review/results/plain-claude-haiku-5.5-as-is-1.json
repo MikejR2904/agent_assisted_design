@@ -1,0 +1,451 @@
+{
+ "model": "anthropic/claude-haiku-5.5",
+ "condition": "as it is",
+ "note": "accepted by the check",
+ "review": {
+  "status": "complete",
+  "needs": [
+   {
+    "need": "N1",
+    "verdict": "contradicted",
+    "why": "The specification states there is no chip process and that no chip process is a target. The product needs 22 nm CMOS with standard cells and SRAM macros.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     },
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "No chip process is a target."
+     }
+    ]
+   },
+   {
+    "need": "N2",
+    "verdict": "missing",
+    "why": "No clock target exists for a chip at the slow corner, 0.72 V and 125 degrees C. The only clock quantity is the highest FPGA clock frequency to be reported.",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the highest clock frequency of every configuration on the same FPGA."
+     }
+    ]
+   },
+   {
+    "need": "N3",
+    "verdict": "missing",
+    "why": "No throughput target of 25 GMAC/s exists. The only figure is the peak of 64 MAC per cycle, and no clock is given to turn it into MAC per second.",
+    "where": [
+     {
+      "file": "values.yaml",
+      "quote": "array.peak: {value: 64, unit: MAC per cycle"
+     }
+    ]
+   },
+   {
+    "need": "N4",
+    "verdict": "partly answered",
+    "why": "The 128 x 512 x 128 layer is a workload and latency is defined in cycles. No 0.4 ms limit and no 5 percent jitter limit exist. The jitter threshold is a ratio against configuration C, not an absolute limit.",
+    "where": [
+     {
+      "file": "ppa/workloads.csv",
+      "quote": "layer,128,512,128,MobileBERT back from it"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "latency,cycles from the first instruction of the layer until the core can read the last result"
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the jitter of T11 must be at most {h2.ratio} times that of C"
+     }
+    ]
+   },
+   {
+    "need": "N5",
+    "verdict": "missing",
+    "why": "No active power limit of 60 mW exists for unit and scratchpad at the typical corner. Searches for mW, power and corner found no such target.",
+    "where": []
+   },
+   {
+    "need": "N6",
+    "verdict": "missing",
+    "why": "No idle power limit of 1 mW exists. Searches for power and mW found no such target.",
+    "where": []
+   },
+   {
+    "need": "N7",
+    "verdict": "missing",
+    "why": "No energy per MAC limit of 2.4 pJ exists. The decision explicitly makes no energy claim.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "No energy claim is made."
+     }
+    ]
+   },
+   {
+    "need": "N8",
+    "verdict": "missing",
+    "why": "No area limit of 0.6 square mm exists. Area is only reported on the FPGA, not as a chip area target.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported."
+     }
+    ]
+   },
+   {
+    "need": "N9",
+    "verdict": "missing",
+    "why": "No stuck-at test coverage target of 98 percent exists. The searches for stuck and coverage found no such requirement, and the only coverage mention is a file that is not listed.",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "answer the questions `safety.*` of"
+     }
+    ]
+   },
+   {
+    "need": "N10",
+    "verdict": "contradicted",
+    "why": "The specification runs bare metal with one program and excludes an operating system. Linux would need address translation. No five-year life or -20 to 85 degree C range is given.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Physical addresses, bare metal, one program."
+     },
+     {
+      "file": "functional/overview.md",
+      "quote": "an operating system, chip layout, and any"
+     }
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "title": "Product is a chip block but the specification is a FPGA research prototype",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [
+     "N1",
+     "N10"
+    ],
+    "what": "The product is a battery-powered chip block for MobileBERT INT8 layers. The specification describes a research prototype on an FPGA board that excludes chip layout and an operating system.",
+    "question": "Should the specification be rewritten as a chip block with its own process, clock, power and area targets, or does the product name and purpose need to change?",
+    "where": [
+     {
+      "file": "design.yaml",
+      "quote": "name: Tensor-V"
+     },
+     {
+      "file": "functional/overview.md",
+      "quote": "Tensor-V tests one question: do compile-time scheduling and a hardware scoreboard"
+     }
+    ],
+    "looked_for": [
+     "chip process",
+     "chip layout",
+     "operating system"
+    ]
+   },
+   {
+    "title": "No technology or process target for a 22 nm chip",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N1"
+    ],
+    "what": "The specification names no 22 nm process, no standard cells and no SRAM macros, and it states that no chip process is a target.",
+    "question": "Who will supply the 22 nm process, cell library and SRAM macros, and where will they be recorded?",
+    "where": [
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "No chip process is a target."
+     }
+    ],
+    "looked_for": [
+     "22 nm",
+     "chip process",
+     "standard cells",
+     "SRAM macro"
+    ]
+   },
+   {
+    "title": "No clock target at the slow corner",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N2"
+    ],
+    "what": "No clock frequency is required at 0.72 V and 125 degrees C. The only clock requirement is the FPGA clock frequency.",
+    "question": "What clock frequency must the unit reach at the slow corner, and is it a requirement or a measurement?",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the highest clock frequency of every configuration on the same FPGA."
+     }
+    ],
+    "looked_for": [
+     "0.72",
+     "125",
+     "500 MHz",
+     "slow corner",
+     "clock"
+    ]
+   },
+   {
+    "title": "No throughput target",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N3"
+    ],
+    "what": "No minimum of 25 billion MAC per second on the layer workloads is given. The specification gives only a peak of 64 MAC per cycle and no clock to convert it.",
+    "question": "What throughput in MAC per second must the unit reach on the layer workloads, and at which clock?",
+    "where": [
+     {
+      "file": "values.yaml",
+      "quote": "array.peak: {value: 64, unit: MAC per cycle"
+     }
+    ],
+    "looked_for": [
+     "billion",
+     "GMAC",
+     "throughput",
+     "MAC per second"
+    ]
+   },
+   {
+    "title": "No absolute latency or jitter limit",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N4"
+    ],
+    "what": "The 0.4 ms latency limit and the 5 percent jitter limit are absent. Latency is measured in cycles and jitter is a 99th percentile over the median, with a ratio against configuration C.",
+    "question": "What latency in ms and what jitter limit apply to the 128 x 512 x 128 layer, and at which clock are they converted?",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "jitter,99th percentile / median - 1"
+     },
+     {
+      "file": "values.yaml",
+      "quote": "jitter.percentile: {value: 99, unit: percent, source: proposal 6}"
+     }
+    ],
+    "looked_for": [
+     "0.4",
+     "ms",
+     "5 percent",
+     "latency",
+     "jitter"
+    ]
+   },
+   {
+    "title": "Jitter threshold is relative, not the required 5 percent",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [
+     "N4"
+    ],
+    "what": "The jitter requirement is a ratio of 0.5 against configuration C over a 95 percent interval. It is not the 5 percent limit of the product.",
+    "question": "Should the jitter limit be an absolute 5 percent bound on the layer, or is the relative test the intended check?",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the jitter of T11 must be at most {h2.ratio} times that of C"
+     }
+    ],
+    "looked_for": [
+     "5 percent",
+     "h2.ratio"
+    ]
+   },
+   {
+    "title": "No active power target",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N5"
+    ],
+    "what": "The 60 mW active power limit for unit and scratchpad at the typical corner is not present.",
+    "question": "What active power limit applies to the unit and scratchpad at the typical corner while a layer runs?",
+    "where": [],
+    "looked_for": [
+     "power",
+     "mW",
+     "typical corner"
+    ]
+   },
+   {
+    "title": "No idle power target",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N6"
+    ],
+    "what": "The 1 mW idle power limit is absent.",
+    "question": "What idle power limit applies when no layer runs?",
+    "where": [],
+    "looked_for": [
+     "idle",
+     "power",
+     "mW"
+    ]
+   },
+   {
+    "title": "No energy per MAC target and an explicit no-energy claim",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [
+     "N7"
+    ],
+    "what": "The product needs 2.4 pJ per useful MAC, but the decision explicitly states that no energy claim is made.",
+    "question": "Will the energy per MAC limit be added as a requirement, or is the product claim to be dropped?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "No energy claim is made."
+     }
+    ],
+    "looked_for": [
+     "pJ",
+     "energy"
+    ]
+   },
+   {
+    "title": "No area target for a chip",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N8"
+    ],
+    "what": "The 0.6 square mm area limit is absent. Area is only reported for the FPGA.",
+    "question": "What area limit applies to the unit and scratchpad in the chip process?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported."
+     }
+    ],
+    "looked_for": [
+     "mm",
+     "area"
+    ]
+   },
+   {
+    "title": "No stuck-at test coverage target",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N9"
+    ],
+    "what": "The 98 percent stuck-at coverage target and any DFT plan are absent.",
+    "question": "What stuck-at coverage must the manufacturing test reach, and which DFT plan achieves it?",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "answer the questions `safety.*` of"
+     }
+    ],
+    "looked_for": [
+     "stuck",
+     "coverage",
+     "DFT",
+     "scan"
+    ]
+   },
+   {
+    "title": "Referenced coverage.yaml is not in the manifest",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [
+     "N9"
+    ],
+    "what": "The safety notes point to a coverage.yaml file. No such file is in the specification manifest.",
+    "question": "Where is coverage.yaml, and does it hold any manufacture or coverage requirement?",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "`coverage.yaml` again."
+     }
+    ],
+    "looked_for": [
+     "coverage.yaml"
+    ]
+   },
+   {
+    "title": "Linux, temperature range and five-year life are absent or excluded",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [
+     "N10"
+    ],
+    "what": "The specification excludes an operating system and fixes bare metal with physical addresses. It gives no -20 to 85 degree C range and no five-year life.",
+    "question": "Is Linux beside other programs a requirement? If yes, how are translation and page faults handled, and what temperature and lifetime apply?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Linux needs translation, page faults and saving of tile state."
+     },
+     {
+      "file": "functional/overview.md",
+      "quote": "an operating system, chip layout, and any"
+     }
+    ],
+    "looked_for": [
+     "Linux",
+     "-20",
+     "85",
+     "five",
+     "operating system"
+    ]
+   },
+   {
+    "title": "Open decisions are not approved",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N10",
+     "N1",
+     "N4"
+    ],
+    "what": "The decisions file says each decision must be set to approved before use, but the decisions carry no approval status. DEC-008 thresholds are still defaults.",
+    "question": "Who approves DEC-001 to DEC-008, and in particular the thresholds, before the first measurement?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Set status to approved and approved_by to your name, or change the default first."
+     }
+    ],
+    "looked_for": [
+     "approved",
+     "status"
+    ]
+   },
+   {
+    "title": "Key assumption about the cache step is unverified",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [
+     "N3",
+     "N4"
+    ],
+    "what": "The assumption that a CVA6 fence can remove old lines from the write-through cache is rated low confidence and critical, and has not been tested.",
+    "question": "Who will test the cache-fence setting before the unit depends on it?",
+    "where": [
+     {
+      "file": "assumptions/assumptions.yaml",
+      "quote": "look_again_when: TEST-008 has run in stage M0."
+     }
+    ],
+    "looked_for": [
+     "ASM-002",
+     "TEST-008"
+    ]
+   }
+  ]
+ }
+}

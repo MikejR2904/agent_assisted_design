@@ -1,0 +1,9 @@
+stage,result,go on only when
+M0 Trials,CVA6 with a trivial unit attached; the cache step; simulation speed,An instruction returns a result; TEST-008 passes in its simplest form; DEC-005 is settled
+M1 Reference,Reference model and random program generator,TEST-001 passes
+M2 Array,Array and scratchpad,TEST-002 passes
+M3 Movement,DMA engine and scoreboard,TEST-003 and TEST-004 and TEST-007 pass; TEST-010 passes for these parts
+M4 System,Everything attached to CVA6,TEST-005 and TEST-008 pass; the rest of TEST-010 passes
+M5 Compiler,TensorC output for this target; can start after M1,TEST-006 passes
+M6 Baseline,Configuration C,TEST-004 passes for C; TEST-009 passes
+M7 Measurement,All results,DEC-008 was approved before this stage began; TEST-011 passes

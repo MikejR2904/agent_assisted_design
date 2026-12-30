@@ -36,14 +36,9 @@ export class ProjectService {
 
   async createProject(data: ProjectCreate, ownerId?: string): Promise<Project> {
     const id = uuidv4();
-    const workspaceDir = path.join(this.workspaceRoot, 'projects', id);
-    await fs.mkdir(path.dirname(workspaceDir), { recursive: true });
-    try {
-      await fs.access(this.baselineDir);
-      await fs.cp(this.baselineDir, workspaceDir, { recursive: true });
-    } catch {
-      await fs.mkdir(workspaceDir, { recursive: true });
-    }
+    const workspaceDir = data.folder
+      ? await this.openedFolder(data.folder)
+      : await this.newFolder(id);
     const now = new Date().toISOString();
     const project: Project = {
       id,
@@ -62,6 +57,29 @@ export class ProjectService {
     return project;
   }
 
+  private async newFolder(id: string): Promise<string> {
+    const workspaceDir = path.join(this.ownFolders(), id);
+    await fs.mkdir(path.dirname(workspaceDir), { recursive: true });
+    try {
+      await fs.access(this.baselineDir);
+      await fs.cp(this.baselineDir, workspaceDir, { recursive: true });
+    } catch {
+      await fs.mkdir(workspaceDir, { recursive: true });
+    }
+    return workspaceDir;
+  }
+
+  private async openedFolder(folder: string): Promise<string> {
+    if (!path.isAbsolute(folder)) throw new Error('Give the whole path of the folder.');
+    const stat = await fs.stat(folder).catch(() => null);
+    if (!stat?.isDirectory()) throw new Error(`There is no folder ${folder}`);
+    return path.resolve(folder);
+  }
+
+  private ownFolders(): string {
+    return path.resolve(this.workspaceRoot, 'projects');
+  }
+
   async updateProject(id: string, updates: Partial<Omit<Project, 'id' | 'createdAt'>>): Promise<Project | null> {
     const existing = this.repo.getProject(id);
     if (!existing) return null;
@@ -76,7 +94,9 @@ export class ProjectService {
     // agent_summaries/attachments rows cascade automatically (ON DELETE CASCADE); only the
     // on-disk workspace directory needs explicit cleanup.
     const deleted = this.repo.deleteProject(id);
-    if (deleted) {
+    // A folder that was only opened belongs to its owner and stays.
+    const own = path.dirname(path.resolve(project.workspaceDir)) === this.ownFolders();
+    if (deleted && own) {
       await fs.rm(project.workspaceDir, { recursive: true, force: true });
     }
     return deleted;

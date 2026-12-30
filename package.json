@@ -2,7 +2,7 @@
   "name": "agent-assisted-design",
   "version": "1.0.0",
   "private": true,
-  "description": "Human-Agent Collaboration Workbench for RTL-to-GDSII Design",
+  "description": "Nailong: design chips together with an agent, from the specification to the layout",
   "scripts": {
     "dev": "pnpm --parallel --filter backend --filter frontend dev",
     "build": "pnpm --filter shared build && pnpm --filter backend build && pnpm --filter frontend build",

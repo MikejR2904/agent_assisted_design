@@ -4,6 +4,7 @@ import { ProjectService } from '../services/ProjectService';
 import { ProjectCreateSchema, ProjectUpdateSchema } from '@agent_design/shared';
 import { validateBody } from '../middleware/validation';
 import { optionalAuth } from '../middleware/auth';
+import { isFromThisComputer } from '../middleware/thisComputer';
 import { logger } from '../utils/logger';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -40,12 +41,15 @@ export function projectsRouter(projectService: ProjectService): Router {
   });
 
   router.post('/', validateBody(ProjectCreateSchema), async (req, res) => {
+    if (req.body.folder && !isFromThisComputer(req)) {
+      return res.status(403).json({ error: 'A folder can only be opened from this computer.' });
+    }
     try {
       const project = await projectService.createProject(req.body, req.user?.id);
       res.json(project);
     } catch (err) {
       logger.error('Failed to create project', err);
-      res.status(500).json({ error: 'Failed to create project' });
+      res.status(500).json({ error: (err as Error).message });
     }
   });
 

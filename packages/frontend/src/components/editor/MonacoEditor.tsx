@@ -3,13 +3,14 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { Save, Loader2, Lock, RefreshCw, History } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { filesApi, lintApi, gitApi, aiApi, type GitBlameLine } from '@/lib/api/client';
-import { useTelemetryStore } from '@/lib/stores/telemetryStore';
 import { usePreferencesStore } from '@/lib/stores/preferencesStore';
 import { AIExplainModal } from '@/components/AIExplainModal';
 import { AISuggestionModal } from '@/components/AISuggestionModal';
 import { registerEditorAI, unregisterEditorAI, ensureAIProvidersRegistered } from './aiMonacoProviders';
 import { clsx } from 'clsx';
+import { useDark } from '@/lib/theme';
 
 // Dynamically import Monaco to avoid SSR issues
 const MonacoEditorComponent = dynamic(
@@ -27,6 +28,10 @@ function EditorSkeleton() {
 
 interface MonacoEditorProps {
   filePath: string;
+  /** The folder the file belongs to, as lib/workspace.ts names it. */
+  workspace: string;
+  /** Goes up when files changed outside the editor. */
+  version?: number;
   initialContent?: string;
   language?: string;
   readOnly?: boolean;
@@ -58,12 +63,15 @@ function getLanguage(path: string): string {
 
 export function MonacoEditor({
   filePath,
+  workspace: condition,
+  version = 0,
   initialContent = '',
   readOnly = false,
   onSave,
   onDirtyChange,
   onMetaChange,
 }: MonacoEditorProps) {
+  const dark = useDark();
   const [content, setContent] = useState(initialContent);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -72,7 +80,6 @@ export function MonacoEditor({
   const editorRef = useRef<any>(null);
   const monacoRef = useRef<any>(null);
   const modelUriRef = useRef<string | null>(null);
-  const { condition } = useTelemetryStore();
   const { fontSize, tabSize, wordWrap, minimap, autoSave, autoSaveDelayMs, aiInlineCompletion } = usePreferencesStore();
   const aiInlineCompletionRef = useRef(aiInlineCompletion);
   useEffect(() => { aiInlineCompletionRef.current = aiInlineCompletion; }, [aiInlineCompletion]);
@@ -170,6 +177,14 @@ export function MonacoEditor({
     }
   }, [filePath, condition]);
 
+  // The agent may have changed this file. What the person has not saved stays.
+  const drawn = useRef(version);
+  useEffect(() => {
+    if (drawn.current === version || readOnly) return;
+    drawn.current = version;
+    if (!isDirty) void handleReload();
+  }, [version, isDirty, readOnly, handleReload]);
+
   // Blame: fetched once per toggle-on and cached in a ref (not state — it's read from a
   // hover-provider callback, not rendered directly), rendered via a Monaco hover provider
   // rather than full inline gutter decorations to keep this bounded.
@@ -236,10 +251,10 @@ export function MonacoEditor({
     const range = { startLineNumber: startLine, startColumn: 1, endLineNumber: endLine, endColumn: model.getLineMaxColumn(endLine) };
     const code = model.getValueInRange(range);
     setSuggestion({ title: `AI Fix: ${marker.message}`, original: code, modified: null, loading: true, range });
-    aiApi.fix(code, language, { message: marker.message, line: marker.startLineNumber })
+    aiApi.fix(condition, code, language, { message: marker.message, line: marker.startLineNumber })
       .then(({ fixed }) => setSuggestion((prev) => (prev ? { ...prev, modified: fixed, loading: false } : prev)))
-      .catch((err) => { console.error('AI fix failed', err); setSuggestion(null); });
-  }, [language]);
+      .catch((err) => { toast.error((err as Error).message); setSuggestion(null); });
+  }, [language, condition]);
 
   const handleAcceptSuggestion = useCallback(() => {
     const editor = editorRef.current;
@@ -343,7 +358,7 @@ export function MonacoEditor({
                 if (!sel || !m || sel.isEmpty()) return;
                 const code = m.getValueInRange(sel);
                 setExplainState({ text: null, loading: true });
-                aiApi.explain(code, language)
+                aiApi.explain(condition, code, language)
                   .then(({ explanation }) => setExplainState({ text: explanation, loading: false }))
                   .catch((err) => setExplainState({ text: `Error: ${(err as Error).message}`, loading: false }));
               },
@@ -359,9 +374,9 @@ export function MonacoEditor({
                 if (!sel || !m || sel.isEmpty()) return;
                 const code = m.getValueInRange(sel);
                 setSuggestion({ title: 'AI Refactor', original: code, modified: null, loading: true, range: sel });
-                aiApi.refactor(code, language)
+                aiApi.refactor(condition, code, language)
                   .then(({ refactored }) => setSuggestion((prev) => (prev ? { ...prev, modified: refactored, loading: false } : prev)))
-                  .catch((err) => { console.error('AI refactor failed', err); setSuggestion(null); });
+                  .catch((err) => { toast.error((err as Error).message); setSuggestion(null); });
               },
             });
 
@@ -372,6 +387,7 @@ export function MonacoEditor({
               modelUriRef.current = model.uri.toString();
               ensureAIProvidersRegistered(monacoInstance, language);
               registerEditorAI(modelUriRef.current, {
+                workspace: condition,
                 onFixDiagnostic: handleFixWithAI,
                 isInlineCompletionEnabled: () => aiInlineCompletionRef.current,
                 isReadOnly: () => readOnly,
@@ -402,7 +418,7 @@ export function MonacoEditor({
               horizontalScrollbarSize: 6,
             },
           }}
-          theme="vs-dark"
+          theme={dark ? 'vs-dark' : 'light'}
         />
       </div>
 

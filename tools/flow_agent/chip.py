@@ -1,0 +1,144 @@
+"""What a coding agent needs to know and may do when the project is a chip.
+
+A folder with ``specifications/`` follows the gates of tools/flow_gates. The agent then changes the
+specification and the model with the tools made for them, which keep a person's decisions out of its
+hands. The other folders of the flow open with their gate, and reports are written by their tool.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from nailong_agent_sdk.starter import ToolEvent, tool
+from nailong_cli.factory import Parts
+
+from tools.flow_gates.__main__ import open_gates
+from tools.flow_gates.gates import Gates, explain
+from tools.flow_lessons.lessons import Lessons
+from tools.flow_skills.skills import read_skills
+from tools.spec_studio.behaviours import Behaviours
+from tools.spec_studio.studio import Studio
+
+from .timeline import touched
+
+SKILLS = Path(__file__).parents[2] / "skills"
+OPENED_BY = {"rtl": "write_rtl", "tb": "write_testbench", "constraints": "write_constraints"}
+OWN_TOOLS = {
+    "specifications": "write_specification or change_specification",
+    "model": "write_model",
+}
+MADE_BY_TOOLS = {"reports", "netlist", "layout", ".gates"}
+WRITERS = {"write_specification", "change_specification", "write_model"}
+RUNNERS = {"check_specification", "run_model"}
+
+ABOUT = """\
+This project is a chip that goes through gates, in order. A gate opens when its reports are good
+and, for most of them, a person has signed. You cannot sign. The state when this chat started:
+{state}
+
+- flow_state gives the state now. When a gate stops you, say what would open it. Never look for a
+  way around it, also not with a command.
+- Change specifications/ with write_specification and change_specification and model/ with
+  write_model. The paths of these tools start below that folder.
+- After a change of the specification run check_specification, and run_model when model/ changed.
+- A choice the person has not made is an open decision with a default. Never call it settled.
+- reports/, netlist/ and layout/ are written by the tools of the flow and never by hand. Say it
+  plainly when a tool is not installed. Never give a number that no tool reported."""
+
+
+def add_skills(parts: Parts, folder: Path = SKILLS) -> None:
+    """Offer the skills of the chip flow. A draft runs only when the person types its name."""
+
+    known = {item.name for item in parts.skills}
+    for skill in read_skills(folder):
+        if skill.name not in known:
+            draft = skill.status != "approved"
+            parts.skills.append(dataclasses.replace(skill.definition, manual_only=draft))
+
+
+def follow_the_flow(parts: Parts, project: Path, may_run: Callable[[Behaviours], bool]) -> Gates:
+    """Put the gates, the tools and the accepted lessons of the flow into a chat."""
+
+    gates = open_gates(project)
+    lessons = Lessons(gates)
+    guard = Guard(gates, parts)
+    made = [_asking(item) for item in Studio(project, gates, may_run).tools()]
+    found = [_state_tool(gates), *made, *map(_of_the_chip, lessons.tools("workbench-chat"))]
+    if parts.custom_tools is not None:
+        parts.custom_tools.tools.extend(found)
+        parts.custom_tools.sources.update({item.name: "chip flow" for item in found})
+    parts.hooks_before.append(guard.before)
+    parts.hooks_after.append(guard.after)
+    verdicts = gates.verdicts()
+    now = next((item.gate for item in verdicts if not item.open), verdicts[-1].gate)
+    texts = [ABOUT.format(state="\n".join(f"- {v.gate}: {v.state}" for v in verdicts))]
+    texts += [lesson.content for lesson in lessons.give(now)]
+    parts.system_append = "\n\n".join([*filter(None, [parts.system_append]), *texts])
+    return gates
+
+
+class Guard:
+    def __init__(self, gates: Gates, parts: Parts) -> None:
+        self._gates = gates
+        self._checkpoints = parts.checkpoints
+
+    def before(self, event: ToolEvent) -> str | None:
+        if event.tool in WRITERS | RUNNERS or self._is_of_the_flow(event.tool):
+            if refused := self._gates.before_tool(event):
+                return refused
+            self._keep_for_undo(event)
+            return None
+        for path in touched(event):
+            if refused := self._about(path, event):
+                return refused
+        return None
+
+    def after(self, event: ToolEvent) -> None:
+        if self._is_of_the_flow(event.tool):
+            self._gates.after_tool(event)
+
+    def _is_of_the_flow(self, name: str) -> bool:
+        """The coding tools share no name with the flow, except reading, which is always free."""
+
+        return self._gates.flow.gate_for(name) not in {None, "unknown"} or name in RUNNERS
+
+    def _about(self, path: str, event: ToolEvent) -> str | None:
+        folder = next((part for part in Path(path).parts if part not in {".", "/"}), "").lower()
+        if ".." in Path(path).parts or Path(path).is_absolute():
+            return f"{path}: give the path inside the project, without .. in it"
+        if folder in OWN_TOOLS:
+            return f"{path}: change {folder}/ with {OWN_TOOLS[folder]}"
+        if folder in MADE_BY_TOOLS:
+            return f"{path}: {folder}/ is written by the tools of the flow and not by hand"
+        if folder in OPENED_BY:
+            return self._gates.before_tool(ToolEvent(OPENED_BY[folder], {"path": path}, 0))
+        return None
+
+    def _keep_for_undo(self, event: ToolEvent) -> None:
+        for path in touched(event):
+            self._checkpoints.before_tool(ToolEvent("write_file", {"path": path}, 0))
+        if event.tool in RUNNERS:
+            self._checkpoints.before_tool(ToolEvent("run_command", {}, 0))
+
+
+def _asking(item: Any) -> Any:
+    return dataclasses.replace(item, needs_approval=True) if item.name in WRITERS else item
+
+
+def _of_the_chip(item: Any) -> Any:
+    """A chat has lesson tools of its own, for what it learns outside the flow."""
+
+    definition = item.definition.model_copy(update={"name": f"chip_{item.name}"})
+    return dataclasses.replace(item, definition=definition)
+
+
+def _state_tool(gates: Gates) -> Any:
+    @tool(read_only=True)
+    def flow_state() -> dict[str, str]:
+        """The gates of the chip flow, worked out anew, and what keeps each one shut."""
+        return {verdict.gate: explain(verdict) for verdict in gates.verdicts()}
+
+    return flow_state

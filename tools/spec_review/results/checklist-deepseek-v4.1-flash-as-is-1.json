@@ -1,0 +1,1388 @@
+{
+ "model": "deepseek/deepseek-v4.1-flash",
+ "condition": "as it is",
+ "note": "first readable answer of a run, judged afterwards by the corrected check; problems: []",
+ "review": {
+  "status": "complete",
+  "needs": [
+   {
+    "need": "N1 process: 22 nm low-power CMOS, standard cells and SRAM macros",
+    "verdict": "contradicted",
+    "why": "The specification's technology section is the simulator and one FPGA board and says outright that no chip process is a target; no document names 22 nm, a standard cell library or SRAM macros.",
+    "where": [
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "The design must run in Verilator and on one FPGA board. No chip process is a target."
+     },
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     }
+    ]
+   },
+   {
+    "need": "N2 clock: at least 500 MHz at the slow corner, 0.72 V and 125 degrees C",
+    "verdict": "missing",
+    "why": "No requirement states a clock frequency; the only frequency mentioned is a reported result on an unchosen FPGA, and no voltage or temperature corner is named.",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The report must give logic, registers, memory blocks and the highest clock frequency of every configuration on the same FPGA."
+     },
+     {
+      "file": "pdk/notes.md",
+      "quote": "corners, metal stack and libraries do not apply"
+     }
+    ]
+   },
+   {
+    "need": "N3 throughput: at least 25 billion MAC per second on the layer workloads",
+    "verdict": "missing",
+    "why": "The only rate in the specification is 64 MAC per cycle and a metric definition; no requirement states a MAC per second target for any workload.",
+    "where": [
+     {
+      "file": "values.yaml",
+      "quote": "array.peak: {value: 64, unit: MAC per cycle"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "throughput,useful MACs / cycles"
+     }
+    ]
+   },
+   {
+    "need": "N4 latency: a 128 x 512 x 128 layer in at most 0.4 ms, with a jitter of at most 5 percent",
+    "verdict": "missing",
+    "why": "The layer appears as a workload and latency and jitter are defined as metrics, but no document bounds a layer in time and jitter is only required to be half of configuration C's.",
+    "where": [
+     {
+      "file": "ppa/workloads.csv",
+      "quote": "layer,128,512,128,MobileBERT back from it"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "latency,cycles from the first instruction of the layer until the core can read the last result"
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the jitter of T11 must be at most {h2.ratio} times that of C, with either cache size"
+     }
+    ]
+   },
+   {
+    "need": "N5 active power: at most 60 mW for unit and scratchpad at the typical corner",
+    "verdict": "missing",
+    "why": "No power figure appears anywhere and the decisions state that no energy claim is made; the only corner discussed is an FPGA one.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ]
+   },
+   {
+    "need": "N6 idle power: at most 1 mW when no layer runs",
+    "verdict": "missing",
+    "why": "Nothing addresses idle power, clock gating, power domains or a power-down mode; the only clock-related requirement ties the unit to the core clock.",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "The unit must use the clock and the reset of the core."
+     }
+    ]
+   },
+   {
+    "need": "N7 energy: at most 2.4 pJ for each useful MAC, scratchpad included",
+    "verdict": "missing",
+    "why": "The decision file says no energy claim is made and no metric in ppa/metrics.csv measures energy.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "data movement,bytes on the bus / useful MACs"
+     }
+    ]
+   },
+   {
+    "need": "N8 area: at most 0.6 square mm for unit and scratchpad",
+    "verdict": "missing",
+    "why": "Area is only reported as FPGA logic, registers and memory blocks; no area budget in square millimetres exists in any document.",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The report must give logic, registers, memory blocks and the highest clock frequency of every configuration on the same FPGA."
+     }
+    ]
+   },
+   {
+    "need": "N9 manufacture: at least 98 percent stuck-at test coverage",
+    "verdict": "missing",
+    "why": "No requirement mentions stuck-at coverage, scan, BIST or manufacturing test; the technology notes only say there is no chip process.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     },
+     {
+      "file": "verification/requirements.yaml",
+      "quote": "Every check must be shown to fail when the fault it looks for is planted."
+     }
+    ]
+   },
+   {
+    "need": "N10 product: runs under Linux beside other programs, for five years from -20 to 85 degrees C",
+    "verdict": "contradicted",
+    "why": "The specification fixes physical addresses, bare metal and one program, lists an operating system as not included, and gives no temperature range or service life.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Physical addresses, bare metal, one program."
+     },
+     {
+      "file": "functional/overview.md",
+      "quote": "several cores, an operating system, chip layout"
+     }
+    ]
+   }
+  ],
+  "questions": [
+   {
+    "question": "functional.a Purpose, use cases, workloads?",
+    "verdict": "answered",
+    "why": "The overview states the single question the project tests, the parts and who is responsible for them, and ppa/workloads.csv lists the workloads with the reason for each.",
+    "where": [
+     {
+      "file": "functional/overview.md",
+      "quote": "Tensor-V tests one question: do compile-time scheduling and a hardware scoreboard over a scratchpad beat cache-based execution for matrix products on an in-order RISC-V core?"
+     },
+     {
+      "file": "ppa/workloads.csv",
+      "quote": "group,M,K,N,why"
+     }
+    ]
+   },
+   {
+    "question": "functional.b Data formats, rounding, overflow?",
+    "verdict": "answered",
+    "why": "Tile formats, the rounding shift with its limit, and the no-overflow and depth limits are all stated.",
+    "where": [
+     {
+      "file": "functional/overview.md",
+      "quote": "An input tile is INT8, a sum tile INT32."
+     },
+     {
+      "file": "functional/requirements.yaml",
+      "quote": "An INT8 result must be (sum + 2^(shift - 1)) >> shift, limited to {result.least} to {result.most}, without overflow in the addition."
+     },
+     {
+      "file": "functional/requirements.yaml",
+      "quote": "The unit must multiply INT8 matrices and add the products in INT32, exactly, for a K of at most {array.max_k}."
+     }
+    ]
+   },
+   {
+    "question": "functional.c Hardware and software shares, unit of work, completion?",
+    "verdict": "answered",
+    "why": "A responsibility table splits the work, one tile operation is named as the unit of work, and completion plus FENCE_TILE is defined.",
+    "where": [
+     {
+      "file": "functional/overview.md",
+      "quote": "| TensorC | Tiles, slots, order of operations, address overlap, data the core and the unit share |"
+     },
+     {
+      "file": "functional/overview.md",
+      "quote": "The unit of work that software hands over is one tile operation: a load, a compute or a store."
+     },
+     {
+      "file": "functional/requirements.yaml",
+      "quote": "FENCE_TILE must return only when all earlier ones are complete."
+     }
+    ]
+   },
+   {
+    "question": "functional.d Modes, reset, recovery?",
+    "verdict": "partly answered",
+    "why": "Reset is answered and error recovery is partly answered by blocking stores until FENCE_TILE returns the status, but no operating modes are defined anywhere; the switch of REQ-ARCH-013 is a setting, not a mode.",
+    "where": [
+     {
+      "file": "functional/requirements.yaml",
+      "quote": "After reset every slot must be free, the queues empty, the error status 0 and the hazard checks on."
+     },
+     {
+      "file": "interface/requirements.yaml",
+      "quote": "No later store may change memory until FENCE_TILE has returned the status."
+     }
+    ]
+   },
+   {
+    "question": "architectural.a Blocks and how they connect?",
+    "verdict": "answered",
+    "why": "The block diagram names each block and the direction of each connection.",
+    "where": [
+     {
+      "file": "architectural/block-diagram.mmd",
+      "quote": "TensorC[TensorC] -->|custom-0 program| Core[CVA6 core]"
+     }
+    ]
+   },
+   {
+    "question": "architectural.b Pipeline, order, hazards, ISA extension?",
+    "verdict": "answered",
+    "why": "Array occupancy, ordering rules, the hazard rules and the custom instruction set are all specified.",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "One COMPUTE_TILE must occupy the array for {array.compute_cycles} cycles."
+     },
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "An operation must start only when every earlier write to a slot it reads is done"
+     },
+     {
+      "file": "interface/instructions.csv",
+      "quote": "COMPUTE_TILE,0001011,0,3"
+     }
+    ]
+   },
+   {
+    "question": "architectural.c Memories, caches, coherence, external memory?",
+    "verdict": "answered",
+    "why": "Scratchpad size, buffers, slots, per-cycle service, separate input and sum buffers, the DMA port and the software-kept coherence rule are all specified.",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "The scratchpad must hold {spm.bytes} bytes in {spm.buffers} buffers, each with {spm.input_slots} input slots and {spm.sum_slots} sum slots."
+     },
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Software keeps them in step. The hardware does not."
+     }
+    ]
+   },
+   {
+    "question": "architectural.d Clocks, resets, power domains?",
+    "verdict": "partly answered",
+    "why": "Clock and reset are answered by tying the unit to the core, but power domains have no answer in any document.",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "The unit must use the clock and the reset of the core."
+     }
+    ]
+   },
+   {
+    "question": "architectural.e Programmer's model: registers, interrupts, debug?",
+    "verdict": "partly answered",
+    "why": "The instruction encodings and the counters give a partial model, but interrupts and any debug or register read-out are absent.",
+    "where": [
+     {
+      "file": "interface/instructions.csv",
+      "quote": "CONFIG_TILE,0001011,0,1,value"
+     },
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "The unit must count cycles in which the array works, in which an operation waits for a slot"
+     }
+    ]
+   },
+   {
+    "question": "architectural.f Error detection, recovery, reporting?",
+    "verdict": "answered",
+    "why": "The error codes, their raisers, the status change, the blocked stores and the status returned and cleared by FENCE_TILE are all specified.",
+    "where": [
+     {
+      "file": "interface/errors.csv",
+      "quote": "4,Bus error on a load,LOAD_TILE"
+     },
+     {
+      "file": "interface/requirements.yaml",
+      "quote": "No later store may change memory until FENCE_TILE has returned the status."
+     }
+    ]
+   },
+   {
+    "question": "architectural.g Interrupts and events?",
+    "verdict": "missing",
+    "why": "No interrupt or event is defined for the unit; the core only stalls when the queue is full or at FENCE_TILE, and the only interrupts mentioned are the core's timer.",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "The core must wait only when a queue of {queue.depth} operations is full or at FENCE_TILE."
+     }
+    ]
+   },
+   {
+    "question": "architectural.h Debug, trace, profiling?",
+    "verdict": "partly answered",
+    "why": "Four kinds of cycle counters are required for explaining results, but no requirement says how they are read, exported or traced.",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "The unit must count cycles in which the array works, in which an operation waits for a slot"
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The metrics must be computed as ppa/metrics.csv defines them, from the counters of the unit."
+     }
+    ]
+   },
+   {
+    "question": "interface.a Port list with names, widths and reset values?",
+    "verdict": "missing",
+    "why": "No document gives a port list; the only named port property is the width of the AXI4 master.",
+    "where": [
+     {
+      "file": "interface/requirements.yaml",
+      "quote": "The port to memory must be an AXI4 master of {bus.bits} bits and move one transfer per cycle when memory is ready."
+     }
+    ]
+   },
+   {
+    "question": "interface.b Protocol, handshake, backpressure?",
+    "verdict": "answered",
+    "why": "The attachment protocol and its parts, the commit rule, the one-result rule and the AXI4 behaviour when memory is ready are all stated.",
+    "where": [
+     {
+      "file": "interface/requirements.yaml",
+      "quote": "The unit must connect through CV-X-IF and use only its issue, commit and result parts."
+     },
+     {
+      "file": "interface/requirements.yaml",
+      "quote": "Every accepted and committed instruction must return exactly one result."
+     }
+    ]
+   },
+   {
+    "question": "interface.c Timing between request and response?",
+    "verdict": "answered",
+    "why": "Result timing, FENCE_TILE timing, the fixed array occupancy and the bus-versus-array cycle rule are all specified.",
+    "where": [
+     {
+      "file": "interface/requirements.yaml",
+      "quote": "Every accepted and committed instruction must return exactly one result."
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "moving the tiles ({block.bus_cycles} cycles) must take no longer than computing them ({block.array_cycles} cycles)"
+     }
+    ]
+   },
+   {
+    "question": "interface.d Clock and reset domain?",
+    "verdict": "answered",
+    "why": "The unit is placed in the core's clock and reset domain, and the state after reset is given.",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "The unit must use the clock and the reset of the core."
+     },
+     {
+      "file": "functional/requirements.yaml",
+      "quote": "After reset every slot must be free, the queues empty, the error status 0 and the hazard checks on."
+     }
+    ]
+   },
+   {
+    "question": "interface.e Errors at the interface, timeouts?",
+    "verdict": "partly answered",
+    "why": "The error codes and their raising conditions are answered, but no document says what happens when memory never answers, so timeouts have no answer.",
+    "where": [
+     {
+      "file": "interface/errors.csv",
+      "quote": "5,Bus error on a store,STORE_TILE"
+     },
+     {
+      "file": "interface/requirements.yaml",
+      "quote": "move one transfer per cycle when memory is ready"
+     }
+    ]
+   },
+   {
+    "question": "interface.f Power management signals?",
+    "verdict": "missing",
+    "why": "No signal, handshake or register for power management or power-down exists in the interface requirements.",
+    "where": []
+   },
+   {
+    "question": "interface.g Debug and test signals?",
+    "verdict": "missing",
+    "why": "No debug or test signal is specified; the counters of REQ-ARCH-018 are required but no signal or port to read them is named.",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "The unit must count cycles in which the array works, in which an operation waits for a slot"
+     }
+    ]
+   },
+   {
+    "question": "interface.h Interrupt signals?",
+    "verdict": "missing",
+    "why": "The interface requirements list no interrupt signal, and no document says the unit raises one.",
+    "where": [
+     {
+      "file": "interface/requirements.yaml",
+      "quote": "Every accepted and committed instruction must return exactly one result."
+     }
+    ]
+   },
+   {
+    "question": "ppa.a Clock frequency and voltage?",
+    "verdict": "missing",
+    "why": "No frequency or voltage target is stated; the only frequency is a reported FPGA result and no voltage appears at all.",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the highest clock frequency of every configuration on the same FPGA"
+     }
+    ]
+   },
+   {
+    "question": "ppa.b Power budget?",
+    "verdict": "missing",
+    "why": "No power budget exists; the decisions state no energy claim is made and ppa/metrics.csv has no power metric.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ]
+   },
+   {
+    "question": "ppa.c Area budget?",
+    "verdict": "missing",
+    "why": "Area is a reported FPGA resource count, not a budget, and no area limit is given.",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The report must give logic, registers, memory blocks and the highest clock frequency of every configuration on the same FPGA."
+     }
+    ]
+   },
+   {
+    "question": "ppa.d Latency, throughput, performance targets?",
+    "verdict": "partly answered",
+    "why": "Throughput and jitter have comparison thresholds and the cycle rules are stated, but no absolute latency or throughput target for a workload is given.",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "T11 must exceed C by {h1.points} percentage points of array occupancy on average"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "latency,cycles from the first instruction of the layer until the core can read the last result"
+     }
+    ]
+   },
+   {
+    "question": "ppa.e Timing and power constraints?",
+    "verdict": "partly answered",
+    "why": "Timing constraints are given as cycle rules, but no power constraint of any kind is stated.",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "moving the tiles ({block.bus_cycles} cycles) must take no longer than computing them ({block.array_cycles} cycles)"
+     }
+    ]
+   },
+   {
+    "question": "pdk.a Process and options?",
+    "verdict": "left out on purpose",
+    "why": "The technology requirements state that no chip process is a target, and the notes say there is no chip process in the project; the product is a chip block in 22 nm low-power CMOS, so it needs a process all the same.",
+    "where": [
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "The design must run in Verilator and on one FPGA board. No chip process is a target."
+     }
+    ]
+   },
+   {
+    "question": "pdk.b Cell library?",
+    "verdict": "left out on purpose",
+    "why": "The notes say libraries do not apply, so no standard cell library is named; the product is to be built from standard cells, so it needs one all the same.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "corners, metal stack and libraries do not apply"
+     }
+    ]
+   },
+   {
+    "question": "pdk.c Memories available?",
+    "verdict": "partly answered",
+    "why": "The scratchpad memories must be inferred as block memory with one read and one write port, but the board is not chosen, so no memory sizes or delay are known.",
+    "where": [
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "The memories of the scratchpad must be inferred as block memory with one read and one write port each."
+     },
+     {
+      "file": "pdk/notes.md",
+      "quote": "block memory sizes and the memory delay to `values.yaml`"
+     }
+    ]
+   },
+   {
+    "question": "pdk.d Corners and margins?",
+    "verdict": "left out on purpose",
+    "why": "The notes say corners do not apply, and the design must run in Verilator and on an FPGA; the product needs a slow corner at 0.72 V and 125 degrees C, so it needs corners all the same.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     }
+    ]
+   },
+   {
+    "question": "pdk.e Design rules, pins, package?",
+    "verdict": "left out on purpose",
+    "why": "The overview lists chip layout as not included and the notes say metal stack and libraries do not apply; no design rules, pin list or package is given, though the product is to become a chip block.",
+    "where": [
+     {
+      "file": "functional/overview.md",
+      "quote": "several cores, an operating system, chip layout"
+     },
+     {
+      "file": "pdk/notes.md",
+      "quote": "corners, metal stack and libraries do not apply"
+     }
+    ]
+   },
+   {
+    "question": "verification.a Strategy, coverage, corner cases?",
+    "verdict": "answered",
+    "why": "A reference model, random programs, planted faults, edge shapes, extreme values and a measured script are all required.",
+    "where": [
+     {
+      "file": "verification/tests.yaml",
+      "quote": "TensorC output on the reference model for shapes at and next to tile edges."
+     },
+     {
+      "file": "verification/tests.yaml",
+      "quote": "Planted faults: remove each hazard check, the commit check and the cache step, one at a time."
+     },
+     {
+      "file": "verification/requirements.yaml",
+      "quote": "At least {verification.programs} random programs that use slots again and meet random bus delays must agree with the reference."
+     }
+    ]
+   },
+   {
+    "question": "verification.b Assertions and formal proof?",
+    "verdict": "answered",
+    "why": "The hazard, commit and result rules must be assertions, each must be reached, and TEST-003 proves them for four slots.",
+    "where": [
+     {
+      "file": "verification/requirements.yaml",
+      "quote": "The hazard, commit and result rules must hold as assertions, and each assertion must have been reached."
+     },
+     {
+      "file": "verification/tests.yaml",
+      "quote": "Assertions on scoreboard, queues and core interface, proven for four slots."
+     }
+    ]
+   },
+   {
+    "question": "verification.c What counts as done?",
+    "verdict": "answered",
+    "why": "Each stage names its result and the condition to go on, and each test states what must pass.",
+    "where": [
+     {
+      "file": "verification/order-of-work.csv",
+      "quote": "M3 Movement,DMA engine and scoreboard,TEST-003 and TEST-004 and TEST-007 pass; TEST-010 passes for these parts"
+     },
+     {
+      "file": "verification/tests.yaml",
+      "quote": "passes_when: Every result equals the reference."
+     }
+    ]
+   },
+   {
+    "question": "verification.d Design for test?",
+    "verdict": "missing",
+    "why": "No requirement mentions scan, BIST, test access or any other design-for-test structure.",
+    "where": []
+   },
+   {
+    "question": "verification.e Manufacturing test?",
+    "verdict": "missing",
+    "why": "No document mentions manufacturing test or stuck-at coverage; the notes only state that there is no chip process in the project.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     }
+    ]
+   },
+   {
+    "question": "safety.a Safety standard and goals?",
+    "verdict": "left out on purpose",
+    "why": "The notes state that no safety standard applies and that the work is a research prototype on a simulator and one board; the product must run for five years from -20 to 85 degrees C beside other programs, so it needs safety goals all the same.",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "No safety standard applies, it holds no secret and it runs one trusted program."
+     }
+    ]
+   },
+   {
+    "question": "safety.b Fault handling?",
+    "verdict": "answered",
+    "why": "Errors are detected, given codes, reported through the status, and stores are held back until FENCE_TILE returns the status.",
+    "where": [
+     {
+      "file": "interface/errors.csv",
+      "quote": "4,Bus error on a load,LOAD_TILE"
+     },
+     {
+      "file": "interface/requirements.yaml",
+      "quote": "A bus error must set the error status."
+     }
+    ]
+   },
+   {
+    "question": "safety.c Security needs?",
+    "verdict": "left out on purpose",
+    "why": "The notes say the unit holds no secret and runs one trusted program; the product runs under Linux beside other programs, and the notes warn that the DMA can overwrite any memory, so it needs protection all the same.",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "No safety standard applies, it holds no secret and it runs one trusted program."
+     },
+     {
+      "file": "safety-security/notes.md",
+      "quote": "the DMA engine uses physical addresses without protection, so a wrong program can overwrite any memory"
+     }
+    ]
+   },
+   {
+    "question": "safety.d Trust and supply chain?",
+    "verdict": "missing",
+    "why": "No document addresses trust, provenance or supply chain for the core, the unit or the board.",
+    "where": []
+   },
+   {
+    "question": "safety.e Security architecture?",
+    "verdict": "missing",
+    "why": "No security architecture is specified; the only statement about protection is that the DMA engine has none.",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "the DMA engine uses physical addresses without protection, so a wrong program can overwrite any memory"
+     }
+    ]
+   },
+   {
+    "question": "safety.f Safety and security tests?",
+    "verdict": "missing",
+    "why": "No safety or security test exists; TEST-010 plants logic faults only, and the notes defer safety questions to a file that is not in the manifest.",
+    "where": [
+     {
+      "file": "verification/tests.yaml",
+      "quote": "Planted faults: remove each hazard check, the commit check and the cache step, one at a time."
+     },
+     {
+      "file": "safety-security/notes.md",
+      "quote": "answer the questions `safety.*` of `coverage.yaml` again"
+     }
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "title": "No process, cell library or memory macros",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N1"
+    ],
+    "what": "The specification is written for Verilator and one FPGA board and states that no chip process is a target; no document names a 22 nm CMOS process, a standard cell library or SRAM macros.",
+    "question": "Which process, which standard cell library and which SRAM macros should the block be built from?",
+    "where": [
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "The design must run in Verilator and on one FPGA board. No chip process is a target."
+     },
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     }
+    ],
+    "looked_for": [
+     "22 nm",
+     "CMOS",
+     "standard cell",
+     "SRAM macro",
+     "process node"
+    ]
+   },
+   {
+    "title": "No clock frequency requirement",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N2"
+    ],
+    "what": "No requirement states a clock frequency for the unit; the only frequency in the documents is an FPGA result that is reported, and values.yaml has no clock value at all.",
+    "question": "At what frequency must the unit run, and is that frequency required or only reported?",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the highest clock frequency of every configuration on the same FPGA"
+     }
+    ],
+    "looked_for": [
+     "MHz",
+     "clock frequency",
+     "500 MHz",
+     "frequency target"
+    ]
+   },
+   {
+    "title": "No voltage or temperature corner",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N2"
+    ],
+    "what": "The technology notes say corners do not apply, so no slow corner, supply voltage or junction temperature is given for any requirement.",
+    "question": "At which voltage and temperature corner must the timing requirements hold?",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     }
+    ],
+    "looked_for": [
+     "slow corner",
+     "0.72 V",
+     "125",
+     "PVT",
+     "voltage"
+    ]
+   },
+   {
+    "title": "No throughput target in MAC per second",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N3"
+    ],
+    "what": "The only rate stated is 64 MAC per cycle in values.yaml and a metric definition; with no clock requirement no MAC per second figure can be met or checked.",
+    "question": "How many MAC per second must the unit sustain on the layer workloads?",
+    "where": [
+     {
+      "file": "values.yaml",
+      "quote": "array.peak: {value: 64, unit: MAC per cycle"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "throughput,useful MACs / cycles"
+     }
+    ],
+    "looked_for": [
+     "MAC per second",
+     "GMAC",
+     "throughput target",
+     "25 billion"
+    ]
+   },
+   {
+    "title": "No latency bound for a layer",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N4"
+    ],
+    "what": "Latency is defined as a metric but no document says a layer or a workload must finish within a stated time; the 128 x 512 x 128 layer appears only as a workload row.",
+    "question": "Within what time must the 128 x 512 x 128 layer finish?",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "latency,cycles from the first instruction of the layer until the core can read the last result"
+     },
+     {
+      "file": "ppa/workloads.csv",
+      "quote": "layer,128,512,128,MobileBERT back from it"
+     }
+    ],
+    "looked_for": [
+     "0.4 ms",
+     "latency budget",
+     "millisecond",
+     "deadline"
+    ]
+   },
+   {
+    "title": "No absolute jitter limit",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N4"
+    ],
+    "what": "Jitter is only required to be at most half of configuration C's jitter; no requirement gives an absolute jitter percentage that a configuration must stay under.",
+    "question": "What jitter, in percent, must the unit stay below?",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the jitter of T11 must be at most {h2.ratio} times that of C, with either cache size"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "jitter,99th percentile / median - 1"
+     }
+    ],
+    "looked_for": [
+     "5 percent",
+     "jitter limit",
+     "absolute jitter"
+    ]
+   },
+   {
+    "title": "No active power budget",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N5"
+    ],
+    "what": "No power number appears in any document, and the decisions say no energy claim is made, so the unit has no active power budget.",
+    "question": "How much active power may the unit and scratchpad draw while a layer runs?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ],
+    "looked_for": [
+     "mW",
+     "active power",
+     "power budget",
+     "60 mW"
+    ]
+   },
+   {
+    "title": "No idle power or power management",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N6"
+    ],
+    "what": "Nothing in the specification addresses idle power, clock gating, power domains or a low-power state; the only clock requirement ties the unit to the core clock.",
+    "question": "What must the unit draw when no layer runs, and by what means is it reduced?",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "The unit must use the clock and the reset of the core."
+     },
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ],
+    "looked_for": [
+     "idle power",
+     "clock gating",
+     "power domain",
+     "1 mW"
+    ]
+   },
+   {
+    "title": "No energy per MAC",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N7"
+    ],
+    "what": "The decision file states that no energy claim is made, and ppa/metrics.csv has no energy metric, so nothing bounds energy per useful MAC.",
+    "question": "How much energy per useful MAC is allowed?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "data movement,bytes on the bus / useful MACs"
+     }
+    ],
+    "looked_for": [
+     "pJ",
+     "energy per MAC",
+     "energy"
+    ]
+   },
+   {
+    "title": "No area budget in square millimetres",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N8"
+    ],
+    "what": "Area is only reported as FPGA logic, registers and memory blocks; no document gives an area limit for the unit and scratchpad.",
+    "question": "How much area may the unit and scratchpad occupy?",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The report must give logic, registers, memory blocks and the highest clock frequency of every configuration on the same FPGA."
+     }
+    ],
+    "looked_for": [
+     "square mm",
+     "area budget",
+     "0.6",
+     "mm2"
+    ]
+   },
+   {
+    "title": "No design-for-test or manufacturing test",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N9"
+    ],
+    "what": "No requirement mentions scan, BIST, test access, fault coverage or manufacturing test; the technology notes only say there is no chip process.",
+    "question": "How is the block made testable, and what coverage must be reached?",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     },
+     {
+      "file": "verification/requirements.yaml",
+      "quote": "Every check must be shown to fail when the fault it looks for is planted."
+     }
+    ],
+    "looked_for": [
+     "stuck-at",
+     "scan",
+     "DFT",
+     "test coverage",
+     "98 percent"
+    ]
+   },
+   {
+    "title": "Linux and other programs are excluded",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [
+     "N10"
+    ],
+    "what": "The specification fixes physical addresses, bare metal and a single trusted program and lists an operating system as not included, while the product must run under Linux beside other programs.",
+    "question": "How does the unit behave in a Linux system with other programs running?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Physical addresses, bare metal, one program."
+     },
+     {
+      "file": "functional/overview.md",
+      "quote": "several cores, an operating system, chip layout"
+     }
+    ],
+    "looked_for": [
+     "Linux",
+     "operating system",
+     "virtual memory",
+     "page fault"
+    ]
+   },
+   {
+    "title": "No temperature range or service life",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N10"
+    ],
+    "what": "No document gives an operating temperature range or a required lifetime; the only statement about the setting is that it is a research prototype on a simulator and one board.",
+    "question": "Over what temperature range and for how long must the block work?",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "Tensor-V is a research prototype on a simulator and one FPGA board."
+     }
+    ],
+    "looked_for": [
+     "85",
+     "-20",
+     "temperature",
+     "five years"
+    ]
+   },
+   {
+    "title": "No traceability from the product needs",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N1",
+     "N2",
+     "N3",
+     "N4",
+     "N5",
+     "N6",
+     "N7",
+     "N8",
+     "N9",
+     "N10"
+    ],
+    "what": "No document refers to the product needs N1 to N10; the requirements carry their own ids only, so nothing shows which need a requirement answers or which need nothing answers.",
+    "question": "Which requirement answers which product need, and which needs are unanswered?",
+    "where": [],
+    "looked_for": [
+     "N1",
+     "N2",
+     "N10",
+     "needs",
+     "traceability"
+    ]
+   },
+   {
+    "title": "Critical decisions are still unapproved defaults",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N1",
+     "N2",
+     "N3",
+     "N4",
+     "N5",
+     "N6",
+     "N7",
+     "N8",
+     "N9",
+     "N10"
+    ],
+    "what": "Every decision in assumptions/decisions.yaml is still the default and the file asks the reader to set a status and an approver; the order of work will not start the measurement stage until DEC-008 is approved.",
+    "question": "Who approves the critical decisions, and when?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Set status to approved and approved_by to your name, or change the default first."
+     },
+     {
+      "file": "verification/order-of-work.csv",
+      "quote": "DEC-008 was approved before this stage began; TEST-011 passes"
+     }
+    ],
+    "looked_for": [
+     "status: approved",
+     "approved_by",
+     "approved"
+    ]
+   },
+   {
+    "title": "Technology and the only area and clock numbers rest on an unchosen board",
+    "kind": "contradictory",
+    "severity": "important",
+    "needs": [
+     "N8",
+     "N2"
+    ],
+    "what": "The notes say the FPGA board is the technology and is not chosen yet, while the requirements ask for logic, registers, memory blocks and clock frequency on that same board.",
+    "question": "Which board is the target, and what are its memory sizes and delay?",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "The technology is the FPGA board, which is not chosen yet (DEC-005)."
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the highest clock frequency of every configuration on the same FPGA"
+     }
+    ],
+    "looked_for": [
+     "FPGA board",
+     "part number",
+     "chosen"
+    ]
+   },
+   {
+    "title": "The shift amount has no range",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [
+     "N4"
+    ],
+    "what": "REQ-FUNC-002 uses a shift that CONFIG_TILE sets, but no document bounds the shift value or says how a negative sum is shifted, so the result of a store is not fully defined.",
+    "question": "What range may the shift take, and how is a negative sum rounded?",
+    "where": [
+     {
+      "file": "functional/requirements.yaml",
+      "quote": "An INT8 result must be (sum + 2^(shift - 1)) >> shift, limited to {result.least} to {result.most}, without overflow in the addition."
+     },
+     {
+      "file": "interface/instructions.csv",
+      "quote": "2 shift"
+     }
+    ],
+    "looked_for": [
+     "shift range",
+     "shift bits",
+     "arithmetic shift"
+    ]
+   },
+   {
+    "title": "Stride and hazard-switch values are undefined",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [
+     "N3"
+    ],
+    "what": "CONFIG_TILE names load stride, store stride, shift and hazard checks on or off, but no document defines their meaning, units or encoding, and no instruction field uses a stride.",
+    "question": "What do the stride values and the on or off value mean, and where are they used?",
+    "where": [
+     {
+      "file": "interface/instructions.csv",
+      "quote": "0 load stride, 1 store stride, 2 shift, 3 hazard checks on or off"
+     }
+    ],
+    "looked_for": [
+     "stride",
+     "hazard checks on or off",
+     "CONFIG_TILE"
+    ]
+   },
+   {
+    "title": "No reset values for the configuration values",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N3"
+    ],
+    "what": "Reset is defined for slots, queues, error status and hazard checks, but not for the stride and shift values that CONFIG_TILE sets.",
+    "question": "What are the values of stride, shift and the hazard switch after reset?",
+    "where": [
+     {
+      "file": "functional/requirements.yaml",
+      "quote": "After reset every slot must be free, the queues empty, the error status 0 and the hazard checks on."
+     }
+    ],
+    "looked_for": [
+     "reset value",
+     "stride",
+     "shift",
+     "default value"
+    ]
+   },
+   {
+    "title": "No port list with names, widths and reset values",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N2",
+     "N3"
+    ],
+    "what": "No document gives the ports of the unit; the only port property stated is the width of the AXI4 master, and no signal names or reset values exist.",
+    "question": "What are the ports of the unit, with names, widths and reset values?",
+    "where": [
+     {
+      "file": "interface/requirements.yaml",
+      "quote": "The port to memory must be an AXI4 master of {bus.bits} bits and move one transfer per cycle when memory is ready."
+     }
+    ],
+    "looked_for": [
+     "port",
+     "signal name",
+     "width",
+     "reset value"
+    ]
+   },
+   {
+    "title": "No interrupt or event from the unit",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N3"
+    ],
+    "what": "The unit never raises an interrupt or event; the core only stalls when the queue is full or at FENCE_TILE, and no document says how software learns that a long operation has finished.",
+    "question": "How does software learn that a tile operation has finished without waiting at FENCE_TILE?",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "The core must wait only when a queue of {queue.depth} operations is full or at FENCE_TILE."
+     }
+    ],
+    "looked_for": [
+     "interrupt",
+     "event",
+     "IRQ",
+     "completion signal"
+    ]
+   },
+   {
+    "title": "No power management signals",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N6"
+    ],
+    "what": "No interface requirement names a signal or handshake for power management, power-down or clock control.",
+    "question": "Which signals control the power state of the unit?",
+    "where": [],
+    "looked_for": [
+     "power management",
+     "power down",
+     "clock gating",
+     "idle"
+    ]
+   },
+   {
+    "title": "No bus timeout behaviour",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N10"
+    ],
+    "what": "The AXI4 port must move one transfer per cycle when memory is ready, but no document says what the unit does when memory never answers or answers with an error mid-transfer.",
+    "question": "What happens when the bus never responds to a load or store?",
+    "where": [
+     {
+      "file": "interface/requirements.yaml",
+      "quote": "move one transfer per cycle when memory is ready"
+     },
+     {
+      "file": "interface/errors.csv",
+      "quote": "4,Bus error on a load,LOAD_TILE"
+     }
+    ],
+    "looked_for": [
+     "timeout",
+     "no response",
+     "hang",
+     "retry"
+    ]
+   },
+   {
+    "title": "No way to read the counters",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N3",
+     "N4"
+    ],
+    "what": "The unit must count four kinds of cycles, but no requirement says how those counters are read, reset or exported, so the metrics cannot be obtained as specified.",
+    "question": "How are the unit's counters read out?",
+    "where": [
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "The unit must count cycles in which the array works, in which an operation waits for a slot"
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The metrics must be computed as ppa/metrics.csv defines them, from the counters of the unit."
+     }
+    ],
+    "looked_for": [
+     "debug",
+     "trace",
+     "counter",
+     "CSR",
+     "read"
+    ]
+   },
+   {
+    "title": "The formal proof covers four slots only",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N3"
+    ],
+    "what": "TEST-003 proves the assertions for four slots while the scoreboard must track every one of the 208 slots named by the instructions, and no document extends the proof or gives a reason for the smaller scope.",
+    "question": "Is the scoreboard correct for all 208 slots, or only for the four that were proven?",
+    "where": [
+     {
+      "file": "verification/tests.yaml",
+      "quote": "Assertions on scoreboard, queues and core interface, proven for four slots."
+     },
+     {
+      "file": "architectural/requirements.yaml",
+      "quote": "For each of the {scoreboard.slots} slots the scoreboard must record whether a write waits and how many reads wait."
+     }
+    ],
+    "looked_for": [
+     "four slots",
+     "208",
+     "all slots",
+     "proof"
+    ]
+   },
+   {
+    "title": "Safety notes point to a file that is not in the manifest",
+    "kind": "contradictory",
+    "severity": "important",
+    "needs": [
+     "N10"
+    ],
+    "what": "The safety notes tell the reader to answer the safety questions in coverage.yaml, but that file is not listed in specification-manifest.yaml nor among the documents, so the questions it holds cannot be read.",
+    "question": "Where are the safety questions that must be answered again?",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "answer the questions `safety.*` of `coverage.yaml` again"
+     },
+     {
+      "file": "specification-manifest.yaml",
+      "quote": "a file that is not listed is reported as a gap"
+     }
+    ],
+    "looked_for": [
+     "coverage.yaml",
+     "safety.*"
+    ]
+   },
+   {
+    "title": "A claimed benefit has no metric",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N3"
+    ],
+    "what": "The conflicts table records that better memory efficiency and hardware simplicity are claimed but covered by no metric, and no later document adds one; data movement per MAC is the closest measure and does not cover hardware simplicity.",
+    "question": "Which metric shows the claimed better memory efficiency and hardware simplicity?",
+    "where": [
+     {
+      "file": "assumptions/proposal-conflicts.csv",
+      "quote": "Better memory efficiency and hardware simplicity,No metric covers them"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "data movement,bytes on the bus / useful MACs"
+     }
+    ],
+    "looked_for": [
+     "memory efficiency",
+     "hardware simplicity",
+     "metric"
+    ]
+   },
+   {
+    "title": "Correctness of the shared data rests on an untested assumption",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [
+     "N10"
+    ],
+    "what": "The design assumes that a CVA6 setting can make a fence drop old lines from the write-through data cache, an assumption written down as untested with low confidence and critical impact, and the fallback of reading through uncached memory is not in the requirements.",
+    "question": "How are old cache lines removed before the core reads a result the unit wrote?",
+    "where": [
+     {
+      "file": "assumptions/assumptions.yaml",
+      "quote": "A setting of CVA6 can make a fence remove old lines from the write-through data cache."
+     },
+     {
+      "file": "assumptions/assumptions.yaml",
+      "quote": "said_by: Claude, from the names of the settings; not tested"
+     }
+    ],
+    "looked_for": [
+     "cache",
+     "fence",
+     "coherent",
+     "invalidate",
+     "uncached"
+    ]
+   }
+  ]
+ }
+}

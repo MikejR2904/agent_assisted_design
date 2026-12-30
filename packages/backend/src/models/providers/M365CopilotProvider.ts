@@ -1,18 +1,20 @@
 import { BaseProvider } from './BaseProvider';
 import type { LLMMessage, StreamCallback } from '../ModelRouter';
 import type { ProviderConfig } from '@agent_design/shared/types';
-import { FetchRequestAdapter } from '@microsoft/kiota-http-fetchlibrary';
 import { ApiKeyAuthenticationProvider, ApiKeyLocation } from '@microsoft/kiota-abstractions';
-const { createBaseAgentsM365CopilotServiceClient } = require('@microsoft/agents-m365copilot') as any;
 
 // Microsoft 365 Copilot provider. Only instantiable for the built-in 'm365copilot' default
 // config — 'custom' type providers are otherwise not dynamically loadable from providers.json,
 // since this client requires the Kiota adapter setup rather than a generic REST shape.
 export class M365CopilotProvider extends BaseProvider {
-  private client: ReturnType<typeof createBaseAgentsM365CopilotServiceClient>;
+  private client: any;
 
   constructor(config: ProviderConfig) {
     super(config);
+    // Loaded here and not above: one of them comes from external/, which a fresh checkout does not
+    // have, and without this one provider the whole backend would not start.
+    const { FetchRequestAdapter } = require('@microsoft/kiota-http-fetchlibrary') as any;
+    const { createBaseAgentsM365CopilotServiceClient } = require('@microsoft/agents-m365copilot') as any;
     const authProvider = new ApiKeyAuthenticationProvider(
       this.apiKey || 'DUMMY_KEY',
       'Authorization',

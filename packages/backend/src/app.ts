@@ -14,6 +14,9 @@ import { authRouter } from './routes/auth.routes';
 import { lintRouter } from './routes/lint.routes';
 import { gitRouter } from './routes/git.routes';
 import { aiRouter } from './routes/ai.routes';
+import { agentChatRouter } from './routes/agentChat.routes';
+import { smallTasks } from './agent-chat/smallTask';
+import { AgentChatEngine } from './agent-chat/AgentChatEngine';
 import { agentRuntimeRouter } from './routes/agentRuntime.routes';
 import { TelemetryService } from './services/TelemetryService';
 import path from 'path';
@@ -28,7 +31,7 @@ const TELEMETRY_ROOT = appConfig.paths.telemetryRoot ?? path.resolve(process.cwd
 const WORKSPACE_ROOT = appConfig.paths.workspaceRoot ?? path.resolve(process.cwd(), '../../workspaces');
 const BASELINE_DIR = path.join(WORKSPACE_ROOT, 'baseline_stub');
 
-export function createApp(orchestrator?: Orchestrator): express.Application {
+export function createApp(orchestrator?: Orchestrator, agentChat: AgentChatEngine = new AgentChatEngine()): express.Application {
   const app = express();
   const telemetryService = TelemetryService.getInstance(TELEMETRY_ROOT);
   const sessionService = new SessionService(TELEMETRY_ROOT);
@@ -47,6 +50,8 @@ export function createApp(orchestrator?: Orchestrator): express.Application {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
   });
 
+  const askSmall = smallTasks(agentChat);
+
   // API routes
   app.use('/api/agents', agentsRouter());
   app.use('/api/files', filesRouter());
@@ -59,9 +64,10 @@ export function createApp(orchestrator?: Orchestrator): express.Application {
   app.use('/api/rag', ragRouter());
   app.use('/api/auth', authRouter());
   app.use('/api/lint', lintRouter());
-  app.use('/api/git', gitRouter());
-  app.use('/api/ai', aiRouter());
+  app.use('/api/git', gitRouter(askSmall));
+  app.use('/api/ai', aiRouter(askSmall));
   app.use('/api/agent-runtime', agentRuntimeRouter());
+  app.use('/api/agent-chat', agentChatRouter(agentChat));
 
   // Workspace routes (require orchestrator)
   if (orchestrator) {

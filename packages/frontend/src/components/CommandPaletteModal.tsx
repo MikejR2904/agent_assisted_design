@@ -90,25 +90,25 @@ export function CommandPaletteModal({ commands, onClose }: CommandPaletteModalPr
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Type a command…"
-            className="flex-1 bg-transparent text-sm font-mono text-white placeholder:text-gray-600 focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-gray-100 placeholder:text-gray-600 focus:outline-none"
           />
         </div>
         <div className="max-h-80 overflow-y-auto py-1">
           {results.length === 0 ? (
-            <p className="text-xs text-gray-600 font-mono px-3 py-3">No matching commands</p>
+            <p className="text-xs text-gray-600 px-3 py-3">No matching commands</p>
           ) : (
             results.map((cmd, i) => (
               <button
                 key={cmd.id}
                 onClick={() => runCommand(cmd)}
                 onMouseEnter={() => setSelectedIndex(i)}
-                className={`w-full flex items-center gap-2 text-left px-3 py-1.5 text-xs font-mono transition-colors ${
+                className={`w-full flex items-center gap-2 text-left px-3 py-1.5 text-xs transition-colors ${
                   i === selectedIndex ? 'bg-accent/10 text-accent' : 'text-gray-400 hover:bg-surface-overlay'
                 }`}
               >
                 <Zap size={12} className="flex-shrink-0 text-gray-600" />
                 <span className="truncate">{cmd.label}</span>
-                {cmd.category && <span className="ml-auto text-[10px] text-gray-600 flex-shrink-0">{cmd.category}</span>}
+                {cmd.category && <span className="ml-auto text-[11px] text-gray-600 flex-shrink-0">{cmd.category}</span>}
               </button>
             ))
           )}

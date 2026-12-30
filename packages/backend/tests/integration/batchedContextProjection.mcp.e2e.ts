@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { PythonAgentRuntimeClient } from '../../src/agent-runtime/PythonAgentRuntimeClient.js';
+import { runtimeCredentialsFromEnvironment } from '../../src/agent-runtime/runtimeCredentials.js';
 
 const runtime = new PythonAgentRuntimeClient({
   mcpUrl: process.env.AGENT_RUNTIME_MCP_URL ?? 'http://127.0.0.1:8011/mcp',
   requestTimeoutMs: 10_000,
+  ...runtimeCredentialsFromEnvironment(),
 });
 
 const definition = {
@@ -117,12 +119,14 @@ async function main(): Promise<void> {
     schema_id: 'rtl-v1',
     stage: 'rtl-development',
   });
+  const reviewed = await runtime.getProjectState(projectId);
   const decision = await runtime.recordHumanProjectDecision(
     projectId,
     'D-001',
     'Use AXI4-Lite.',
     'locked',
     'REQ-AXI#line:1',
+    { hash: (reviewed.state as { state_hash: string }).state_hash, approverLabel: 'e2e-reviewer' },
   );
   const state = await runtime.getProjectState(projectId);
   assert.equal((initialized.state as { revision: number }).revision, 0);

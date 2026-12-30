@@ -1,0 +1,13 @@
+name: Tensor-V
+version: 0.1.0
+categories: [functional, architectural, interface, ppa, pdk, verification, safety-security, assumptions]
+# Which categories an agent is shown at each stage (framework document, slide 32).
+stages:
+  architecture-exploration: [functional, architectural, ppa, pdk, safety-security, assumptions]
+  rtl-development: [functional, architectural, interface, ppa, verification, assumptions]
+  rtl-verification: [functional, interface, verification, assumptions]
+  synthesis-dft: [architectural, interface, ppa, pdk, verification, assumptions]
+  physical-design: [architectural, interface, ppa, pdk, assumptions]
+  firmware-development: [functional, architectural, interface, assumptions]
+  safety-security-analysis: [functional, architectural, safety-security, assumptions]
+  signoff: [ppa, pdk, verification, assumptions]

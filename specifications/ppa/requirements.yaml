@@ -1,0 +1,71 @@
+- id: REQ-PPA-001
+  text: Every configuration of ppa/configurations.csv must be measured on the workloads of ppa/workloads.csv.
+  source: proposal 5 and 6, completed
+  decided_by: [DEC-001]
+  tests: [TEST-009]
+- id: REQ-PPA-002
+  text: All configurations must share core, bus width, memory delay and clock. All but S must share the array.
+  source: proposal 5
+  depends_on: [REQ-ARCH-001, REQ-ARCH-004, REQ-IFACE-008]
+  decided_by: [DEC-001]
+  tests: [TEST-009]
+- id: REQ-PPA-003
+  text: Configuration C must load tiles through the data cache and keep only {baseline.input_slots} input slots and the sum slots of the unit.
+  source: proposed
+  depends_on: [REQ-PPA-001]
+  tests: [TEST-004, TEST-009]
+- id: REQ-PPA-004
+  text: Configuration C must be measured with a data cache of {core.cache_bytes} bytes and with one of {baseline.cache_bytes_large} bytes. Ways and line size must be stated with each result.
+  source: proposed
+  depends_on: [REQ-PPA-003]
+  assumes: [ASM-004]
+  tests: [TEST-009]
+- id: REQ-PPA-005
+  text: The core cache of configurations S and T must have {core.cache_bytes} bytes, {core.cache_ways} ways and lines of {core.cache_line_bytes} bytes.
+  source: proposal 5
+  assumes: [ASM-004]
+  tests: [TEST-009]
+- id: REQ-PPA-006
+  text: Every measured product must equal the reference before its time counts.
+  source: proposed
+  depends_on: [REQ-FUNC-001]
+  tests: [TEST-011]
+- id: REQ-PPA-007
+  text: The metrics must be computed as ppa/metrics.csv defines them, from the counters of the unit.
+  source: proposal 6, completed
+  depends_on: [REQ-ARCH-018]
+  tests: [TEST-011]
+- id: REQ-PPA-008
+  text: Each configuration must run {jitter.runs} times with the same list of seeds. A seed sets start addresses, cache contents, bus traffic of 0, a quarter or half of the bandwidth, and the arrival of timer interrupts.
+  source: proposal 6, completed; without a disturbance a simulated design never varies
+  tests: [TEST-011]
+- id: REQ-PPA-009
+  text: "Occupancy: T11 must exceed C by {h1.points} percentage points of array occupancy on average over the square and the layer workloads, with either cache size. Otherwise the hypothesis is rejected."
+  source: proposal 3, with a threshold
+  depends_on: [REQ-PPA-001, REQ-PPA-004, REQ-PPA-007]
+  tests: [TEST-011]
+- id: REQ-PPA-010
+  text: "Jitter: the jitter of T11 must be at most {h2.ratio} times that of C, with either cache size, and the {h2.interval} percent interval over the seeds must lie below it. Otherwise the hypothesis is rejected."
+  source: proposal 3, with a threshold
+  depends_on: [REQ-PPA-004, REQ-PPA-007, REQ-PPA-008]
+  tests: [TEST-011]
+- id: REQ-PPA-011
+  text: "Both parts: T11 must exceed both T10 and T01 by {h3.percent}% of throughput. Otherwise the claim that both parts are needed is rejected."
+  source: proposal 3, with a threshold
+  depends_on: [REQ-PPA-001, REQ-PPA-007, REQ-ARCH-013, REQ-FUNC-010]
+  tests: [TEST-011]
+- id: REQ-PPA-012
+  text: The report must list every workload in which C beats T11, with its bus time, waiting time and instruction overhead.
+  source: proposal 6
+  depends_on: [REQ-PPA-007]
+  tests: [TEST-011]
+- id: REQ-PPA-013
+  text: The report must give logic, registers, memory blocks and the highest clock frequency of every configuration on the same FPGA.
+  source: proposed; the proposal names hardware simplicity as a benefit
+  decided_by: [DEC-005, DEC-007]
+  tests: [TEST-011]
+- id: REQ-PPA-014
+  text: For blocks of {block.rows} x {block.columns} tiles with K = {block.k}, moving the tiles ({block.bus_cycles} cycles) must take no longer than computing them ({block.array_cycles} cycles).
+  source: calculated
+  depends_on: [REQ-IFACE-008, REQ-ARCH-002]
+  tests: [TEST-007]

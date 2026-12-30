@@ -1,7 +1,10 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { Theme } from '@/lib/theme';
 
 interface PreferencesStore {
+  theme: Theme;
+
   // Editor
   fontSize: number;
   tabSize: number;
@@ -10,6 +13,7 @@ interface PreferencesStore {
   autoSave: boolean;
   autoSaveDelayMs: number;
   aiInlineCompletion: boolean;
+  commitStyle: 'conventional' | 'plain';
 
   // Layout
   leftWidth: number;
@@ -18,6 +22,7 @@ interface PreferencesStore {
   rightCollapsed: boolean;
   defaultShowTerminal: boolean;
 
+  setTheme: (v: Theme) => void;
   setFontSize: (v: number) => void;
   setTabSize: (v: number) => void;
   setWordWrap: (v: 'on' | 'off') => void;
@@ -25,6 +30,7 @@ interface PreferencesStore {
   setAutoSave: (v: boolean) => void;
   setAutoSaveDelayMs: (v: number) => void;
   setAiInlineCompletion: (v: boolean) => void;
+  setCommitStyle: (v: 'conventional' | 'plain') => void;
   setLeftWidth: (v: number) => void;
   setRightWidth: (v: number) => void;
   setLeftCollapsed: (v: boolean) => void;
@@ -34,17 +40,20 @@ interface PreferencesStore {
 }
 
 const DEFAULTS = {
+  theme: 'system' as Theme,
   fontSize: 13,
   tabSize: 2,
   wordWrap: 'on' as const,
   minimap: true,
   autoSave: false,
   autoSaveDelayMs: 1500,
-  aiInlineCompletion: true,
-  leftWidth: 240,
-  rightWidth: 224,
+  // It asks the model at every pause in typing, which can cost money.
+  aiInlineCompletion: false,
+  commitStyle: 'conventional' as const,
+  leftWidth: 272,
+  rightWidth: 288,
   leftCollapsed: false,
-  rightCollapsed: false,
+  rightCollapsed: true,
   defaultShowTerminal: false,
 };
 
@@ -53,6 +62,7 @@ export const usePreferencesStore = create<PreferencesStore>()(
     (set) => ({
       ...DEFAULTS,
 
+      setTheme: (v) => set({ theme: v }),
       setFontSize: (v) => set({ fontSize: v }),
       setTabSize: (v) => set({ tabSize: v }),
       setWordWrap: (v) => set({ wordWrap: v }),
@@ -60,6 +70,7 @@ export const usePreferencesStore = create<PreferencesStore>()(
       setAutoSave: (v) => set({ autoSave: v }),
       setAutoSaveDelayMs: (v) => set({ autoSaveDelayMs: v }),
       setAiInlineCompletion: (v) => set({ aiInlineCompletion: v }),
+      setCommitStyle: (v) => set({ commitStyle: v }),
       setLeftWidth: (v) => set({ leftWidth: v }),
       setRightWidth: (v) => set({ rightWidth: v }),
       setLeftCollapsed: (v) => set({ leftCollapsed: v }),
@@ -67,6 +78,20 @@ export const usePreferencesStore = create<PreferencesStore>()(
       setDefaultShowTerminal: (v) => set({ defaultShowTerminal: v }),
       resetToDefaults: () => set({ ...DEFAULTS }),
     }),
-    { name: 'preferences-store' },
+    {
+      name: 'preferences-store',
+      version: 2,
+      // 1: the panels got new widths, and the right one is closed until it is asked for.
+      // 2: suggestions while typing use the model of the chats, so they are off until chosen.
+      migrate: (kept, version) => ({
+        ...(kept as PreferencesStore),
+        ...(version < 1 && {
+          leftWidth: DEFAULTS.leftWidth,
+          rightWidth: DEFAULTS.rightWidth,
+          rightCollapsed: DEFAULTS.rightCollapsed,
+        }),
+        aiInlineCompletion: DEFAULTS.aiInlineCompletion,
+      }),
+    },
   ),
 );

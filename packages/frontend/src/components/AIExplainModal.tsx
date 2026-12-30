@@ -16,17 +16,17 @@ export function AIExplainModal({ explanation, isLoading, onClose }: AIExplainMod
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-surface-overlay">
-          <span className="flex items-center gap-1.5 text-xs font-mono text-gray-300">
+          <span className="flex items-center gap-1.5 text-xs text-gray-300">
             <Sparkles size={12} className="text-accent" />
             AI Explanation
           </span>
-          <button onClick={onClose} className="text-gray-600 hover:text-white transition-colors text-xs font-mono">
+          <button onClick={onClose} className="text-gray-600 hover:text-gray-100 transition-colors text-xs">
             Close ✕
           </button>
         </div>
         <div className="px-4 py-4 max-h-[60vh] overflow-y-auto">
           {isLoading ? (
-            <div className="flex items-center gap-2 text-xs text-gray-500 font-mono py-4 justify-center">
+            <div className="flex items-center gap-2 text-xs text-gray-500 py-4 justify-center">
               <Loader2 size={14} className="animate-spin" />
               Thinking…
             </div>

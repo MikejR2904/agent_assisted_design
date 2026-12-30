@@ -1,0 +1,7 @@
+metric,definition
+array occupancy,cycles in which at least one cell does a useful MAC / all cycles
+cell use,useful MACs / (64 x all cycles)
+throughput,useful MACs / cycles
+latency,cycles from the first instruction of the layer until the core can read the last result
+jitter,99th percentile / median - 1
+data movement,bytes on the bus / useful MACs

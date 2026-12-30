@@ -1,16 +1,21 @@
 import { WebSocketServer as WSS } from 'ws';
 import http from 'http';
 import { spawn } from 'node-pty'; 
-import path from 'path';
 import os from 'os';
-import fs from 'fs';
-import { ConfigManager } from '../config/ConfigManager';
+import { isFromThisComputer } from '../middleware/thisComputer';
+import { madeWorkspaceDir } from '../services/workspaceDirs';
 
 export function createTerminalServer(server: http.Server) {
   const wss = new WSS({ server, path: '/terminal' });
 
   wss.on('connection', (ws, req) => {
-    const sessionId = new URL(req.url!, `http://${req.headers.host}`).searchParams.get('sessionId');
+    // A terminal is a shell on this computer. Browsers let any site open a WebSocket, so ask who it is.
+    if (!isFromThisComputer(req)) {
+      ws.close(1008, 'only from the page on this computer');
+      return;
+    }
+    const asked = new URL(req.url!, `http://${req.headers.host}`).searchParams;
+    const sessionId = asked.get('sessionId');
     if (!sessionId) {
       ws.close(1008, 'sessionId required');
       return;
@@ -24,11 +29,12 @@ export function createTerminalServer(server: http.Server) {
       shell = process.env.SHELL || "/bin/bash";
     }
 
-    const workspaceRoot = ConfigManager.getInstance().get().paths.workspaceRoot ?? './workspaces';
-    const targetCwd = path.resolve(workspaceRoot, `condition_agent-assisted`);
-    // Ensure the target directory actually exists recursively
-    if (!fs.existsSync(targetCwd)) {
-      fs.mkdirSync(targetCwd, { recursive: true });
+    let targetCwd: string;
+    try {
+      targetCwd = madeWorkspaceDir(asked.get('workspace'));
+    } catch (err) {
+      ws.close(1008, (err as Error).message);
+      return;
     }
 
     const pty = spawn(shell, [], {

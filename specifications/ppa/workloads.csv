@@ -1,0 +1,17 @@
+group,M,K,N,why
+square,64,64,64,proposal 6
+square,128,128,128,proposal 6
+square,256,256,256,proposal 6
+square,512,512,512,"proposal 6, needs the FPGA"
+layer,128,128,128,inside a MobileBERT block
+layer,128,128,512,MobileBERT to its intermediate size
+layer,128,512,128,MobileBERT back from it
+layer,128,256,256,"general case, not a MobileBERT size"
+uneven,65,65,65,does not fill tiles
+uneven,71,71,71,does not fill tiles
+uneven,127,127,127,does not fill tiles
+depth,16,32,32,K alone changes
+depth,16,64,32,K alone changes
+depth,16,128,32,K alone changes
+depth,16,256,32,K alone changes
+depth,16,512,32,K alone changes

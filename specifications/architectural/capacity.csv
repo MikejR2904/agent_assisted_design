@@ -1,0 +1,6 @@
+rows,columns,largest K in one buffer,bus time / array time with INT8 results,bus time / array time with INT32 results
+1,1,384,2.125,2.5
+1,2,256,1.625,2.0
+2,2,192,1.125,1.5
+2,4,128,0.875,1.25
+1,8,80,1.25,1.625

@@ -1,0 +1,169 @@
+# The gates of a chip flow, in order. A gate opens tools. A report counts only when its tool wrote it
+# and its inputs are unchanged. A gate without a signer opens by itself when its reports are good.
+# The limits in G4 to G6 with the source N2 to N8 are those of the invented product in
+# tools/spec_review/targets/edge-encoder.yaml, not decisions about Tensor-V.
+name: tensor-v
+note: >-
+  The limits for area, timing and power are those of an invented product. They are not decided for
+  Tensor-V yet.
+always:
+  - read_file
+  - glob
+  - grep
+  - write_specification
+  - change_specification
+  - check_specification
+  - write_model
+  - run_model
+  - lesson_cases
+  - lesson_propose
+  - lesson_outcome
+gates:
+  - id: G1-specification
+    title: The specification is locked
+    asks: Is this what we want to build, and does the model behave as we expect?
+    signed_by: [architect]
+    locks: [write_specification, change_specification, write_model]
+    opens: [write_rtl, write_testbench, run_lint, run_elaboration]
+    evidence:
+      specification:
+        tool: check_specification
+        report: specifications/generated/gap-report.yaml
+        made_from: ["specifications/*.yaml", "specifications/[!g]*/*"]
+        says_it_finished: "^document_version:"
+        measures:
+          critical gaps: {count: "^  severity: CRITICAL", must: "==", limit: 0, source: framework document}
+      model:
+        tool: run_model
+        report: reports/model.rpt
+        made_from: ["model/**/*", "specifications/*.yaml", "specifications/[!g]*/*"]
+        says_it_finished: "^model finished"
+        measures:
+          expected behaviours: {find: '^behaviours: (\d+)', must: ">=", limit: 1, source: REQ-VERIF-001}
+          behaviours that differ: {find: '^failed: (\d+)', must: "==", limit: 0, source: REQ-VERIF-001}
+          functional requirements without a behaviour: {find: '^not shown: (\d+)', must: "==", limit: 0, source: rule of the flow}
+  - id: G2-rtl
+    title: The Verilog is written
+    asks: Is the code clean enough to be worth testing?
+    signed_by: []
+    opens: [run_simulation, run_formal, run_fault_check]
+    evidence:
+      lint:
+        tool: run_lint
+        report: reports/lint.rpt
+        made_from: ["rtl/**/*"]
+        says_it_finished: "^lint finished"
+        measures:
+          lint errors: {find: 'errors: (\d+)', must: "==", limit: 0, source: rule of the flow}
+      elaboration:
+        tool: run_elaboration
+        report: reports/elaboration.rpt
+        made_from: ["rtl/**/*"]
+        says_it_finished: "^elaboration finished"
+        measures:
+          modules not found: {find: 'missing modules: (\d+)', must: "==", limit: 0, source: rule of the flow}
+          latches: {find: 'latches: (\d+)', must: "==", limit: 0, source: rule of the flow}
+  - id: G3-verification
+    title: The design does what the specification says
+    asks: Read the Verilog. Do the tests check the requirements, or only run?
+    signed_by: [verification-lead]
+    opens: [write_constraints, run_synthesis, run_equivalence]
+    evidence:
+      simulation:
+        tool: run_simulation
+        report: reports/simulation.rpt
+        made_from: ["rtl/**/*", "tb/**/*", "model/**/*", "specifications/verification/*"]
+        says_it_finished: "^simulation finished"
+        measures:
+          failed tests: {find: 'failed: (\d+)', must: "==", limit: 0, source: verification/tests.yaml}
+          tests that did not run: {find: 'not run: (\d+)', must: "==", limit: 0, source: verification/tests.yaml}
+          differences from the model: {find: 'model differences: (\d+)', must: "==", limit: 0, source: REQ-VERIF-003}
+          random programs: {find: 'random programs: (\d+)', must: ">=", limit: verification.programs, source: REQ-VERIF-003}
+      proofs:
+        tool: run_formal
+        report: reports/formal.rpt
+        made_from: ["rtl/**/*", "formal/**/*"]
+        says_it_finished: "^formal finished"
+        measures:
+          assertions not proven: {find: 'not proven: (\d+)', must: "==", limit: 0, source: REQ-VERIF-004}
+          assertions never reached: {find: 'not reached: (\d+)', must: "==", limit: 0, source: REQ-VERIF-004}
+      planted faults:
+        tool: run_fault_check
+        report: reports/faults.rpt
+        made_from: ["rtl/**/*", "tb/**/*", "formal/**/*"]
+        says_it_finished: "^faults finished"
+        measures:
+          planted faults nobody noticed: {find: 'not noticed: (\d+)', must: "==", limit: 0, source: REQ-VERIF-002}
+  - id: G4-synthesis
+    title: Physical design may start
+    asks: Are the constraints complete, and does the estimate leave room for wires?
+    signed_by: [physical-lead]
+    opens: [run_openroad, run_opensta]
+    evidence:
+      synthesis:
+        tool: run_synthesis
+        report: reports/synthesis.rpt
+        made_from: ["rtl/**/*", "constraints/*.sdc"]
+        says_it_finished: "^synthesis finished"
+        measures:
+          paths without a constraint: {find: 'unconstrained paths: (\d+)', must: "==", limit: 0, source: rule of the flow}
+          estimated slack: {find: 'estimated slack: (-?[\d.]+)', must: ">=", limit: 0, unit: ns, source: N2}
+          cell area: {find: 'cell area: ([\d.]+)', must: "<=", limit: 0.45, unit: mm2, source: "N8, with room for wires"}
+      netlist against Verilog:
+        tool: run_equivalence
+        report: reports/equivalence.rpt
+        made_from: ["rtl/**/*", "netlist/*.v"]
+        says_it_finished: "^equivalence finished"
+        measures:
+          points that differ: {find: 'different points: (\d+)', must: "==", limit: 0, source: rule of the flow}
+  - id: G5-physical-design
+    title: The layout is ready to be checked
+    asks: Is the floorplan sound, or did the router only just finish?
+    signed_by: [physical-lead]
+    opens: [run_power, run_drc, run_lvs]
+    evidence:
+      place and route:
+        tool: run_openroad
+        report: reports/layout.rpt
+        made_from: ["netlist/*.v", "constraints/*.sdc"]
+        says_it_finished: "^layout finished"
+        measures:
+          nets not routed: {find: 'unrouted nets: (\d+)', must: "==", limit: 0, source: rule of the flow}
+          routing violations: {find: 'routing violations: (\d+)', must: "==", limit: 0, source: rule of the flow}
+          block area: {find: 'block area: ([\d.]+)', must: "<=", limit: 0.6, unit: mm2, source: N8}
+  - id: G6-signoff
+    title: The block may be handed over
+    asks: Were all corners run, and is each waiver one we would defend?
+    signed_by: [physical-lead, architect]
+    opens: [run_integration]
+    evidence:
+      timing:
+        tool: run_opensta
+        report: reports/timing.rpt
+        made_from: ["layout/*.def", "layout/*.spef", "constraints/*.sdc"]
+        says_it_finished: "^timing finished"
+        measures:
+          setup slack at the slow corner: {find: 'ss_0p72v_125c setup slack: (-?[\d.]+)', must: ">=", limit: 0, unit: ns, source: N2}
+          hold slack at the fast corner: {find: 'ff hold slack: (-?[\d.]+)', must: ">=", limit: 0, unit: ns, source: rule of the flow}
+      power:
+        tool: run_power
+        report: reports/power.rpt
+        made_from: ["layout/*.def", "layout/*.spef", "activity/*"]
+        says_it_finished: "^power finished"
+        measures:
+          active power: {find: 'active power: ([\d.]+)', must: "<=", limit: 60, unit: mW, source: N5}
+          idle power: {find: 'idle power: ([\d.]+)', must: "<=", limit: 1, unit: mW, source: N6}
+      layout rules:
+        tool: run_drc
+        report: reports/drc.rpt
+        made_from: ["layout/*.gds"]
+        says_it_finished: "^drc finished"
+        measures:
+          violations: {find: 'violations: (\d+)', must: "==", limit: 0, source: foundry}
+      layout against netlist:
+        tool: run_lvs
+        report: reports/lvs.rpt
+        made_from: ["layout/*.gds", "netlist/*.v"]
+        says_it_finished: "^lvs finished"
+        measures:
+          differences: {find: 'differences: (\d+)', must: "==", limit: 0, source: rule of the flow}

@@ -1,0 +1,32 @@
+- id: ASM-001
+  text: CVA6 offers the issue, commit and result parts of CV-X-IF, and not the memory part.
+  kind: structural
+  said_by: CVA6 requirements specification 1.0.1, XIF-10
+  confidence: medium
+  criticality: IMPORTANT
+  if_false: The interface needs an adapter, or another way to attach the unit.
+  look_again_when: The CVA6 version for the project is chosen.
+- id: ASM-002
+  text: A setting of CVA6 can make a fence remove old lines from the write-through data cache.
+  kind: behavioural
+  said_by: Claude, from the names of the settings; not tested
+  confidence: low
+  criticality: CRITICAL
+  if_false: Read results through uncached memory.
+  look_again_when: TEST-008 has run in stage M0.
+- id: ASM-003
+  text: CVA6 accepts results of the unit out of order.
+  kind: behavioural
+  said_by: CV-X-IF specification allows it; CVA6 not checked
+  confidence: unknown
+  criticality: IMPORTANT
+  if_false: The unit returns results in order.
+  look_again_when: The trivial unit of stage M0 works.
+- id: ASM-004
+  text: The CVA6 data cache can be built with 64-byte lines and with both sizes.
+  kind: structural
+  said_by: proposal 5; the default is 32 KB, 8 ways and 16-byte lines
+  confidence: low
+  criticality: IMPORTANT
+  if_false: Use the nearest setting that works in every configuration and state it.
+  look_again_when: CVA6 has been built with these settings.

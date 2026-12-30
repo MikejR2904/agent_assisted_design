@@ -28,7 +28,7 @@ export function AISuggestionModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-surface-overlay flex-shrink-0">
-          <span className="flex items-center gap-1.5 text-xs font-mono text-gray-300">
+          <span className="flex items-center gap-1.5 text-xs text-gray-300">
             <Sparkles size={12} className="text-accent" />
             {title}
           </span>
@@ -36,7 +36,7 @@ export function AISuggestionModal({
             {!isLoading && modified !== null && (
               <button
                 onClick={onAccept}
-                className="flex items-center gap-1 px-2.5 py-1 rounded text-[10px] font-mono text-accent bg-accent/10 hover:bg-accent/20 transition-colors"
+                className="flex items-center gap-1 px-2.5 py-1 rounded text-[11px] text-accent bg-accent/10 hover:bg-accent/20 transition-colors"
               >
                 <Check size={11} />
                 Accept
@@ -44,7 +44,7 @@ export function AISuggestionModal({
             )}
             <button
               onClick={onClose}
-              className="flex items-center gap-1 px-2.5 py-1 rounded text-[10px] font-mono text-gray-500 hover:text-gray-300 transition-colors"
+              className="flex items-center gap-1 px-2.5 py-1 rounded text-[11px] text-gray-500 hover:text-gray-300 transition-colors"
             >
               <X size={11} />
               {isLoading ? 'Cancel' : 'Reject'}
@@ -53,7 +53,7 @@ export function AISuggestionModal({
         </div>
         <div className="flex-1 overflow-hidden">
           {isLoading || modified === null ? (
-            <div className="flex items-center justify-center h-full gap-2 text-xs text-gray-500 font-mono">
+            <div className="flex items-center justify-center h-full gap-2 text-xs text-gray-500">
               <Loader2 size={16} className="animate-spin" />
               Generating suggestion…
             </div>

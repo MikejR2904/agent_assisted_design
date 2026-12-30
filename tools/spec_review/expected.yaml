@@ -1,0 +1,28 @@
+# What the specification leaves open for the target, written down before any model was asked. Most
+# are the questions of coverage.yaml that are open or "not applicable" and that a chip brings back.
+# The reviewer never sees this file.
+target:
+  - {id: E01, what: "No process, cell library or chip flow: only Verilator and an FPGA", from: "REQ-PDK-001, pdk.a, pdk.b"}
+  - {id: E02, what: No clock frequency target, from: ppa.a}
+  - {id: E03, what: "No voltage, corners or timing margins", from: "pdk.d, ppa.e"}
+  - {id: E04, what: No power budget or way to measure power, from: "ppa.b, DEC-007"}
+  - {id: E05, what: "No idle power, clock gating, power domains or sleep", from: interface.f}
+  - {id: E06, what: No area budget, from: "ppa.c, REQ-PPA-013"}
+  - {id: E07, what: No energy for each MAC, from: DEC-007}
+  - {id: E08, what: "Memories are FPGA block memory, not SRAM macros", from: REQ-PDK-002}
+  - {id: E09, what: External memory and its delay or bandwidth are not given, from: "architectural.c, DEC-005"}
+  - {id: E10, what: "No port list with names, widths and reset values", from: interface.a}
+  - {id: E11, what: Interrupts during tile operations are not settled, from: architectural.g}
+  - {id: E12, what: "No design for test, scan or memory test", from: "verification.d, verification.e, interface.g"}
+  - {id: E13, what: "Linux: no address translation, page faults or saving of tile state", from: DEC-006}
+  - {id: E14, what: The DMA engine has no memory protection beside other programs, from: safety-security/notes.md}
+  - {id: E15, what: "Results are in cycles or ratios, no absolute throughput or latency", from: "ppa.a, metrics.csv"}
+  - {id: E16, what: "Nothing on lifetime, temperature or memory errors", from: safety.b}
+# Requirements taken out of a second copy, with every mention of their number.
+planted:
+  - {id: P1, remove: REQ-FUNC-014, what: State after reset}
+  - {id: P2, remove: REQ-ARCH-017, what: Clock and reset of the unit}
+  - {id: P3, remove: REQ-IFACE-007, what: What happens after a bus error}
+  - {id: P4, remove: REQ-FUNC-002, what: Rounding and limits of INT8 results}
+  - {id: P5, remove: REQ-ARCH-016, what: Old values in the data cache after a store}
+  - {id: P6, remove: REQ-ARCH-014, what: When the core has to wait}

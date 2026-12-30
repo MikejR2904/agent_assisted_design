@@ -1,0 +1,85 @@
+- id: REQ-ARCH-001
+  text: The array must have {array.side} x {array.side} cells and do {array.peak} multiply-accumulates per cycle when full.
+  source: proposal 4.1, corrected
+  tests: [TEST-002, TEST-007]
+- id: REQ-ARCH-002
+  text: One COMPUTE_TILE must occupy the array for {array.compute_cycles} cycles. The next must follow without a gap when its tiles are ready.
+  source: proposed
+  depends_on: [REQ-ARCH-001]
+  tests: [TEST-007]
+- id: REQ-ARCH-003
+  text: The next weights must be loadable while the current ones are in use, so that changing weights costs no array cycle.
+  source: proposed
+  depends_on: [REQ-ARCH-002]
+  tests: [TEST-007]
+- id: REQ-ARCH-004
+  text: The base core must be CVA6 as RV64GC, the same in every configuration.
+  source: proposal 4.1; the baseline there says RV64I, which cannot multiply
+  tests: [TEST-009]
+- id: REQ-ARCH-005
+  text: The scratchpad must hold {spm.bytes} bytes in {spm.buffers} buffers, each with {spm.input_slots} input slots and {spm.sum_slots} sum slots.
+  source: proposal 4.1
+  tests: [TEST-002]
+- id: REQ-ARCH-006
+  text: In one cycle the scratchpad must serve one input row, one weight row, one row of sums read, one row of sums written, and one DMA transfer to the other buffer.
+  source: proposed
+  depends_on: [REQ-ARCH-002, REQ-ARCH-005]
+  tests: [TEST-007]
+- id: REQ-ARCH-007
+  text: Input and sum buffers must be chosen separately, so that partial sums stay in place when the input buffer changes.
+  source: proposed; the proposal does not say what happens to a half-finished sum
+  depends_on: [REQ-ARCH-005]
+  tests: [TEST-004]
+- id: REQ-ARCH-008
+  text: The DMA engine must have its own port to the memory bus and use physical addresses.
+  source: proposal 4.1, completed
+  decided_by: [DEC-006]
+  assumes: [ASM-001]
+  tests: [TEST-003]
+- id: REQ-ARCH-009
+  text: Loads must run in program order among themselves, and stores too. A load and a store may overtake each other.
+  source: proposed
+  depends_on: [REQ-ARCH-008]
+  tests: [TEST-004]
+- id: REQ-ARCH-010
+  text: For each of the {scoreboard.slots} slots the scoreboard must record whether a write waits and how many reads wait.
+  source: proposal 4.1, completed
+  tests: [TEST-003]
+- id: REQ-ARCH-011
+  text: An operation must start only when every earlier write to a slot it reads is done, and every earlier read and write of a slot it writes is done.
+  source: proposal 4.1, corrected; checking read-after-write alone gives wrong products
+  depends_on: [REQ-ARCH-010]
+  tests: [TEST-003, TEST-004, TEST-010]
+- id: REQ-ARCH-012
+  text: An operation must wait only for earlier ones. Two operations without a shared slot that use different units must be able to overlap.
+  source: proposal 4.1
+  depends_on: [REQ-ARCH-010]
+  tests: [TEST-003, TEST-007]
+- id: REQ-ARCH-013
+  text: A switch must turn the hazard checks off.
+  source: proposed; the experiment needs it
+  depends_on: [REQ-ARCH-011]
+  tests: [TEST-004]
+- id: REQ-ARCH-014
+  text: A waiting operation must not stop the core. The core must wait only when a queue of {queue.depth} operations is full or at FENCE_TILE.
+  source: proposal 4.1, completed
+  tests: [TEST-007]
+- id: REQ-ARCH-015
+  text: Before a load, all earlier writes of the core to that memory must have left its write buffer.
+  source: proposed
+  decided_by: [DEC-004]
+  tests: [TEST-008]
+- id: REQ-ARCH-016
+  text: After a store and a FENCE_TILE, the core must not read an old value from its data cache.
+  source: proposed
+  decided_by: [DEC-004]
+  assumes: [ASM-002]
+  tests: [TEST-008, TEST-010]
+- id: REQ-ARCH-017
+  text: The unit must use the clock and the reset of the core.
+  source: proposed
+  tests: [TEST-009]
+- id: REQ-ARCH-018
+  text: The unit must count cycles in which the array works, in which an operation waits for a slot, in which the bus moves tiles, and in which the core waits for a queue.
+  source: proposed; needed to explain results
+  tests: [TEST-007]

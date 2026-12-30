@@ -1,0 +1,24 @@
+- id: REQ-VERIF-001
+  text: A reference model of the instructions in plain Python must exist before any hardware is tested.
+  source: proposed
+  depends_on: [REQ-FUNC-003]
+  tests: [TEST-001]
+- id: REQ-VERIF-002
+  text: Every check must be shown to fail when the fault it looks for is planted.
+  source: proposed
+  tests: [TEST-010]
+- id: REQ-VERIF-003
+  text: At least {verification.programs} random programs that use slots again and meet random bus delays must agree with the reference.
+  source: proposed
+  depends_on: [REQ-VERIF-001]
+  tests: [TEST-004]
+- id: REQ-VERIF-004
+  text: The hazard, commit and result rules must hold as assertions, and each assertion must have been reached.
+  source: proposed
+  depends_on: [REQ-ARCH-011, REQ-IFACE-002, REQ-IFACE-003]
+  tests: [TEST-003]
+- id: REQ-VERIF-005
+  text: The core must write, the unit compute and the core read the same addresses {verification.cache_rounds} times without one old value.
+  source: proposed
+  depends_on: [REQ-ARCH-015, REQ-ARCH-016]
+  tests: [TEST-008]

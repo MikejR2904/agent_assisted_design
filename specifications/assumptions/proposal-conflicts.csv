@@ -1,0 +1,12 @@
+number,the proposal says,the problem,settled by
+1,Peak of 128 MACs per cycle,8 x 8 cells give 64,array.peak
+2,Both sides share the same compute resources,The baseline does not mention the array,DEC-001
+3,The baseline runs on RV64I,It has no multiply instruction and CVA6 is RV64GC,REQ-ARCH-004
+4,Stall only on read-after-write,A new load can overwrite a tile that was not read yet,REQ-ARCH-011
+5,16 tile names,One buffer holds 104 tiles,DEC-002
+6,"LOAD_TILE, COMPUTE_TILE and FENCE",Nothing brings results back to memory and FENCE is a base instruction,interface/instructions.csv
+7,K above 64 forces buffer swapping,It depends on the block shape,architectural/capacity.csv
+8,Jitter over about 100 runs,A simulated design does not vary by itself and only one run lies above the percentile,REQ-PPA-008
+9,MobileBERT with a dimension of 128 or 256,Its configuration has 128 and 512,ppa/workloads.csv
+10,The hypothesis is strictly falsifiable,No threshold is given,DEC-008
+11,Better memory efficiency and hardware simplicity,No metric covers them,"ppa/metrics.csv, REQ-PPA-013"

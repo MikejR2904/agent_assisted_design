@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { PythonAgentRuntimeClient } from '../../src/agent-runtime/PythonAgentRuntimeClient.js';
+import { runtimeCredentialsFromEnvironment } from '../../src/agent-runtime/runtimeCredentials.js';
 
 const endpoint = process.env.AGENT_RUNTIME_MCP_URL ?? 'http://127.0.0.1:8001/mcp';
 
@@ -154,28 +155,12 @@ const orchestrationRequest = {
   profile_id_by_task_id: { 'inspect-rtl': 'rtl-reviewer' },
 };
 
-const semanticSourceRef = {
-  document_id: 'REQ-READY',
-  relative_path: 'functional/requirements.md',
-  source_hash: 'source-hash',
-  format: 'md',
-  location: 'line:1',
-};
-
-const gateOneSpecification = {
-  version: '1.0.0',
-  documents: [],
-  requirements: [{
-    id: 'REQ-READY',
-    category: 'functional',
-    text: 'The interface shall assert ready.',
-    source_refs: [semanticSourceRef],
-    acceptance_checks: ['test-ready'],
-  }],
-};
-
 async function main(): Promise<void> {
-  const client = new PythonAgentRuntimeClient({ mcpUrl: endpoint, requestTimeoutMs: 10_000 });
+  const client = new PythonAgentRuntimeClient({
+    mcpUrl: endpoint,
+    requestTimeoutMs: 10_000,
+    ...runtimeCredentialsFromEnvironment(),
+  });
   const toolNames = await client.listTools();
   for (const requiredTool of [
     'assemble_initial_context',
@@ -202,17 +187,10 @@ async function main(): Promise<void> {
     'get_shared_state',
     'verify_provenance_contract',
     'process_specification_manifest',
-    'select_task_context',
-    'validate_gate_one',
-    'soft_lock_specification',
     'list_telemetry_runs',
     'get_telemetry_events',
     'get_telemetry_metrics',
     'create_telemetry_report',
-    'get_git_repository_state',
-    'classify_specification_version',
-    'create_specification_git_lock',
-    'create_variant_worktree',
   ]) {
     assert.equal(toolNames.includes(requiredTool), true, `Missing MCP tool ${requiredTool}`);
   }
@@ -255,23 +233,6 @@ async function main(): Promise<void> {
   assert.equal(planValidation.ok, true);
   assert.equal((planValidation.report as { valid: boolean }).valid, true);
 
-  const semanticGate = await client.validateGateOne(
-    gateOneSpecification,
-    [],
-    [{
-      finding_id: 'missing-ready-condition',
-      type: 'ambiguity',
-      requirement_ids: ['REQ-READY'],
-      source_refs: [semanticSourceRef],
-      description: 'The ready assertion condition is unspecified.',
-      suggested_fix: 'Declare the condition and cycle.',
-      analysis_provider: 'host-analysis',
-      analysis_receipt_digest: 'd'.repeat(64),
-    }],
-  );
-  assert.equal(semanticGate.ok, true);
-  assert.equal((semanticGate.summary as { semantic_findings_accepted: number }).semantic_findings_accepted, 1);
-
   const started = await client.startRun(plan);
   assert.equal(started.ok, true);
   const run = started.run as { run_id: string; graph: { statuses: Record<string, string> } };
@@ -297,7 +258,14 @@ async function main(): Promise<void> {
 
   const presented = await client.submitControllerPlan(controller.controller_id, plan);
   assert.equal(presented.ok, true);
-  const approved = await client.approveControllerPlan(controller.controller_id, true, 'Designer approved the bounded plan.');
+  const reviewedController = await client.getControllerState(controller.controller_id);
+  const reviewedPlanHash = (reviewedController.binding as { plan_hash: string }).plan_hash;
+  const approved = await client.approveControllerPlan(
+    controller.controller_id,
+    true,
+    { hash: reviewedPlanHash, approverLabel: 'e2e-reviewer' },
+    'Designer approved the bounded plan.',
+  );
   assert.equal(approved.ok, true);
   const dispatched = await client.dispatchController(controller.controller_id);
   assert.equal(dispatched.ok, true);
@@ -341,9 +309,12 @@ async function main(): Promise<void> {
   assert.equal(fetchedOrchestration.ok, true);
   const submittedOrchestration = await client.submitOrchestrationForApproval(orchestration.orchestration_id);
   assert.equal(submittedOrchestration.ok, true);
+  const reviewedOrchestration = await client.getOrchestration(orchestration.orchestration_id);
+  const reviewedOrchestrationHash = (reviewedOrchestration.binding as { plan_hash: string }).plan_hash;
   const approvedOrchestration = await client.approveOrchestration(
     orchestration.orchestration_id,
     true,
+    { hash: reviewedOrchestrationHash, approverLabel: 'e2e-reviewer' },
     'Designer approved the bounded orchestration plan.',
   );
   assert.equal(approvedOrchestration.ok, true);

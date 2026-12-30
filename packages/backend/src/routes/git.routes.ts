@@ -1,21 +1,50 @@
 import { Router } from 'express';
-import path from 'path';
 import { GitService } from '../services/GitService';
-import { ModelRouter } from '../models/ModelRouter';
+import type { AskSmall } from '../agent-chat/smallTask';
+import { onlyThisComputer } from '../middleware/thisComputer';
 import { logger } from '../utils/logger';
-import { ConfigManager } from '../config/ConfigManager';
-
-const { paths } = ConfigManager.getInstance().get();
-const WORKSPACE_ROOT = paths.workspaceRoot ?? path.resolve(process.cwd(), '../../workspaces');
+import { workspaceDir } from '../services/workspaceDirs';
 
 function gitServiceFor(condition?: string): GitService {
-  const conditionDir = path.join(WORKSPACE_ROOT, `condition_${condition ?? 'agent-assisted'}`);
-  return new GitService(conditionDir);
+  return new GitService(workspaceDir(condition));
 }
 
-export function gitRouter(): Router {
+const COMMIT_STYLES: Record<string, string> = {
+  conventional: 'a single-line, conventional-commit-style message (under 72 characters, imperative mood)',
+  plain: 'a single-line message in plain words that says what changed (under 72 characters, imperative mood)',
+};
+
+export function gitRouter(askSmall: AskSmall): Router {
   const router = Router();
-  const modelRouter = ModelRouter.getInstance();
+
+  // GET /api/git/about?condition= — the branch, the remotes, and in whose name commits are made.
+  router.get('/about', async (req, res) => {
+    try {
+      const git = gitServiceFor(req.query.condition as string);
+      res.json({ repository: await git.about() });
+    } catch (err) {
+      logger.error('Git about error', { err: (err as Error).message });
+      res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  // POST /api/git/identity { condition, name, email } — for this folder only.
+  router.post('/identity', onlyThisComputer, async (req, res) => {
+    try {
+      const { condition, name, email } = req.body as { condition?: string; name?: unknown; email?: unknown };
+      const good = (value: unknown): value is string => typeof value === 'string' && /^[^\r\n<>]+$/.test(value.trim());
+      if (!good(name) || !good(email) || !email.includes('@')) {
+        return res.status(400).json({ error: 'a name and an email address are needed' });
+      }
+      const git = gitServiceFor(condition);
+      await git.ensureRepo();
+      await git.setIdentity(name.trim(), email.trim());
+      res.json({ repository: await git.about() });
+    } catch (err) {
+      logger.error('Git identity error', { err: (err as Error).message });
+      res.status(500).json({ error: (err as Error).message });
+    }
+  });
 
   // GET /api/git/status?condition=
   router.get('/status', async (req, res) => {
@@ -134,10 +163,10 @@ export function gitRouter(): Router {
   });
 
   // POST /api/git/commit-message { condition } — AI-assisted; returns a suggestion,
-  // does not commit. Reuses the same ModelRouter.summarize call shape as summary.routes.ts.
-  router.post('/commit-message', async (req, res) => {
+  // does not commit. The small model of the settings writes it.
+  router.post('/commit-message', onlyThisComputer, async (req, res) => {
     try {
-      const { condition } = req.body as { condition?: string };
+      const { condition, style } = req.body as { condition?: string; style?: string };
       const git = gitServiceFor(condition);
       await git.ensureRepo();
       const diff = await git.diffStagedSummary();
@@ -146,9 +175,9 @@ export function gitRouter(): Router {
       }
       const truncated = diff.length > 20_000 ? diff.slice(0, 20_000) + '\n[DIFF TRUNCATED]' : diff;
       const systemPrompt = 'You are a git commit message generator. Given a staged diff, respond with ' +
-        'ONLY a single-line, conventional-commit-style message (under 72 characters, imperative mood). ' +
+        `ONLY ${COMMIT_STYLES[style ?? ''] ?? COMMIT_STYLES.conventional}. ` +
         'No explanation, no quotes, no markdown.';
-      const message = await modelRouter.summarize([{ role: 'user', content: truncated }], systemPrompt);
+      const message = await askSmall({ kind: 'commit message', instructions: systemPrompt, text: truncated, workspace: condition });
       res.json({ message: message.trim().split('\n')[0] });
     } catch (err) {
       logger.error('Commit message generation error', { err: (err as Error).message });

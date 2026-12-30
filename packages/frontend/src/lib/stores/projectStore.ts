@@ -19,9 +19,11 @@ interface ProjectStore {
   isLoading: boolean;
 
   // Project CRUD
-  createProject: (name: string, description?: string) => Promise<Project>;
+  /** With `folder` the project is a folder that exists already. */
+  createProject: (name: string, description?: string, folder?: string) => Promise<Project>;
   updateProject: (id: string, updates: Partial<Pick<Project, 'name' | 'description' | 'condition' | 'color'>>) => void;
   deleteProject: (id: string) => void;
+  fetchProjects: () => Promise<void>;
   setActiveProject: (id: string | null) => void;
 
   // Session <-> project linking
@@ -68,9 +70,9 @@ export const useProjectStore = create<ProjectStore>()(
       },
 
       // CRUD
-      createProject: async (name, description = '') => {
+      createProject: async (name, description = '', folder) => {
         try {
-          const project = await projectsApi.create({ name, description, });
+          const project = await projectsApi.create({ name, description, folder });
           set((state) => ({
             projects: [project, ...state.projects],
             activeProjectId: project.id,
@@ -78,6 +80,7 @@ export const useProjectStore = create<ProjectStore>()(
           return project;
         } catch (error) {
           console.error('Failed to create project on backend', error);
+          if (folder) throw error;
           // Fallback to local creation
           const now = new Date().toISOString();
           const project: Project = {

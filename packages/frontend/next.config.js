@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // It would cover the menu of the page.
+  devIndicators: { appIsrStatus: false },
   async rewrites() {
     return [
       {

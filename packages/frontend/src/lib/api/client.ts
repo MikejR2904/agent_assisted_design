@@ -156,6 +156,13 @@ export interface GitBlameLine {
   summary: string;
 }
 
+export interface GitAbout {
+  branch: string;
+  name: string;
+  email: string;
+  remotes: Array<{ name: string; url: string }>;
+}
+
 export const gitApi = {
   status: (condition: string): Promise<{ entries: GitFileStatus[] }> =>
     request(`/git/status?condition=${encodeURIComponent(condition)}`),
@@ -181,25 +188,31 @@ export const gitApi = {
   commit: (condition: string, message: string): Promise<{ hash: string }> =>
     request('/git/commit', { method: 'POST', body: JSON.stringify({ condition, message }) }),
 
-  generateCommitMessage: (condition: string): Promise<{ message: string }> =>
-    request('/git/commit-message', { method: 'POST', body: JSON.stringify({ condition }) }),
+  generateCommitMessage: (condition: string, style: string): Promise<{ message: string }> =>
+    request('/git/commit-message', { method: 'POST', body: JSON.stringify({ condition, style }) }),
+
+  about: (condition: string): Promise<{ repository: GitAbout | null }> =>
+    request(`/git/about?condition=${encodeURIComponent(condition)}`),
+
+  setIdentity: (condition: string, name: string, email: string): Promise<{ repository: GitAbout | null }> =>
+    request('/git/identity', { method: 'POST', body: JSON.stringify({ condition, name, email }) }),
 };
 
 // AI-assisted inline editing: Explain / Refactor / Fix / ghost-text completion — all
 // single-shot, no-tool LLM calls scoped to the given code, not routed through the
 // conversational agent/session pipeline.
 export const aiApi = {
-  explain: (code: string, language?: string): Promise<{ explanation: string }> =>
-    request('/ai/explain', { method: 'POST', body: JSON.stringify({ code, language }) }),
+  explain: (workspace: string, code: string, language?: string): Promise<{ explanation: string }> =>
+    request('/ai/explain', { method: 'POST', body: JSON.stringify({ workspace, code, language }) }),
 
-  refactor: (code: string, language?: string): Promise<{ refactored: string }> =>
-    request('/ai/refactor', { method: 'POST', body: JSON.stringify({ code, language }) }),
+  refactor: (workspace: string, code: string, language?: string): Promise<{ refactored: string }> =>
+    request('/ai/refactor', { method: 'POST', body: JSON.stringify({ workspace, code, language }) }),
 
-  fix: (code: string, language: string | undefined, diagnostic: { message: string; line: number }): Promise<{ fixed: string }> =>
-    request('/ai/fix', { method: 'POST', body: JSON.stringify({ code, language, diagnostic }) }),
+  fix: (workspace: string, code: string, language: string | undefined, diagnostic: { message: string; line: number }): Promise<{ fixed: string }> =>
+    request('/ai/fix', { method: 'POST', body: JSON.stringify({ workspace, code, language, diagnostic }) }),
 
-  complete: (prefix: string, suffix: string | undefined, language?: string): Promise<{ completion: string }> =>
-    request('/ai/complete', { method: 'POST', body: JSON.stringify({ prefix, suffix, language }) }),
+  complete: (workspace: string, prefix: string, suffix: string | undefined, language?: string): Promise<{ completion: string }> =>
+    request('/ai/complete', { method: 'POST', body: JSON.stringify({ workspace, prefix, suffix, language }) }),
 };
 
 // Telemetry

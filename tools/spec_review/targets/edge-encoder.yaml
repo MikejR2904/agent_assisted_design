@@ -1,0 +1,16 @@
+# An invented product, to ask the specification a hard question. Nobody has decided to build it.
+name: Edge encoder
+purpose: >-
+  A battery-powered module that runs the INT8 layers of a MobileBERT encoder on the device. The
+  design of the specification is to become a block of a chip for it.
+needs:
+  - {id: N1, metric: process, need: "22 nm low-power CMOS, standard cells and SRAM macros"}
+  - {id: N2, metric: clock, need: "at least 500 MHz at the slow corner, 0.72 V and 125 degrees C"}
+  - {id: N3, metric: throughput, need: "at least 25 billion MAC per second on the layer workloads"}
+  - {id: N4, metric: latency, need: "a 128 x 512 x 128 layer in at most 0.4 ms, with a jitter of at most 5 percent"}
+  - {id: N5, metric: active power, need: "at most 60 mW for unit and scratchpad at the typical corner while a layer runs"}
+  - {id: N6, metric: idle power, need: "at most 1 mW when no layer runs"}
+  - {id: N7, metric: energy, need: "at most 2.4 pJ for each useful MAC, scratchpad included"}
+  - {id: N8, metric: area, need: "at most 0.6 square mm for unit and scratchpad"}
+  - {id: N9, metric: manufacture, need: "at least 98 percent stuck-at test coverage"}
+  - {id: N10, metric: product, need: "runs under Linux beside other programs, for five years from -20 to 85 degrees C"}

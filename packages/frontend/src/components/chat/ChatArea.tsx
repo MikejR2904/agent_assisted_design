@@ -25,11 +25,11 @@ function ApiKeyErrorBanner({ message, onDismiss }: { message: string; onDismiss:
       <div className="flex items-start gap-2.5 px-3 py-2.5">
         <AlertTriangle size={14} className="text-error flex-shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-mono text-error font-medium">{headline}</p>
+          <p className="text-xs text-error font-medium">{headline}</p>
           {!expanded && (
             <button
               onClick={() => setExpanded(true)}
-              className="text-[10px] text-error/60 hover:text-error font-mono mt-0.5 transition-colors"
+              className="text-[11px] text-error/60 hover:text-error mt-0.5 transition-colors"
             >
               Show fix →
             </button>
@@ -43,18 +43,18 @@ function ApiKeyErrorBanner({ message, onDismiss }: { message: string; onDismiss:
       {/* Expanded fix steps */}
       {expanded && details && (
         <div className="px-3 pb-3 border-t border-error/20 mt-0.5 pt-2.5">
-          <pre className="text-[11px] font-mono text-error/80 whitespace-pre-wrap leading-relaxed">
+          <pre className="text-[11px] text-error/80 whitespace-pre-wrap leading-relaxed">
             {details}
           </pre>
           <div className="mt-2.5 flex items-center gap-2">
             <KeyRound size={11} className="text-error/60" />
-            <span className="text-[10px] text-error/60 font-mono">
+            <span className="text-[11px] text-error/60">
               Free-tier options: Groq Llama 3, Gemini 1.5 Flash, or Ollama (local)
             </span>
           </div>
           <button
             onClick={() => setExpanded(false)}
-            className="mt-2 text-[10px] text-error/50 hover:text-error/80 font-mono"
+            className="mt-2 text-[11px] text-error/50 hover:text-error/80"
           >
             Collapse ↑
           </button>
@@ -69,7 +69,7 @@ function ConnectionBar({ message }: { message: string }) {
   return (
     <div className="flex items-center gap-2 px-4 py-1.5 bg-warning/10 border-b border-warning/20">
       <div className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse" />
-      <span className="text-[10px] text-warning font-mono">{message}</span>
+      <span className="text-[11px] text-warning">{message}</span>
     </div>
   );
 }
@@ -180,7 +180,7 @@ export function ChatArea() {
       {projectHasMemory && (
         <div className="flex items-center gap-2 px-4 py-1.5 bg-accent/5 border-b border-accent/10 flex-shrink-0">
           <div className="w-1.5 h-1.5 rounded-full bg-accent" />
-          <span className="text-[10px] text-accent/70 font-mono">
+          <span className="text-[11px] text-accent/70">
             Project memory active: <span className="text-accent">{project.name}</span>
           </span>
         </div>
@@ -192,7 +192,7 @@ export function ChatArea() {
             <button
               onClick={handleExport}
               title="Export session as Markdown"
-              className="flex items-center gap-1 text-[10px] text-gray-500 hover:text-accent font-mono transition-colors"
+              className="flex items-center gap-1 text-[11px] text-gray-500 hover:text-accent transition-colors"
             >
               <Download size={11} />
               Export
@@ -215,7 +215,7 @@ export function ChatArea() {
                 <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
               </svg>
             </div>
-            <p className="text-sm text-gray-400 font-mono">RTL-to-GDSII Workbench</p>
+            <p className="text-sm text-gray-400">Nailong</p>
             <p className="text-xs text-gray-600 mt-1">Initialize a workspace to begin</p>
           </div>
         ) : messages.length === 0 ? (
@@ -225,7 +225,7 @@ export function ChatArea() {
                 <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
               </svg>
             </div>
-            <p className="text-sm text-gray-400 font-mono">RTL-to-GDSII Workbench</p>
+            <p className="text-sm text-gray-400">Nailong</p>
             <p className="text-xs text-gray-600 mt-1">Initialize a workspace to begin</p>
           </div>
         ) : (
@@ -245,7 +245,7 @@ export function ChatArea() {
 
             {/* Processing indicator */}
             {isProcessing && !pendingToolRequest && (
-              <div className="flex items-center gap-2 py-2 text-xs text-gray-500 font-mono">
+              <div className="flex items-center gap-2 py-2 text-xs text-gray-500">
                 <Loader2 size={12} className="animate-spin" />
                 {selectedAgentName ? `${selectedAgentName} is thinking...` : 'Agent thinking...'}
               </div>
@@ -259,7 +259,7 @@ export function ChatArea() {
       {/* Input Section at bottom of ChatArea */}
       <div className="px-4 py-3 border-t border-surface-overlay bg-surface-raised">
         {!sessionId && isMounted && (
-          <p className="text-xs text-warning font-mono mb-2">
+          <p className="text-xs text-warning mb-2">
             ⚠ No active session. Initialize a workspace first.
           </p>
         )}
@@ -276,7 +276,7 @@ export function ChatArea() {
             <select
               value={selectedAgentId || ''}
               onChange={(e) => setSelectedAgentId(e.target.value)}
-              className="appearance-none bg-surface-elevated border border-surface-overlay rounded-lg px-3 py-2.5 text-sm font-mono text-gray-300 focus:outline-none focus:border-accent/50 focus-visible:ring-1 focus-visible:ring-accent/40 pr-8"
+              className="appearance-none bg-surface-elevated border border-surface-overlay rounded-lg px-3 py-2.5 text-sm text-gray-300 focus:outline-none focus:border-accent/50 focus-visible:ring-1 focus-visible:ring-accent/40 pr-8"
               disabled={!sessionId || isProcessing || agents.length === 0}
             >
               {agents.length === 0 ? (
@@ -303,7 +303,7 @@ export function ChatArea() {
             onKeyDown={handleKeyDown}
             placeholder={sessionId ? 'Describe a design task... (⇧↵ for newline)' : 'Initialize workspace to chat'}
             disabled={!sessionId || isProcessing}
-            className="flex-1 bg-surface-elevated text-white text-sm font-mono placeholder:text-gray-600 px-3 py-2.5 rounded-lg border border-surface-overlay focus:outline-none focus:border-accent/50 focus-visible:ring-1 focus-visible:ring-accent/40 resize-none disabled:opacity-40 min-h-[42px]"
+            className="flex-1 bg-surface-elevated text-gray-100 text-sm placeholder:text-gray-600 px-3 py-2.5 rounded-lg border border-surface-overlay focus:outline-none focus:border-accent/50 focus-visible:ring-1 focus-visible:ring-accent/40 resize-none disabled:opacity-40 min-h-[42px]"
             rows={1}
             style={{ height: 'auto' }}
           />
@@ -311,7 +311,7 @@ export function ChatArea() {
           <button
             onClick={handleSend}
             disabled={!input.trim() || isProcessing || !sessionId || !selectedAgentId}
-            className="flex-shrink-0 w-10 h-10 rounded-lg bg-accent hover:bg-accent-hover disabled:bg-surface-overlay disabled:text-gray-600 text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/40"
+            className="flex-shrink-0 w-10 h-10 rounded-lg bg-accent hover:bg-accent-hover disabled:bg-surface-overlay disabled:text-gray-600 text-on-accent flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/40"
           >
             {isProcessing
               ? <Loader2 size={16} className="animate-spin" />
@@ -323,7 +323,7 @@ export function ChatArea() {
             <button
               onClick={handleCancel}
               title="Stop generation"
-              className="flex-shrink-0 h-10 px-3 rounded-lg bg-error hover:bg-error/80 text-white flex items-center gap-1.5 text-xs font-mono transition-colors"
+              className="flex-shrink-0 h-10 px-3 rounded-lg bg-error hover:bg-error/80 text-white flex items-center gap-1.5 text-xs transition-colors"
             >
               <X size={14} />
               Stop

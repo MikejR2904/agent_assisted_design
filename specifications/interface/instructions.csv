@@ -1,0 +1,6 @@
+instruction,opcode,funct3,funct7,rs1,rs2,rd,effect
+CONFIG_TILE,0001011,0,1,value,"0 load stride, 1 store stride, 2 shift, 3 hazard checks on or off",x0,Sets a value for later operations
+LOAD_TILE,0001011,0,2,memory address,"input slot [6:0], buffer [7], rows [11:8], columns [15:12]",x0,Memory to input slot
+COMPUTE_TILE,0001011,0,3,"input slot [6:0], buffer [7]","weight slot [6:0], buffer [7], sum slot [10:8], sum buffer [11], add [12]",x0,"sum = input x weight, plus the old sum if add is 1"
+STORE_TILE,0001011,0,4,memory address,"sum slot [2:0], buffer [3], INT32 [4], rows [11:8], columns [15:12]",x0,"Sum slot to memory, as INT8 or INT32"
+FENCE_TILE,0001011,0,5,none,none,status,"Waits for all earlier tile operations, then returns 0 or an error code and clears it"

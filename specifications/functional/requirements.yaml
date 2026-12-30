@@ -1,0 +1,63 @@
+- id: REQ-FUNC-001
+  text: The unit must multiply INT8 matrices and add the products in INT32, exactly, for a K of at most {array.max_k}.
+  source: proposal 4.1
+  tests: [TEST-002, TEST-004]
+- id: REQ-FUNC-002
+  text: An INT8 result must be (sum + 2^(shift - 1)) >> shift, limited to {result.least} to {result.most}, without overflow in the addition. A shift of 0 adds nothing.
+  source: proposed
+  decided_by: [DEC-003]
+  tests: [TEST-002]
+- id: REQ-FUNC-003
+  text: Each instruction must act as interface/instructions.csv says.
+  source: proposal 4.2, completed
+  tests: [TEST-001, TEST-004]
+- id: REQ-FUNC-004
+  text: A configuration value must apply to later operations only, also while earlier ones wait.
+  source: proposed
+  depends_on: [REQ-FUNC-003]
+  tests: [TEST-004]
+- id: REQ-FUNC-005
+  text: A tile operation is complete when its result can be seen by every later tile operation. FENCE_TILE must return only when all earlier ones are complete.
+  source: proposal 4.2, completed
+  depends_on: [REQ-FUNC-003]
+  tests: [TEST-003, TEST-004]
+- id: REQ-FUNC-006
+  text: TensorC must accept INT8 inputs with INT32 sums and refuse every other type for this target with a message that names the type.
+  source: proposal 4.2
+  tests: [TEST-006]
+- id: REQ-FUNC-007
+  text: TensorC must split every M x K x N product with sizes of at most {shape.max} into tiles, including edges that do not fill a tile.
+  source: proposal 4.2 and 6
+  tests: [TEST-006]
+- id: REQ-FUNC-008
+  text: TensorC must never plan more than {spm.input_slots} input slots and {spm.sum_slots} sum slots in a buffer.
+  source: proposal 4.2
+  depends_on: [REQ-ARCH-005]
+  tests: [TEST-006]
+- id: REQ-FUNC-009
+  text: TensorC must emit exactly the instructions of interface/instructions.csv.
+  source: proposal 4.2
+  depends_on: [REQ-FUNC-003]
+  tests: [TEST-006]
+- id: REQ-FUNC-010
+  text: TensorC must offer two orders. One loads, computes and stores block by block. The other loads the next block while the array works on this one.
+  source: proposal 4.2
+  tests: [TEST-006]
+- id: REQ-FUNC-011
+  text: When the hazard checks are off, TensorC must insert FENCE_TILE wherever a hazard could occur.
+  source: proposed
+  depends_on: [REQ-ARCH-013, REQ-FUNC-005]
+  tests: [TEST-006]
+- id: REQ-FUNC-012
+  text: TensorC must insert FENCE_TILE between a load and a store whose addresses overlap.
+  source: proposed
+  depends_on: [REQ-ARCH-009]
+  tests: [TEST-006]
+- id: REQ-FUNC-013
+  text: The same source and settings must give the same program each time.
+  source: proposed
+  tests: [TEST-006]
+- id: REQ-FUNC-014
+  text: After reset every slot must be free, the queues empty, the error status 0 and the hazard checks on. The contents of the slots are undefined.
+  source: proposed
+  tests: [TEST-003]

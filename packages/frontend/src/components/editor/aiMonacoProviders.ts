@@ -14,6 +14,7 @@
 import { aiApi } from '@/lib/api/client';
 
 interface EditorAIHandlers {
+  workspace: string;
   onFixDiagnostic: (marker: { message: string; startLineNumber: number; endLineNumber: number }) => void;
   isInlineCompletionEnabled: () => boolean;
   isReadOnly: () => boolean;
@@ -92,7 +93,7 @@ export function ensureAIProvidersRegistered(monacoInstance: any, language: strin
       if (!prefix.trim()) return { items: [] };
 
       try {
-        const { completion } = await aiApi.complete(prefix, suffix, language);
+        const { completion } = await aiApi.complete(owner.workspace, prefix, suffix, language);
         if (token.isCancellationRequested || !completion.trim()) return { items: [] };
         return {
           items: [{

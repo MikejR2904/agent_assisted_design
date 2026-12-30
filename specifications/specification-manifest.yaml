@@ -1,0 +1,28 @@
+# What an agent can be shown. Read by the SDK; a file that is not listed is reported as a gap.
+documents:
+  - {id: design, title: Name version and stages, format: yaml, path: design.yaml, category: functional}
+  - {id: values, title: Every number of the design, format: yaml, path: values.yaml, category: functional}
+  - {id: coverage, title: Questions a specification has to answer, format: yaml, path: coverage.yaml, category: assumptions}
+  - {id: functional-overview, title: Purpose and scope, format: md, path: functional/overview.md, category: functional}
+  - {id: functional-requirements, title: Functional requirements, format: yaml, path: functional/requirements.yaml, category: functional}
+  - {id: architectural-requirements, title: Architectural requirements, format: yaml, path: architectural/requirements.yaml, category: architectural}
+  - {id: block-diagram, title: Block diagram, format: mermaid, path: architectural/block-diagram.mmd, category: architectural}
+  - {id: capacity, title: Capacity and bandwidth for each block shape, format: csv, path: architectural/capacity.csv, category: architectural}
+  - {id: architectural-notes, title: Why the architecture is as it is, format: md, path: architectural/notes.md, category: architectural}
+  - {id: interface-requirements, title: Interface requirements, format: yaml, path: interface/requirements.yaml, category: interface}
+  - {id: instructions, title: Instructions, format: csv, path: interface/instructions.csv, category: interface}
+  - {id: errors, title: Error codes, format: csv, path: interface/errors.csv, category: interface}
+  - {id: ppa-requirements, title: Experiment and performance requirements, format: yaml, path: ppa/requirements.yaml, category: ppa}
+  - {id: configurations, title: Configurations to compare, format: csv, path: ppa/configurations.csv, category: ppa}
+  - {id: metrics, title: Metrics, format: csv, path: ppa/metrics.csv, category: ppa}
+  - {id: workloads, title: Workloads, format: csv, path: ppa/workloads.csv, category: ppa}
+  - {id: pdk-requirements, title: Technology requirements, format: yaml, path: pdk/requirements.yaml, category: pdk}
+  - {id: pdk-notes, title: Technology, format: md, path: pdk/notes.md, category: pdk}
+  - {id: verification-requirements, title: Verification requirements, format: yaml, path: verification/requirements.yaml, category: verification}
+  - {id: tests, title: Tests, format: yaml, path: verification/tests.yaml, category: verification}
+  - {id: early-mistakes, title: How an early mistake shows later, format: csv, path: verification/early-mistakes.csv, category: verification}
+  - {id: order-of-work, title: Order of work, format: csv, path: verification/order-of-work.csv, category: verification}
+  - {id: safety-notes, title: Safety and security, format: md, path: safety-security/notes.md, category: safety-security}
+  - {id: decisions, title: Open decisions, format: yaml, path: assumptions/decisions.yaml, category: assumptions}
+  - {id: assumptions, title: Assumptions, format: yaml, path: assumptions/assumptions.yaml, category: assumptions}
+  - {id: proposal-conflicts, title: What the proposal says that cannot stand, format: csv, path: assumptions/proposal-conflicts.csv, category: assumptions}

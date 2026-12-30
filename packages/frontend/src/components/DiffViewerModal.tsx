@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Loader2 } from 'lucide-react';
 import { gitApi, filesApi } from '@/lib/api/client';
+import { useDark } from '@/lib/theme';
 
 const DiffEditor = dynamic(
   () => import('@monaco-editor/react').then((m) => m.DiffEditor),
@@ -26,6 +27,7 @@ function getLanguage(path: string): string {
 }
 
 export function DiffViewerModal({ condition, path, onClose }: DiffViewerModalProps) {
+  const dark = useDark();
   const [original, setOriginal] = useState<string | null>(null);
   const [modified, setModified] = useState<string | null>(null);
 
@@ -52,8 +54,8 @@ export function DiffViewerModal({ condition, path, onClose }: DiffViewerModalPro
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-surface-overlay flex-shrink-0">
-          <span className="text-xs font-mono text-gray-300">{path} — HEAD vs working tree</span>
-          <button onClick={onClose} className="text-gray-600 hover:text-white transition-colors text-xs font-mono">
+          <span className="text-xs text-gray-300">{path} — HEAD vs working tree</span>
+          <button onClick={onClose} className="text-gray-600 hover:text-gray-100 transition-colors text-xs">
             Close ✕
           </button>
         </div>
@@ -66,7 +68,7 @@ export function DiffViewerModal({ condition, path, onClose }: DiffViewerModalPro
               language={getLanguage(path)}
               original={original}
               modified={modified}
-              theme="vs-dark"
+              theme={dark ? 'vs-dark' : 'light'}
               options={{ readOnly: true, minimap: { enabled: false }, fontSize: 13, renderSideBySide: true }}
             />
           )}

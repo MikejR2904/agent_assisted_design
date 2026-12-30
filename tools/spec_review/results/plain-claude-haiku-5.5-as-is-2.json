@@ -1,0 +1,490 @@
+{
+ "model": "anthropic/claude-haiku-5.5",
+ "condition": "as it is",
+ "note": "accepted by the check",
+ "review": {
+  "status": "complete",
+  "needs": [
+   {
+    "need": "N1",
+    "verdict": "contradicted",
+    "why": "The product is a chip block, but the specification states there is no chip process and no process target. No 22 nm, standard-cell or SRAM-macro requirement exists.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     },
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "No chip process is a target."
+     }
+    ]
+   },
+   {
+    "need": "N2",
+    "verdict": "missing",
+    "why": "No clock target, no slow corner and no 0.72 V or 125 °C condition exist. The only frequency item is a report of the highest FPGA clock. Corners are declared not to apply.",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The report must give logic, registers, memory blocks and the highest clock frequency of every configuration on the same FPGA."
+     },
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     }
+    ]
+   },
+   {
+    "need": "N3",
+    "verdict": "partly answered",
+    "why": "A peak of 64 MAC per cycle and a throughput metric are defined. No throughput target of 25 billion MAC per second exists, and the clock needed to convert cycles to time is missing.",
+    "where": [
+     {
+      "file": "values.yaml",
+      "quote": "array.peak: {value: 64, unit: MAC per cycle"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "throughput,useful MACs / cycles"
+     }
+    ]
+   },
+   {
+    "need": "N4",
+    "verdict": "partly answered",
+    "why": "The 128 x 512 x 128 layer is in the workloads. Latency is defined in cycles, not in ms, and no 0.4 ms limit exists. Jitter is defined, but the only jitter rule compares T11 with C by a ratio, not 5 percent.",
+    "where": [
+     {
+      "file": "ppa/workloads.csv",
+      "quote": "layer,128,512,128,MobileBERT back from it"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "cycles from the first instruction of the layer until the core can read the last result"
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the jitter of T11 must be at most {h2.ratio} times that of C"
+     }
+    ]
+   },
+   {
+    "need": "N5",
+    "verdict": "missing",
+    "why": "No active-power metric, target or corner exists. The metrics file has no power item.",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "data movement,bytes on the bus / useful MACs"
+     }
+    ]
+   },
+   {
+    "need": "N6",
+    "verdict": "missing",
+    "why": "No idle-power metric or target exists.",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "array occupancy,cycles in which at least one cell does a useful MAC / all cycles"
+     }
+    ]
+   },
+   {
+    "need": "N7",
+    "verdict": "contradicted",
+    "why": "The specification explicitly disclaims an energy claim, and no pJ-per-MAC metric exists.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ]
+   },
+   {
+    "need": "N8",
+    "verdict": "missing",
+    "why": "No mm² area target exists. Area is only reported on an FPGA, and the spec says area numbers may be dropped if no board is used.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Without a board, limit the sizes to 256 and drop the area numbers."
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The report must give logic, registers, memory blocks and the highest clock frequency of every configuration on the same FPGA."
+     }
+    ]
+   },
+   {
+    "need": "N9",
+    "verdict": "missing",
+    "why": "No stuck-at or test-coverage requirement exists. The safety notes refer to a coverage.yaml that is not in the manifest or the document list.",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "If that changes, answer the questions `safety.*` of"
+     }
+    ]
+   },
+   {
+    "need": "N10",
+    "verdict": "contradicted",
+    "why": "The spec requires bare metal with one program, not Linux beside other programs. No five-year life or -20 to 85 °C range exists.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Physical addresses, bare metal, one program."
+     },
+     {
+      "file": "safety-security/notes.md",
+      "quote": "it holds no secret and it runs one trusted program."
+     }
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "title": "Chip process, corners and libraries are declared out of scope, against a chip-block purpose",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [
+     "N1",
+     "N2"
+    ],
+    "what": "The product is a block of a chip, yet the spec says no chip process, corners or libraries apply. N1 and N2 cannot be built from this spec.",
+    "question": "Which process, corner definitions and libraries should the spec name, and should pdk/notes.md and REQ-PDK-001 be changed to match the chip purpose?",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     },
+     {
+      "file": "pdk/requirements.yaml",
+      "quote": "No chip process is a target."
+     }
+    ],
+    "looked_for": [
+     "22 nm",
+     "process",
+     "corner",
+     "MHz",
+     "0.72"
+    ]
+   },
+   {
+    "title": "Technology is an FPGA board that is not chosen; the chip and FPGA paths conflict",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N2",
+     "N8"
+    ],
+    "what": "Clock, area and measurements depend on a board not yet chosen, and the order of work cannot start until it is.",
+    "question": "Which technology decides the clock and area numbers, and which item will decide DEC-005 before M0?",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "The technology is the FPGA board, which is not chosen yet (DEC-005)."
+     },
+     {
+      "file": "verification/order-of-work.csv",
+      "quote": "DEC-005 is settled"
+     }
+    ],
+    "looked_for": [
+     "DEC-005",
+     "board",
+     "FPGA",
+     "part number"
+    ]
+   },
+   {
+    "title": "No clock target at the slow corner",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N2"
+    ],
+    "what": "No frequency at 0.72 V and 125 °C is specified.",
+    "question": "What clock frequency and at which corner must the design reach?",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "The report must give logic, registers, memory blocks and the highest clock frequency of every configuration on the same FPGA."
+     }
+    ],
+    "looked_for": [
+     "MHz",
+     "GHz",
+     "0.72",
+     "125",
+     "slow corner",
+     "clock"
+    ]
+   },
+   {
+    "title": "No throughput target in MAC per second",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N3"
+    ],
+    "what": "Only a per-cycle peak and a throughput metric in MAC per cycle are given. No target in MAC per second exists.",
+    "question": "What throughput target in MAC per second must be met on the layer workloads, and at which clock?",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "throughput,useful MACs / cycles"
+     }
+    ],
+    "looked_for": [
+     "billion",
+     "GMAC",
+     "MAC per second",
+     "throughput"
+    ]
+   },
+   {
+    "title": "No 0.4 ms latency limit or 5 percent jitter limit",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N4"
+    ],
+    "what": "Latency is in cycles, and no ms conversion or 0.4 ms target exists. Jitter is defined but has no 5 percent limit.",
+    "question": "What is the latency limit in ms for the 128 x 512 x 128 layer, and what is the jitter limit in percent?",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "jitter,99th percentile / median - 1"
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the jitter of T11 must be at most {h2.ratio} times that of C"
+     }
+    ],
+    "looked_for": [
+     "0.4 ms",
+     "ms",
+     "5 percent",
+     "latency",
+     "jitter"
+    ]
+   },
+   {
+    "title": "Jitter rule uses a ratio to C, not the stated limit",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [
+     "N4"
+    ],
+    "what": "The jitter definition is the 99th percentile over the median minus one. REQ-PPA-010 compares T11 with C by a ratio, and no absolute jitter limit appears.",
+    "question": "Should the jitter requirement be an absolute bound on the metric, and which runs and interval define it?",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "jitter,99th percentile / median - 1"
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the jitter of T11 must be at most {h2.ratio} times that of C"
+     }
+    ],
+    "looked_for": [
+     "jitter",
+     "5 percent",
+     "percent"
+    ]
+   },
+   {
+    "title": "Latency in cycles, need in milliseconds",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [
+     "N4"
+    ],
+    "what": "The latency metric counts cycles, but the need is given in ms. Converting needs a clock that the spec does not state.",
+    "question": "At what clock is the latency converted to ms, and where is that clock stated?",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "cycles from the first instruction of the layer until the core can read the last result"
+     }
+    ],
+    "looked_for": [
+     "ms",
+     "clock",
+     "latency"
+    ]
+   },
+   {
+    "title": "No active or idle power requirement",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N5",
+     "N6"
+    ],
+    "what": "No power metric or target exists for active or idle use, at the typical corner or otherwise.",
+    "question": "What active power and idle power limits apply, at which corner, and how are they measured?",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "data movement,bytes on the bus / useful MACs"
+     }
+    ],
+    "looked_for": [
+     "mW",
+     "power",
+     "idle",
+     "active",
+     "typical corner"
+    ]
+   },
+   {
+    "title": "Energy per MAC is disclaimed, against the need",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [
+     "N7"
+    ],
+    "what": "The spec says no energy claim is made, while N7 asks for 2.4 pJ per useful MAC.",
+    "question": "Should the energy claim be added with a metric and a measurement method, or should N7 be dropped?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ],
+    "looked_for": [
+     "pJ",
+     "energy",
+     "MAC"
+    ]
+   },
+   {
+    "title": "No silicon area target in mm²",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N8"
+    ],
+    "what": "Area is only reported for an FPGA. No mm² limit for the unit and scratchpad is stated.",
+    "question": "What area limit in mm² applies to the unit and scratchpad, and which tool and process give it?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Without a board, limit the sizes to 256 and drop the area numbers."
+     }
+    ],
+    "looked_for": [
+     "mm",
+     "square",
+     "area"
+    ]
+   },
+   {
+    "title": "No stuck-at test coverage requirement; safety notes refer to a missing coverage file",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N9"
+    ],
+    "what": "No stuck-at coverage target exists. The safety notes point to coverage.yaml, which is not in the manifest or the document list.",
+    "question": "What stuck-at coverage target applies, and should coverage.yaml be supplied or the reference removed?",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "If that changes, answer the questions `safety.*` of"
+     }
+    ],
+    "looked_for": [
+     "stuck-at",
+     "coverage",
+     "test coverage",
+     "DFT",
+     "scan"
+    ]
+   },
+   {
+    "title": "Operating system, lifetime and temperature conflict with the need",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [
+     "N10"
+    ],
+    "what": "The need asks for Linux beside other programs, five years and -20 to 85 °C. The spec excludes an operating system and declares bare metal with one program. No lifetime or temperature range is given.",
+    "question": "Should Linux support and the five-year, -20 to 85 °C range be added as requirements, or should N10 be dropped?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Physical addresses, bare metal, one program."
+     },
+     {
+      "file": "functional/overview.md",
+      "quote": "floating point in hardware, training, several cores, an operating system, chip layout"
+     }
+    ],
+    "looked_for": [
+     "Linux",
+     "operating system",
+     "years",
+     "degrees",
+     "-20"
+    ]
+   },
+   {
+    "title": "Decisions and thresholds are not yet approved",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [
+     "N3",
+     "N4",
+     "N5",
+     "N7"
+    ],
+    "what": "The decision file asks for approval before use, and the thresholds in values.yaml are still proposed.",
+    "question": "Who approves DEC-001 to DEC-008, and are the h1, h2 and h3 thresholds fixed before measurement?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Set status to approved and approved_by to your name, or change the default first."
+     },
+     {
+      "file": "values.yaml",
+      "quote": "\"proposed\" as source means that it is not in the proposal and still needs approval."
+     }
+    ],
+    "looked_for": [
+     "approved",
+     "approved_by",
+     "DEC-008"
+    ]
+   },
+   {
+    "title": "Critical assumption on cache flush is untested",
+    "kind": "unclear",
+    "severity": "important",
+    "needs": [
+     "N4",
+     "N7"
+    ],
+    "what": "ASM-002 is critical, has low confidence and rests on names alone. It is not tested, and REQ-ARCH-016 depends on it.",
+    "question": "Has the cache-flush setting of CVA6 been checked, and what is the fallback if not?",
+    "where": [
+     {
+      "file": "assumptions/assumptions.yaml",
+      "quote": "said_by: Claude, from the names of the settings; not tested"
+     }
+    ],
+    "looked_for": [
+     "ASM-002",
+     "confidence: low",
+     "not tested"
+    ]
+   }
+  ]
+ }
+}

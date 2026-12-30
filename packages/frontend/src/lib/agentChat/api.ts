@@ -1,0 +1,62 @@
+import type { ChatState, Choice, FileChange, GateBoard, GateDecision, OpenChat } from './types';
+
+// A stream of events has to come straight from the backend: the page server would hold it back.
+export const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
+
+export async function askEngine<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api/agent-chat${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const found = await res.json().catch(() => ({ error: `The backend answered ${res.status} ${res.statusText}.` }));
+  if (!res.ok) throw new Error(found.error ?? res.statusText);
+  return found as T;
+}
+
+const of = (id: string) => `/chats/${encodeURIComponent(id)}`;
+
+export const agentChatApi = {
+  open: (id: string, workspace: string, condition: string): Promise<ChatState> =>
+    askEngine('POST', '/chats', { id, workspace, condition }),
+  now: async (): Promise<OpenChat[]> => (await askEngine<{ chats: OpenChat[] }>('GET', '/chats')).chats,
+  saved: async (workspace: string): Promise<Array<{ id: string; title: string; at: string }>> =>
+    (await askEngine<{ chats: Array<{ id: string; title: string; at: string }> }>(
+      'GET', `/saved?workspace=${encodeURIComponent(workspace)}`,
+    )).chats,
+  events: (id: string, after: number): EventSource =>
+    new EventSource(`${BACKEND_URL}/api/agent-chat${of(id)}/events?after=${after}`),
+  forget: (id: string): Promise<void> => askEngine('DELETE', of(id)),
+
+  send: (id: string, text: string, how: 'steer' | 'queue'): Promise<{ how: 'now' | 'steer' | 'queue' }> =>
+    askEngine('POST', `${of(id)}/send`, { text, how }),
+  stop: (id: string): Promise<{ unsent: string[] }> => askEngine('POST', `${of(id)}/stop`),
+  answer: (id: string, question: string, choice: Choice, note: string): Promise<void> =>
+    askEngine('POST', `${of(id)}/answer`, { id: question, choice, note }),
+  reply: (id: string, question: string, text: string): Promise<void> =>
+    askEngine('POST', `${of(id)}/reply`, { id: question, text }),
+  settings: (id: string, change: { mode?: string; model?: string }): Promise<ChatState> =>
+    askEngine('POST', `${of(id)}/settings`, change),
+
+  planRewind: (id: string, turn: number): Promise<Record<string, unknown>> =>
+    askEngine('GET', `${of(id)}/rewind?turn=${turn}`),
+  rewind: (id: string, turn: number, files: boolean, conversation: boolean): Promise<{ files: string[] }> =>
+    askEngine('POST', `${of(id)}/rewind`, { turn, files, conversation }),
+  fork: (id: string, turn?: number): Promise<{ id: string }> => askEngine('POST', `${of(id)}/fork`, { turn }),
+  redo: (id: string): Promise<{ files: string[] }> => askEngine('POST', `${of(id)}/redo`),
+  changes: async (id: string): Promise<FileChange[]> =>
+    (await askEngine<{ files: FileChange[] }>('GET', `${of(id)}/changes`)).files,
+  revert: (id: string, path: string): Promise<void> => askEngine('POST', `${of(id)}/revert`, { path }),
+
+  commands: async (id: string): Promise<Record<string, string>> =>
+    (await askEngine<{ commands: Record<string, string> }>('GET', `${of(id)}/commands`)).commands,
+  files: async (id: string, find: string): Promise<string[]> =>
+    (await askEngine<{ files: string[] }>('GET', `${of(id)}/files?find=${encodeURIComponent(find)}`)).files,
+
+  gates: (workspace: string): Promise<GateBoard> =>
+    askEngine('GET', `/gates?workspace=${encodeURIComponent(workspace)}`),
+  decideGate: (workspace: string, decision: GateDecision): Promise<GateBoard> =>
+    askEngine('POST', '/gates/decide', { workspace, ...decision }),
+  gateKey: (workspace: string, role: string, passphrase: string): Promise<GateBoard> =>
+    askEngine('POST', '/gates/key', { workspace, role, passphrase }),
+};

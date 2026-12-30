@@ -29,13 +29,13 @@ function ChainOfThought({ message }: { message: ChatMessage }) {
         className="w-full flex items-center gap-1.5 px-2.5 py-1.5 text-left hover:bg-surface-elevated transition-colors"
       >
         <Lightbulb size={11} className="text-gray-500 flex-shrink-0" />
-        <span className="text-[10px] text-gray-500 font-mono uppercase tracking-wider flex-1">
+        <span className="text-[11px] text-gray-500 flex-1">
           Chain of Thought{autoExpanded && !message.content && ' — thinking…'}
         </span>
         <ChevronDown size={12} className={clsx('text-gray-600 transition-transform flex-shrink-0', expanded && 'rotate-180')} />
       </button>
       {expanded && (
-        <pre className="text-[11px] text-gray-500 font-mono whitespace-pre-wrap px-2.5 pb-2 max-h-64 overflow-y-auto">
+        <pre className="text-[11px] text-gray-500 whitespace-pre-wrap px-2.5 pb-2 max-h-64 overflow-y-auto">
           {message.reasoning}
         </pre>
       )}
@@ -53,7 +53,7 @@ export function MessageBubble({ message, onEdit }: MessageBubbleProps) {
     return (
       <div className="flex items-start gap-2 py-2">
         <Info size={13} className="text-warning mt-0.5 flex-shrink-0" />
-        <p className="text-xs text-warning font-mono">{message.content}</p>
+        <p className="text-xs text-warning">{message.content}</p>
       </div>
     );
   }
@@ -63,9 +63,9 @@ export function MessageBubble({ message, onEdit }: MessageBubbleProps) {
       <div className="my-2 rounded bg-surface-elevated border border-surface-overlay px-3 py-2">
         <div className="flex items-center gap-1.5 mb-1">
           <Terminal size={12} className="text-gray-500" />
-          <span className="text-xs text-gray-500 font-mono">Tool Output</span>
+          <span className="text-xs text-gray-500">Tool Output</span>
         </div>
-        <pre className="text-xs text-green-400 font-mono whitespace-pre-wrap overflow-x-auto">
+        <pre className="text-xs text-green-400 whitespace-pre-wrap overflow-x-auto">
           {message.content}
         </pre>
       </div>
@@ -90,7 +90,7 @@ export function MessageBubble({ message, onEdit }: MessageBubbleProps) {
       {/* Content */}
       <div className={clsx('flex-1 max-w-[85%]', isUser && 'flex flex-col items-end')}>
         {!isUser && agent && (
-          <p className="text-xs text-gray-500 font-mono mb-1">
+          <p className="text-xs text-gray-500 mb-1">
             {agent.name} · {agent.roleDescription}
           </p>
         )}
@@ -113,12 +113,12 @@ export function MessageBubble({ message, onEdit }: MessageBubbleProps) {
                 }
               }}
               rows={3}
-              className="w-full bg-surface-elevated text-white text-sm font-mono px-3 py-2 rounded-lg border border-accent/50 focus:outline-none resize-none"
+              className="w-full bg-surface-elevated text-gray-100 text-sm px-3 py-2 rounded-lg border border-accent/50 focus:outline-none resize-none"
             />
             <div className="flex items-center justify-end gap-2 mt-1.5">
               <button
                 onClick={() => { setEditValue(message.content); setIsEditing(false); }}
-                className="flex items-center gap-1 text-[10px] text-gray-500 hover:text-gray-300 font-mono"
+                className="flex items-center gap-1 text-[11px] text-gray-500 hover:text-gray-300"
               >
                 <X size={11} /> Cancel
               </button>
@@ -128,7 +128,7 @@ export function MessageBubble({ message, onEdit }: MessageBubbleProps) {
                   if (trimmed && trimmed !== message.content) onEdit?.(message.id, trimmed);
                   setIsEditing(false);
                 }}
-                className="flex items-center gap-1 text-[10px] text-accent hover:text-accent-hover font-mono"
+                className="flex items-center gap-1 text-[11px] text-accent hover:text-accent-hover"
               >
                 <Check size={11} /> Save &amp; resend
               </button>
@@ -148,7 +148,7 @@ export function MessageBubble({ message, onEdit }: MessageBubbleProps) {
           <div className={clsx(
           'rounded-lg px-3 py-2.5 text-sm',
           isUser
-            ? 'bg-accent/20 text-white'
+            ? 'bg-accent/20 text-gray-100'
             : 'bg-surface-elevated text-gray-200',
         )}>
           {isUser ? (
@@ -164,12 +164,12 @@ export function MessageBubble({ message, onEdit }: MessageBubbleProps) {
                     const isBlock = className?.includes('language-');
                     return isBlock ? (
                       <pre className="bg-surface rounded p-3 overflow-x-auto my-2">
-                        <code className={clsx('text-xs font-mono', langColor(lang))} {...props}>
+                        <code className={clsx('text-xs', langColor(lang))} {...props}>
                           {children}
                         </code>
                       </pre>
                     ) : (
-                      <code className="bg-surface px-1 py-0.5 rounded text-xs font-mono text-green-400" {...props}>
+                      <code className="bg-surface px-1 py-0.5 rounded text-xs text-green-400" {...props}>
                         {children}
                       </code>
                     );
@@ -188,7 +188,7 @@ export function MessageBubble({ message, onEdit }: MessageBubbleProps) {
           </div>
         </div>
         )}
-        <p className="text-xs text-gray-600 mt-1 font-mono">
+        <p className="text-xs text-gray-600 mt-1">
           {message.timestamp ? new Date(message.timestamp).toLocaleTimeString() : ''}
         </p>
       </div>

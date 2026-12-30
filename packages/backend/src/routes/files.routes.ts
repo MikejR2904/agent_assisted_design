@@ -7,9 +7,9 @@ import AdmZip, { IZipEntry } from 'adm-zip';
 import fs from 'fs/promises';
 import { ConfigManager } from '../config/ConfigManager';
 import { GitService } from '../services/GitService';
+import { workspaceDir } from '../services/workspaceDirs';
 
 const { paths } = ConfigManager.getInstance().get();
-const WORKSPACE_ROOT = paths.workspaceRoot ?? path.resolve(process.cwd(), '../../workspaces');
 const SKILLS_ROOT = paths.skillsRoot ?? path.resolve(process.cwd(), '../../skills');
 const CONFIG_ROOT = paths.configRoot ?? path.resolve(process.cwd(), '../../config');
 
@@ -17,6 +17,11 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
 });
+
+// Large or private to a tool. An opened repository would otherwise list thousands of files.
+const HIDDEN = new Set([
+  '.git', '.nailong', 'node_modules', '.next', 'dist', '.venv', '__pycache__', '.gates', '.pytest_cache', '.ruff_cache',
+]);
 
 // Helper to recursively build tree. `gitStatusByPath` is an optional lookup (populated only
 // when the condition dir already has a .git repo — see the /tree route) used to annotate
@@ -30,7 +35,7 @@ async function buildTree(
   const result: FileEntry[] = [];
 
   for (const entry of entries) {
-    if (entry.name === '.git') continue;
+    if (HIDDEN.has(entry.name)) continue;
     const entryPath = path.join(relativePath, entry.name);
     const fullPath = path.join(dir, entry.name);
     const isDir = entry.isDirectory();
@@ -61,7 +66,7 @@ export function filesRouter(): Router {
   router.get('/tree', async (req, res) => {
     try {
       const condition = (req.query.condition as string) ?? 'agent-assisted';
-      const conditionDir = path.join(WORKSPACE_ROOT, `condition_${condition}`);
+      const conditionDir = workspaceDir(condition);
       const fileService = new FileService(conditionDir);
       // Use the fileService's workspace root to get the absolute path
       const rootDir = fileService.getWorkspaceRoot();
@@ -96,7 +101,7 @@ export function filesRouter(): Router {
     try {
       const filePath = req.query.path as string;
       const condition = (req.query.condition as string) ?? 'agent-assisted';
-      const conditionDir = path.join(WORKSPACE_ROOT, `condition_${condition}`);
+      const conditionDir = workspaceDir(condition);
       const fileService = new FileService(conditionDir);
       const content = await fileService.readFile(filePath);
       res.json({ content, path: filePath });
@@ -146,7 +151,7 @@ export function filesRouter(): Router {
     try {
       const condition = (req.body.condition as string) ?? 'agent-assisted';
       const targetPath = req.body.targetPath as string;
-      const conditionDir = path.join(WORKSPACE_ROOT, `condition_${condition}`);
+      const conditionDir = workspaceDir(condition);
       const fileService = new FileService(conditionDir);
       await fileService.writeFile(targetPath, req.file.buffer.toString('utf-8'));
       logger.info('File uploaded', { targetPath, condition, size: req.file.size });
@@ -161,7 +166,7 @@ export function filesRouter(): Router {
     const files = req.files as Express.Multer.File[];
     const condition = (req.body.condition as string) ?? 'agent-assisted';
     const targetPath = (req.body.targetPath as string) ?? '';
-    const conditionDir = path.join(WORKSPACE_ROOT, `condition_${condition}`);
+    const conditionDir = workspaceDir(condition);
     const fileService = new FileService(conditionDir);
     
     for (const file of files) {
@@ -179,7 +184,7 @@ export function filesRouter(): Router {
     if (!zipFile) return res.status(400).json({ error: 'No ZIP file provided' });
     
     const condition = req.body.condition ?? 'agent-assisted';
-    const conditionDir = path.join(WORKSPACE_ROOT, `condition_${condition}`);
+    const conditionDir = workspaceDir(condition);
     const targetPath = req.body.targetPath ?? '';
     
     const zip = new AdmZip(zipFile.buffer);
@@ -203,7 +208,7 @@ export function filesRouter(): Router {
     try {
       const { condition, sourcePath, destPath } = req.body as { condition?: string; sourcePath: string; destPath: string };
       if (!sourcePath || !destPath) return res.status(400).json({ error: 'sourcePath and destPath required' });
-      const conditionDir = path.join(WORKSPACE_ROOT, `condition_${condition ?? 'agent-assisted'}`);
+      const conditionDir = workspaceDir(condition);
       const fileService = new FileService(conditionDir);
       await fileService.movePath(sourcePath, destPath);
       logger.info('File moved', { sourcePath, destPath, condition });
@@ -219,7 +224,7 @@ export function filesRouter(): Router {
     try {
       const { condition, sourcePath, destPath } = req.body as { condition?: string; sourcePath: string; destPath: string };
       if (!sourcePath || !destPath) return res.status(400).json({ error: 'sourcePath and destPath required' });
-      const conditionDir = path.join(WORKSPACE_ROOT, `condition_${condition ?? 'agent-assisted'}`);
+      const conditionDir = workspaceDir(condition);
       const fileService = new FileService(conditionDir);
       await fileService.copyPath(sourcePath, destPath);
       logger.info('File copied', { sourcePath, destPath, condition });
@@ -237,7 +242,7 @@ export function filesRouter(): Router {
       const condition = (req.query.condition as string) ?? 'agent-assisted';
       if (!filePath) return res.status(400).json({ error: 'path required' });
 
-      const conditionDir = path.join(WORKSPACE_ROOT, `condition_${condition}`);
+      const conditionDir = workspaceDir(condition);
       const fileService = new FileService(conditionDir);
       const fullPath = fileService.resolve(filePath);
 

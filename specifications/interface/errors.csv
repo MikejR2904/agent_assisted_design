@@ -1,0 +1,7 @@
+code,meaning,raised by
+0,No error,
+1,Slot number out of range,"LOAD_TILE, COMPUTE_TILE"
+2,Rows or columns out of range,"LOAD_TILE, STORE_TILE"
+3,Address not aligned,STORE_TILE with INT32
+4,Bus error on a load,LOAD_TILE
+5,Bus error on a store,STORE_TILE

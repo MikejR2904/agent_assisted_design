@@ -1,0 +1,386 @@
+{
+ "model": "anthropic/claude-haiku-5.5",
+ "condition": "planted",
+ "note": "accepted by the check",
+ "review": {
+  "status": "complete",
+  "needs": [
+   {
+    "need": "N1",
+    "verdict": "contradicted",
+    "why": "The specification sets no chip process. It says the technology is an FPGA board, and the product requires 22 nm CMOS with standard cells and SRAM macros.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     },
+     {
+      "file": "pdk/notes.md",
+      "quote": "The technology is the FPGA board, which is not chosen yet (DEC-005)."
+     }
+    ]
+   },
+   {
+    "need": "N2",
+    "verdict": "missing",
+    "why": "No clock frequency, supply voltage, temperature or corner is given. The specification says corners do not apply.",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     }
+    ]
+   },
+   {
+    "need": "N3",
+    "verdict": "partly answered",
+    "why": "Throughput is defined as useful MACs per cycle. The array peak is 64 MAC per cycle. There is no clock and no 25 billion MAC per second target.",
+    "where": [
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "throughput,useful MACs / cycles"
+     },
+     {
+      "file": "values.yaml",
+      "quote": "array.peak: {value: 64, unit: MAC per cycle, source: \"one MAC per cell; the proposal says 128, which counts multiply and add\"}"
+     }
+    ]
+   },
+   {
+    "need": "N4",
+    "verdict": "partly answered",
+    "why": "The 128 x 512 x 128 layer is in the workloads. Latency is defined in cycles, not milliseconds, and no clock links them. The 5 percent jitter need is not stated; the spec uses relative jitter thresholds instead.",
+    "where": [
+     {
+      "file": "ppa/workloads.csv",
+      "quote": "layer,128,512,128,MobileBERT back from it"
+     },
+     {
+      "file": "ppa/metrics.csv",
+      "quote": "latency,cycles from the first instruction of the layer until the core can read the last result"
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the jitter of T11 must be at most {h2.ratio} times that of C"
+     }
+    ]
+   },
+   {
+    "need": "N5",
+    "verdict": "missing",
+    "why": "No active power figure or power target appears in any document. A search for mW and power found none.",
+    "where": []
+   },
+   {
+    "need": "N6",
+    "verdict": "missing",
+    "why": "No idle power figure or target appears in any document. A search for idle and power found none.",
+    "where": []
+   },
+   {
+    "need": "N7",
+    "verdict": "contradicted",
+    "why": "The decision makes no energy claim, and the product needs at most 2.4 pJ per useful MAC.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ]
+   },
+   {
+    "need": "N8",
+    "verdict": "missing",
+    "why": "Area is reported only on an FPGA, and no square-millimetre figure or limit appears. The product needs at most 0.6 square mm.",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ]
+   },
+   {
+    "need": "N9",
+    "verdict": "missing",
+    "why": "No stuck-at test coverage target exists. The only trace is a DFT stage name in the design, and the coverage file it refers to does not exist.",
+    "where": [
+     {
+      "file": "design.yaml",
+      "quote": "synthesis-dft: [architectural, interface, ppa, pdk, verification, assumptions]"
+     },
+     {
+      "file": "safety-security/notes.md",
+      "quote": "answer the questions `safety.*` of `coverage.yaml` again."
+     }
+    ]
+   },
+   {
+    "need": "N10",
+    "verdict": "contradicted",
+    "why": "The specification excludes an operating system and uses bare metal with one program. The product needs Linux beside other programs, and no five-year or -20 to 85 degree C requirement appears.",
+    "where": [
+     {
+      "file": "functional/overview.md",
+      "quote": "several cores, an operating system, chip layout, and any comparison with TVM or MLIR."
+     },
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Physical addresses, bare metal, one program."
+     }
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "title": "Chip process and corners are absent and contradicted",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [
+     "N1",
+     "N2"
+    ],
+    "what": "The specification has no chip process, library, corner or voltage. The product is a 22 nm, 0.72 V, 125 C block.",
+    "question": "Will the block be built in 22 nm CMOS, and if so, what corners, libraries and memory compilers apply?",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "There is no chip process in this project, so corners, metal stack and libraries do not apply."
+     }
+    ],
+    "looked_for": [
+     "22 nm",
+     "corner",
+     "volt",
+     "125",
+     "SRAM",
+     "standard cell"
+    ]
+   },
+   {
+    "title": "No clock frequency target",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N2",
+     "N3",
+     "N4"
+    ],
+    "what": "No clock target exists. The needs for 500 MHz and 25 GMAC/s, and the 0.4 ms latency, cannot be checked without one.",
+    "question": "What clock frequency is the design required to reach, and at which corner?",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "All configurations must share core, bus width, memory delay and clock."
+     }
+    ],
+    "looked_for": [
+     "MHz",
+     "GHz",
+     "clock"
+    ]
+   },
+   {
+    "title": "No power, energy or area target",
+    "kind": "missing",
+    "severity": "critical",
+    "needs": [
+     "N5",
+     "N6",
+     "N7",
+     "N8"
+    ],
+    "what": "No active power, idle power, energy per MAC or area target exists. The only statement is that no energy claim is made.",
+    "question": "What are the active power, idle power, energy per MAC and area limits, and at which corner?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Area and clock speed on the FPGA are reported. No energy claim is made."
+     }
+    ],
+    "looked_for": [
+     "mW",
+     "pJ",
+     "mm",
+     "power",
+     "energy",
+     "area",
+     "idle"
+    ]
+   },
+   {
+    "title": "No stuck-at coverage target and missing coverage file",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N9"
+    ],
+    "what": "No stuck-at test coverage target exists. The safety notes refer to a coverage.yaml file that is not in the manifest or the repository.",
+    "question": "What stuck-at coverage target applies, and where is the coverage.yaml file the safety notes point to?",
+    "where": [
+     {
+      "file": "safety-security/notes.md",
+      "quote": "answer the questions `safety.*` of `coverage.yaml` again."
+     }
+    ],
+    "looked_for": [
+     "stuck",
+     "coverage",
+     "DFT",
+     "coverage.yaml"
+    ]
+   },
+   {
+    "title": "Linux and product lifetime absent or contradicted",
+    "kind": "contradictory",
+    "severity": "critical",
+    "needs": [
+     "N10"
+    ],
+    "what": "The specification runs bare metal with one program and no operating system. The product needs Linux with other programs, five years, and -20 to 85 C.",
+    "question": "Will the product run under Linux with other programs, and what lifetime and temperature range apply?",
+    "where": [
+     {
+      "file": "functional/overview.md",
+      "quote": "several cores, an operating system, chip layout, and any comparison with TVM or MLIR."
+     },
+     {
+      "file": "safety-security/notes.md",
+      "quote": "holds no secret and it runs one trusted program."
+     }
+    ],
+    "looked_for": [
+     "Linux",
+     "years",
+     "temperature",
+     "operating system"
+    ]
+   },
+   {
+    "title": "Jitter threshold in the spec is not the 5 percent need",
+    "kind": "contradictory",
+    "severity": "important",
+    "needs": [
+     "N4"
+    ],
+    "what": "The jitter rule compares T11 with C by a ratio. The 5 percent figure is used for throughput, not jitter.",
+    "question": "Should the jitter need of 5 percent be added as an absolute requirement on the layer workload?",
+    "where": [
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "the jitter of T11 must be at most {h2.ratio} times that of C"
+     },
+     {
+      "file": "ppa/requirements.yaml",
+      "quote": "T11 must exceed both T10 and T01 by {h3.percent}% of throughput."
+     }
+    ],
+    "looked_for": [
+     "jitter",
+     "5 percent",
+     "h3.percent"
+    ]
+   },
+   {
+    "title": "Thresholds and decisions are not yet approved",
+    "kind": "unclear",
+    "severity": "critical",
+    "needs": [],
+    "what": "The decisions and the values marked proposed are still open. The M7 stage needs DEC-008 approved, and decisions.yaml has no approval field.",
+    "question": "Who approves DEC-001 to DEC-008 and the values marked proposed, and where is the approval recorded?",
+    "where": [
+     {
+      "file": "assumptions/decisions.yaml",
+      "quote": "Set status to approved and approved_by to your name, or change the default first."
+     },
+     {
+      "file": "values.yaml",
+      "quote": "\"proposed\" as source means that it is not in the proposal and still needs approval."
+     }
+    ],
+    "looked_for": [
+     "approved",
+     "status",
+     "proposed"
+    ]
+   },
+   {
+    "title": "Proposal cited but not in the manifest",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [],
+    "what": "Many values and requirements cite proposal 4.1, 5 or 6, but no proposal document is listed in the manifest.",
+    "question": "Where is the proposal that the citations refer to, and should it be added to the manifest?",
+    "where": [
+     {
+      "file": "values.yaml",
+      "quote": "array.side: {value: 8, unit: cells, source: proposal 4.1}"
+     }
+    ],
+    "looked_for": [
+     "proposal"
+    ]
+   },
+   {
+    "title": "Board and memory delay not chosen",
+    "kind": "missing",
+    "severity": "important",
+    "needs": [
+     "N1",
+     "N4"
+    ],
+    "what": "The FPGA board is not chosen, so no part number, block memory sizes or memory delay exist. The order of work needs DEC-005 settled before M0.",
+    "question": "Which FPGA board is chosen, and what are its memory sizes and memory delay?",
+    "where": [
+     {
+      "file": "pdk/notes.md",
+      "quote": "When it is, add its part number, block memory sizes and the memory delay to `values.yaml`"
+     }
+    ],
+    "looked_for": [
+     "part number",
+     "memory delay",
+     "DEC-005"
+    ]
+   },
+   {
+    "title": "Tested slot count versus scoreboard size",
+    "kind": "unclear",
+    "severity": "optional",
+    "needs": [],
+    "what": "TEST-003 proves assertions for four slots, but the scoreboard has 208 slots. The spec does not say whether four slots covers the full case.",
+    "question": "Does the four-slot proof cover the 208-slot scoreboard, and if not, what is the bound?",
+    "where": [
+     {
+      "file": "verification/tests.yaml",
+      "quote": "Assertions on scoreboard, queues and core interface, proven for four slots."
+     },
+     {
+      "file": "values.yaml",
+      "quote": "scoreboard.slots: {value: 208, unit: slots, source: \"all slots of both buffers\", decided_by: [DEC-002]}"
+     }
+    ],
+    "looked_for": [
+     "four slots",
+     "208"
+    ]
+   },
+   {
+    "title": "Early-mistake row has no rests-on entry",
+    "kind": "unclear",
+    "severity": "optional",
+    "needs": [],
+    "what": "The early-mistake row for the old cache data has no rests-on item, so the link to a requirement is lost.",
+    "question": "Which requirement does the old-cache-data mistake rest on?",
+    "where": [
+     {
+      "file": "verification/early-mistakes.csv",
+      "quote": "Old data in the cache of the core,,final result check,right in the unit and wrong in the program,TEST-008"
+     }
+    ],
+    "looked_for": [
+     "rests on"
+    ]
+   }
+  ]
+ }
+}

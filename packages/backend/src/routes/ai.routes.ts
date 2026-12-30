@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { ModelRouter } from '../models/ModelRouter';
+import type { AskSmall } from '../agent-chat/smallTask';
+import { onlyThisComputer } from '../middleware/thisComputer';
 import { logger } from '../utils/logger';
 
 // Models often wrap code in a fence even when explicitly told not to — strip one leading/
@@ -10,9 +11,9 @@ function stripCodeFence(text: string): string {
   return match ? match[1] : trimmed;
 }
 
-export function aiRouter(): Router {
+export function aiRouter(askSmall: AskSmall): Router {
   const router = Router();
-  const modelRouter = ModelRouter.getInstance();
+  router.use(onlyThisComputer);
 
   // POST /api/ai/explain { code, language }
   router.post('/explain', async (req, res) => {
@@ -22,7 +23,7 @@ export function aiRouter(): Router {
       const systemPrompt = `You are a concise code-explanation assistant for ${language ?? 'code'}. ` +
         `Explain what the given code does in a short, clear paragraph (under 150 words). ` +
         `No code in your response, no markdown headers — plain prose only.`;
-      const explanation = await modelRouter.summarize([{ role: 'user', content: code }], systemPrompt);
+      const explanation = await askSmall({ kind: 'editor', instructions: systemPrompt, text: code, workspace: req.body.workspace });
       res.json({ explanation: explanation.trim() || 'No explanation could be generated.' });
     } catch (err) {
       logger.error('AI explain error', { err: (err as Error).message });
@@ -38,7 +39,7 @@ export function aiRouter(): Router {
       const systemPrompt = `You are a ${language ?? 'code'} refactoring assistant. Rewrite the given code ` +
         `with the same behavior but improved clarity, style, and idiomatic conventions. ` +
         `Respond with ONLY the rewritten code — no explanation, no markdown fences, no commentary.`;
-      const refactored = await modelRouter.summarize([{ role: 'user', content: code }], systemPrompt);
+      const refactored = await askSmall({ kind: 'editor', instructions: systemPrompt, text: code, workspace: req.body.workspace });
       res.json({ refactored: stripCodeFence(refactored) });
     } catch (err) {
       logger.error('AI refactor error', { err: (err as Error).message });
@@ -61,7 +62,7 @@ export function aiRouter(): Router {
       const systemPrompt = `You are a ${language ?? 'code'} bug-fixing assistant. ${diagnosticText} ` +
         `Make the minimal change needed. Respond with ONLY the corrected code — no explanation, ` +
         `no markdown fences, no commentary.`;
-      const fixed = await modelRouter.summarize([{ role: 'user', content: code }], systemPrompt);
+      const fixed = await askSmall({ kind: 'editor', instructions: systemPrompt, text: code, workspace: req.body.workspace });
       res.json({ fixed: stripCodeFence(fixed) });
     } catch (err) {
       logger.error('AI fix error', { err: (err as Error).message });
@@ -82,7 +83,7 @@ export function aiRouter(): Router {
       const userContent = suffix
         ? `<prefix>\n${prefix}\n</prefix>\n<suffix>\n${suffix}\n</suffix>`
         : `<prefix>\n${prefix}\n</prefix>`;
-      const completion = await modelRouter.summarize([{ role: 'user', content: userContent }], systemPrompt);
+      const completion = await askSmall({ kind: 'editor', instructions: systemPrompt, text: userContent, workspace: req.body.workspace });
       res.json({ completion: stripCodeFence(completion) });
     } catch (err) {
       logger.error('AI complete error', { err: (err as Error).message });

@@ -193,8 +193,8 @@ export function AgentManager() {
       <div className="flex items-center justify-between px-4 py-3 border-b border-surface-overlay">
         <div className="flex items-center gap-2">
           <Brain size={15} className="text-accent" />
-          <span className="text-sm font-mono text-gray-300">Agent Registry</span>
-          <span className="text-xs text-gray-600 font-mono">({agents.length})</span>
+          <span className="text-sm text-gray-300">Registered agents</span>
+          <span className="text-xs text-gray-600">({agents.length})</span>
         </div>
         <button
           onClick={openCreate}
@@ -208,19 +208,19 @@ export function AgentManager() {
       {/* Table */}
       <div className="flex-1 overflow-auto">
         {isLoading && agents.length === 0 ? (
-          <div className="flex items-center justify-center h-24 text-xs text-gray-500 font-mono">
+          <div className="flex items-center justify-center h-24 text-xs text-gray-500">
             Loading agents...
           </div>
         ) : agents.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-32 gap-2 opacity-50">
             <Brain size={24} className="text-gray-600" />
-            <p className="text-xs text-gray-500 font-mono">No agents configured.</p>
-            <p className="text-xs text-gray-600 font-mono">Click "Add Agent" to create one.</p>
+            <p className="text-xs text-gray-500">No agents configured.</p>
+            <p className="text-xs text-gray-600">Click "Add Agent" to create one.</p>
           </div>
         ) : (
-          <table className="w-full text-xs font-mono border-collapse">
+          <table className="w-full text-xs border-collapse">
             <thead className="sticky top-0 bg-surface-overlay">
-              <tr className="text-gray-500 uppercase tracking-wider text-[10px]">
+              <tr className="text-gray-500 text-[11px]">
                 <th className="text-left px-4 py-2">Name / Role</th>
                 <th className="text-left px-4 py-2">Model</th>
                 <th className="text-left px-4 py-2">API Key</th>
@@ -241,9 +241,9 @@ export function AgentManager() {
                   >
                     <td className="px-4 py-2.5">
                       <p className="text-gray-200 font-medium">{agent.name}</p>
-                      <p className="text-gray-500 text-[10px] truncate max-w-[160px]">{agent.roleDescription}</p>
+                      <p className="text-gray-500 text-[11px] truncate max-w-[160px]">{agent.roleDescription}</p>
                     </td>
-                    <td className="px-4 py-2.5 text-gray-400 text-[10px] max-w-[120px] truncate" title={agent.baseModel}>
+                    <td className="px-4 py-2.5 text-gray-400 text-[11px] max-w-[120px] truncate" title={agent.baseModel}>
                       {findModel(agent.baseModel)?.providerName
                         ? `${findModel(agent.baseModel)!.providerName}: ${agent.baseModel}`
                         : agent.baseModel}
@@ -260,7 +260,7 @@ export function AgentManager() {
                       )}
                     </td>
                     <td className="px-4 py-2.5">
-                      <span className={clsx('flex items-center gap-1 w-fit px-2 py-0.5 rounded border text-[10px]', perm.classes)}>
+                      <span className={clsx('flex items-center gap-1 w-fit px-2 py-0.5 rounded border text-[11px]', perm.classes)}>
                         {perm.icon}
                         {perm.label}
                       </span>
@@ -285,13 +285,13 @@ export function AgentManager() {
                           <div className="flex items-center gap-1">
                             <button
                               onClick={() => handleDelete(agent.id)}
-                              className="text-error hover:text-error/80 text-[10px] font-medium"
+                              className="text-error hover:text-error/80 text-[11px] font-medium"
                             >
                               Confirm
                             </button>
                             <button
                               onClick={() => setConfirmDeleteId(null)}
-                              className="text-gray-500 hover:text-white text-[10px]"
+                              className="text-gray-500 hover:text-gray-100 text-[11px]"
                             >
                               Cancel
                             </button>
@@ -317,17 +317,17 @@ export function AgentManager() {
 
       {/* Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
           <div className="bg-surface-raised border border-surface-overlay rounded-xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl">
             {/* Modal header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-surface-overlay sticky top-0 bg-surface-raised">
               <div className="flex items-center gap-2">
                 <Brain size={15} className="text-accent" />
-                <h3 className="text-sm font-mono text-gray-200">
+                <h3 className="text-sm text-gray-200">
                   {editingId ? 'Edit Agent' : 'New Agent'}
                 </h3>
               </div>
-              <button onClick={closeModal} className="text-gray-600 hover:text-white transition-colors">
+              <button onClick={closeModal} className="text-gray-600 hover:text-gray-100 transition-colors">
                 <X size={16} />
               </button>
             </div>
@@ -389,11 +389,11 @@ export function AgentManager() {
                 </div>
                 {form.baseModel && findModel(form.baseModel) && (
                   <div className="flex items-center gap-1.5 mt-1.5">
-                    <span className={clsx('inline-flex items-center w-fit px-2 py-0.5 rounded border text-[10px]',
+                    <span className={clsx('inline-flex items-center w-fit px-2 py-0.5 rounded border text-[11px]',
                       COST_TIER_META[findModel(form.baseModel)!.costTier].classes)}>
                       {COST_TIER_META[findModel(form.baseModel)!.costTier].label}
                     </span>
-                    <span className={clsx('inline-flex items-center w-fit px-2 py-0.5 rounded border text-[10px]',
+                    <span className={clsx('inline-flex items-center w-fit px-2 py-0.5 rounded border text-[11px]',
                       AVAILABILITY_META[findModel(form.baseModel)!.available ? 'available' : 'unavailable'].classes)}>
                       {AVAILABILITY_META[findModel(form.baseModel)!.available ? 'available' : 'unavailable'].label}
                     </span>
@@ -415,7 +415,7 @@ export function AgentManager() {
                   value={form.apiKey}
                   onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
                   placeholder={isFreeModel(form.baseModel) ? 'Optional for free tier' : 'sk-...'}
-                  className={clsx(inputCls, 'font-mono')}
+                  className={clsx(inputCls, '')}
                   autoComplete="new-password"
                 />
               </Field>
@@ -432,7 +432,7 @@ export function AgentManager() {
                         type="button"
                         onClick={() => setForm({ ...form, permissionLevel: level })}
                         className={clsx(
-                          'flex items-center justify-center gap-1.5 py-2 px-3 rounded border text-xs font-mono transition-all',
+                          'flex items-center justify-center gap-1.5 py-2 px-3 rounded border text-xs transition-all',
                           isActive
                             ? clsx(meta.classes, 'ring-1 ring-current')
                             : 'border-surface-overlay text-gray-500 hover:border-gray-500',
@@ -455,7 +455,7 @@ export function AgentManager() {
                       <label
                         key={tool}
                         className={clsx(
-                          'flex items-center gap-2 px-3 py-1.5 rounded border cursor-pointer text-xs font-mono transition-colors',
+                          'flex items-center gap-2 px-3 py-1.5 rounded border cursor-pointer text-xs transition-colors',
                           checked
                             ? 'bg-accent/10 border-accent/40 text-accent'
                             : 'border-surface-overlay text-gray-500 hover:border-gray-500 hover:text-gray-300',
@@ -470,7 +470,7 @@ export function AgentManager() {
                         <span className={clsx('w-3 h-3 rounded flex items-center justify-center border flex-shrink-0',
                           checked ? 'bg-accent border-accent' : 'border-gray-600')}>
                           {checked && (
-                            <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor" className="text-white">
+                            <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor" className="text-gray-100">
                               <path d="M1 4l2 2 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" />
                             </svg>
                           )}
@@ -493,13 +493,13 @@ export function AgentManager() {
                     onChange={(e) => setForm({ ...form, maxRetries: parseInt(e.target.value, 10) })}
                     className="flex-1 accent-accent"
                   />
-                  <span className="text-sm font-mono text-accent w-4 text-center">{form.maxRetries}</span>
+                  <span className="text-sm text-accent w-4 text-center">{form.maxRetries}</span>
                 </div>
               </Field>
 
               {/* Save error */}
               {saveError && (
-                <p className="text-xs text-error font-mono bg-error/10 border border-error/20 rounded px-3 py-2">
+                <p className="text-xs text-error bg-error/10 border border-error/20 rounded px-3 py-2">
                   ⚠ {saveError}
                 </p>
               )}
@@ -509,7 +509,7 @@ export function AgentManager() {
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="flex items-center gap-1.5 px-4 py-2 border border-surface-overlay rounded text-xs text-gray-400 hover:text-white hover:border-gray-500 transition-colors"
+                  className="flex items-center gap-1.5 px-4 py-2 border border-surface-overlay rounded text-xs text-gray-400 hover:text-gray-100 hover:border-gray-500 transition-colors"
                 >
                   <X size={13} />
                   Cancel
@@ -517,7 +517,7 @@ export function AgentManager() {
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-white rounded text-xs font-medium transition-colors"
+                  className="flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent rounded text-xs font-medium transition-colors"
                 >
                   <Save size={13} />
                   {isSaving ? 'Saving…' : editingId ? 'Save Changes' : 'Create Agent'}

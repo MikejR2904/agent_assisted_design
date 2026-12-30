@@ -227,8 +227,8 @@ export function ProviderManager() {
       <div className="flex items-center justify-between px-4 py-3 border-b border-surface-overlay">
         <div className="flex items-center gap-2">
           <Plug size={15} className="text-accent" />
-          <span className="text-sm font-mono text-gray-300">Provider Registry</span>
-          <span className="text-xs text-gray-600 font-mono">({rows.length})</span>
+          <span className="text-sm text-gray-300">Providers</span>
+          <span className="text-xs text-gray-600">({rows.length})</span>
         </div>
         <button
           onClick={openCreate}
@@ -242,18 +242,18 @@ export function ProviderManager() {
       {/* Table */}
       <div className="flex-1 overflow-auto">
         {loadError && (
-          <p className="text-xs text-error font-mono bg-error/10 border-b border-error/20 px-4 py-2">
+          <p className="text-xs text-error bg-error/10 border-b border-error/20 px-4 py-2">
             ⚠ {loadError}
           </p>
         )}
         {isLoading && rows.length === 0 ? (
-          <div className="flex items-center justify-center h-24 text-xs text-gray-500 font-mono">
+          <div className="flex items-center justify-center h-24 text-xs text-gray-500">
             Loading providers...
           </div>
         ) : (
-          <table className="w-full text-xs font-mono border-collapse">
+          <table className="w-full text-xs border-collapse">
             <thead className="sticky top-0 bg-surface-overlay">
-              <tr className="text-gray-500 uppercase tracking-wider text-[10px]">
+              <tr className="text-gray-500 text-[11px]">
                 <th className="text-left px-4 py-2">Provider</th>
                 <th className="text-left px-4 py-2">Type</th>
                 <th className="text-left px-4 py-2">Cost Tier</th>
@@ -275,16 +275,16 @@ export function ProviderManager() {
                       <p className="text-gray-200 font-medium flex items-center gap-1.5">
                         {row.name}
                         {isDefault && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded border border-surface-overlay text-gray-500">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded border border-surface-overlay text-gray-500">
                             Built-in
                           </span>
                         )}
                       </p>
-                      <p className="text-gray-600 text-[10px]">{row.id}</p>
+                      <p className="text-gray-600 text-[11px]">{row.id}</p>
                     </td>
                     <td className="px-4 py-2.5 text-gray-400">{row.type}</td>
                     <td className="px-4 py-2.5">
-                      <span className={clsx('w-fit px-2 py-0.5 rounded border text-[10px]', COST_TIER_META[row.costTier].classes)}>
+                      <span className={clsx('w-fit px-2 py-0.5 rounded border text-[11px]', COST_TIER_META[row.costTier].classes)}>
                         {COST_TIER_META[row.costTier].label}
                       </span>
                     </td>
@@ -325,13 +325,13 @@ export function ProviderManager() {
                             <div className="flex items-center gap-1">
                               <button
                                 onClick={() => handleDelete(row.id)}
-                                className="text-error hover:text-error/80 text-[10px] font-medium"
+                                className="text-error hover:text-error/80 text-[11px] font-medium"
                               >
                                 Confirm
                               </button>
                               <button
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="text-gray-500 hover:text-white text-[10px]"
+                                className="text-gray-500 hover:text-gray-100 text-[11px]"
                               >
                                 Cancel
                               </button>
@@ -358,16 +358,16 @@ export function ProviderManager() {
 
       {/* Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
           <div className="bg-surface-raised border border-surface-overlay rounded-xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-surface-overlay sticky top-0 bg-surface-raised">
               <div className="flex items-center gap-2">
                 <Plug size={15} className="text-accent" />
-                <h3 className="text-sm font-mono text-gray-200">
+                <h3 className="text-sm text-gray-200">
                   {editingId ? 'Edit Provider' : 'New Provider'}
                 </h3>
               </div>
-              <button onClick={closeModal} className="text-gray-600 hover:text-white transition-colors">
+              <button onClick={closeModal} className="text-gray-600 hover:text-gray-100 transition-colors">
                 <X size={16} />
               </button>
             </div>
@@ -416,7 +416,7 @@ export function ProviderManager() {
                   value={form.baseURL}
                   onChange={(e) => setForm({ ...form, baseURL: e.target.value })}
                   placeholder="https://openrouter.ai/api/v1"
-                  className={clsx(inputCls, 'font-mono')}
+                  className={clsx(inputCls, '')}
                 />
               </Field>
 
@@ -426,7 +426,7 @@ export function ProviderManager() {
                   value={form.apiKeyEnv}
                   onChange={(e) => setForm({ ...form, apiKeyEnv: e.target.value })}
                   placeholder="OPENROUTER_API_KEY"
-                  className={clsx(inputCls, 'font-mono')}
+                  className={clsx(inputCls, '')}
                 />
               </Field>
 
@@ -441,7 +441,7 @@ export function ProviderManager() {
                   value={form.apiKey}
                   onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
                   placeholder={editingId ? '•••• (unchanged)' : 'sk-...'}
-                  className={clsx(inputCls, 'font-mono')}
+                  className={clsx(inputCls, '')}
                   autoComplete="new-password"
                 />
               </Field>
@@ -479,7 +479,7 @@ export function ProviderManager() {
                   value={form.modelsText}
                   onChange={(e) => setForm({ ...form, modelsText: e.target.value })}
                   placeholder="qwen/qwen3.6-plus:free, meta-llama/llama-3.1-405b-instruct:free"
-                  className={clsx(inputCls, 'font-mono')}
+                  className={clsx(inputCls, '')}
                 />
               </Field>
 
@@ -489,11 +489,11 @@ export function ProviderManager() {
                   onChange={(e) => setForm({ ...form, headersText: e.target.value })}
                   placeholder={'{\n  "HTTP-Referer": "https://your-app.com"\n}'}
                   rows={3}
-                  className={clsx(inputCls, 'font-mono resize-y')}
+                  className={clsx(inputCls, ' resize-y')}
                 />
               </Field>
 
-              <label className="flex items-center gap-2 text-xs font-mono text-gray-400 cursor-pointer w-fit">
+              <label className="flex items-center gap-2 text-xs text-gray-400 cursor-pointer w-fit">
                 <input
                   type="checkbox"
                   checked={form.enabled}
@@ -504,7 +504,7 @@ export function ProviderManager() {
               </label>
 
               {saveError && (
-                <p className="text-xs text-error font-mono bg-error/10 border border-error/20 rounded px-3 py-2">
+                <p className="text-xs text-error bg-error/10 border border-error/20 rounded px-3 py-2">
                   ⚠ {saveError}
                 </p>
               )}
@@ -513,7 +513,7 @@ export function ProviderManager() {
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="flex items-center gap-1.5 px-4 py-2 border border-surface-overlay rounded text-xs text-gray-400 hover:text-white hover:border-gray-500 transition-colors"
+                  className="flex items-center gap-1.5 px-4 py-2 border border-surface-overlay rounded text-xs text-gray-400 hover:text-gray-100 hover:border-gray-500 transition-colors"
                 >
                   <X size={13} />
                   Cancel
@@ -521,7 +521,7 @@ export function ProviderManager() {
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-white rounded text-xs font-medium transition-colors"
+                  className="flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent rounded text-xs font-medium transition-colors"
                 >
                   <Save size={13} />
                   {isSaving ? 'Saving…' : editingId ? 'Save Changes' : 'Add Provider'}

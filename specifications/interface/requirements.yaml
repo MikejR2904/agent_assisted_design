@@ -1,0 +1,40 @@
+- id: REQ-IFACE-001
+  text: The unit must connect through CV-X-IF and use only its issue, commit and result parts.
+  source: proposal 4.1; CVA6 requires no others
+  assumes: [ASM-001]
+  tests: [TEST-003]
+- id: REQ-IFACE-002
+  text: No tile operation may start before the core commits it. A killed one must leave no trace.
+  source: CV-X-IF specification
+  depends_on: [REQ-IFACE-001]
+  tests: [TEST-003, TEST-005, TEST-010]
+- id: REQ-IFACE-003
+  text: Every accepted and committed instruction must return exactly one result. For all but FENCE_TILE this must happen when it enters its queue.
+  source: CV-X-IF specification
+  depends_on: [REQ-IFACE-001]
+  assumes: [ASM-003]
+  tests: [TEST-003]
+- id: REQ-IFACE-004
+  text: An instruction with an unknown funct7 must be refused, so that the core raises an illegal instruction.
+  source: proposed
+  depends_on: [REQ-IFACE-001]
+  tests: [TEST-005]
+- id: REQ-IFACE-005
+  text: Rows and columns must lie between 1 and {array.side}. Values outside them must not be read from or written to memory. The rest of a loaded tile must become 0.
+  source: proposed
+  tests: [TEST-004]
+- id: REQ-IFACE-006
+  text: An input slot above {spm.last_input_slot}, a size outside its limits, or an INT32 store to an address that is no multiple of {result.int32_bytes} must set the error status and change no memory.
+  source: proposed
+  depends_on: [REQ-IFACE-005]
+  tests: [TEST-005]
+- id: REQ-IFACE-007
+  text: A bus error must set the error status. No later store may change memory until FENCE_TILE has returned the status.
+  source: proposed
+  depends_on: [REQ-FUNC-005]
+  tests: [TEST-005]
+- id: REQ-IFACE-008
+  text: The port to memory must be an AXI4 master of {bus.bits} bits and move one transfer per cycle when memory is ready.
+  source: AxiDataWidth of the CVA6 configuration
+  depends_on: [REQ-ARCH-008]
+  tests: [TEST-007]

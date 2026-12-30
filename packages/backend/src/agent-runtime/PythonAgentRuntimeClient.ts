@@ -3,6 +3,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { z } from 'zod';
 import { AppError } from '../errors/AppError';
 import { ErrorCategory } from '../errors/ErrorTypes';
+import { APPROVER_TOKEN_VARIABLE, HOST_TOKEN_VARIABLE, assertDistinct } from './runtimeCredentials';
 
 /**
  * The TypeScript-to-Python integration boundary. Python owns BaseAgent,
@@ -37,7 +38,14 @@ const RuntimeEnvelopeSchema = z.object({
   lock: z.unknown().optional(),
   worktree: z.unknown().optional(),
   integrity_chain_valid: z.boolean().optional(),
+  integrity_failure: z.unknown().optional(),
+  valid: z.boolean().optional(),
+  tool_names: z.array(z.string()).optional(),
+  context: z.unknown().optional(),
   state: z.unknown().optional(),
+  approvals: z.unknown().optional(),
+  binding: z.unknown().optional(),
+  decision_record: z.unknown().optional(),
   errors: z.array(z.object({
     message: z.string(),
     type: z.string().optional(),
@@ -82,9 +90,6 @@ type PythonRuntimeTool =
   | 'complete_controller'
   | 'cancel_controller'
   | 'process_specification_manifest'
-  | 'select_task_context'
-  | 'validate_gate_one'
-  | 'soft_lock_specification'
   | 'list_telemetry_runs'
   | 'get_telemetry_events'
   | 'get_audit_log'
@@ -94,19 +99,62 @@ type PythonRuntimeTool =
   | 'record_metric_observation'
   | 'get_telemetry_metrics'
   | 'create_telemetry_report'
-  | 'get_git_repository_state'
-  | 'classify_specification_version'
-  | 'create_specification_git_lock'
-  | 'create_variant_worktree';
+  | 'list_run_approvals'
+  | 'list_task_approvals'
+  | 'decide_task_approval'
+  | 'resolve_project_question'
+  | 'clear_project_blocker'
+  | 'grant_elastic_capacity'
+  | 'decline_elastic_requests'
+  | 'get_flow_state'
+  | 'get_flow_memory'
+  | 'decide_lesson';
+
+/**
+ * Tools the runtime reserves for its approver credential, with the field that carries the digest
+ * the approver reviewed. Anything not listed here is presented with the host credential, so a
+ * tool added to the runtime stays host-only until it is named here on purpose.
+ */
+const APPROVAL_BINDING_FIELD = {
+  submit_approval: 'request_hash',
+  decide_task_approval: 'request_hash',
+  approve_controller_plan: 'plan_hash',
+  approve_orchestration: 'plan_hash',
+  record_human_project_decision: 'state_hash',
+  resolve_project_question: 'state_hash',
+  clear_project_blocker: 'state_hash',
+  grant_elastic_capacity: 'run_hash',
+  decline_elastic_requests: 'run_hash',
+  decide_lesson: 'state_hash',
+} as const satisfies Partial<Record<PythonRuntimeTool, string>>;
+
+type ApprovalRuntimeTool = keyof typeof APPROVAL_BINDING_FIELD;
+
+const AUTHORIZATION_REFUSALS = new Set(['OperationNotPermitted', 'ApprovalsDisabled', 'Unauthenticated']);
+const DECISION_REFUSALS = new Set(['ApprovalStale', 'ApprovalExpired', 'ApprovalBindingRequired']);
+
+/**
+ * What an approver reviewed before deciding: the digest the runtime returned when it showed the
+ * plan, request or state (`binding.plan_hash`, `request_hash`, `state.state_hash`, `run.run_hash`),
+ * and an optional label naming who decided. The runtime records the label but never trusts it.
+ */
+export interface DecisionBinding {
+  readonly hash: string;
+  readonly approverLabel?: string;
+}
 
 export interface PythonAgentRuntimeClientOptions {
   readonly mcpUrl: string;
   readonly requestTimeoutMs?: number;
+  readonly hostToken?: string;
+  readonly approverToken?: string;
 }
 
 export class PythonAgentRuntimeClient {
   private readonly endpoint: URL;
   private readonly requestTimeoutMs: number;
+  private readonly hostToken: string | undefined;
+  private readonly approverToken: string | undefined;
 
   constructor(options: PythonAgentRuntimeClientOptions) {
     try {
@@ -120,10 +168,13 @@ export class PythonAgentRuntimeClient {
       );
     }
     this.requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
+    assertDistinct(options.hostToken, options.approverToken);
+    this.hostToken = options.hostToken;
+    this.approverToken = options.approverToken;
   }
 
   async listTools(): Promise<readonly string[]> {
-    return this.withClient(async (client) => {
+    return this.withClient(this.tokenFor(undefined), async (client) => {
       const response = await client.listTools();
       return Object.freeze(response.tools.map((tool) => tool.name));
     });
@@ -162,16 +213,51 @@ export class PythonAgentRuntimeClient {
     content: string,
     status: string,
     evidenceId: string,
+    binding: DecisionBinding,
     sourceSpans: readonly string[] = [],
   ): Promise<PythonAgentRuntimeResponse> {
-    return this.callPythonTool('record_human_project_decision', {
+    return this.decide('record_human_project_decision', {
       project_id: projectId,
       decision_id: decisionId,
       content,
       status,
       evidence_id: evidenceId,
       source_spans: sourceSpans,
-    });
+    }, binding);
+  }
+
+  async resolveProjectQuestion(
+    projectId: string,
+    questionId: string,
+    resolution: string,
+    evidenceId: string,
+    binding: DecisionBinding,
+    sourceSpans: readonly string[] = [],
+  ): Promise<PythonAgentRuntimeResponse> {
+    return this.decide('resolve_project_question', {
+      project_id: projectId,
+      question_id: questionId,
+      resolution,
+      evidence_id: evidenceId,
+      source_spans: sourceSpans,
+    }, binding);
+  }
+
+  async clearProjectBlocker(
+    projectId: string,
+    blockerId: string,
+    reason: string,
+    evidenceId: string,
+    binding: DecisionBinding,
+    sourceSpans: readonly string[] = [],
+  ): Promise<PythonAgentRuntimeResponse> {
+    return this.decide('clear_project_blocker', {
+      project_id: projectId,
+      blocker_id: blockerId,
+      reason,
+      evidence_id: evidenceId,
+      source_spans: sourceSpans,
+    }, binding);
   }
 
   async openProjectQuestion(
@@ -216,13 +302,14 @@ export class PythonAgentRuntimeClient {
   async approveOrchestration(
     orchestrationId: string,
     approved: boolean,
+    binding: DecisionBinding,
     reason?: string,
   ): Promise<PythonAgentRuntimeResponse> {
-    return this.callPythonTool('approve_orchestration', {
+    return this.decide('approve_orchestration', {
       orchestration_id: orchestrationId,
       approved,
       ...(reason === undefined ? {} : { reason }),
-    });
+    }, binding);
   }
 
   async getOrchestration(orchestrationId: string): Promise<PythonAgentRuntimeResponse> {
@@ -247,13 +334,42 @@ export class PythonAgentRuntimeClient {
     return this.callPythonTool('cancel_run', { run_id: runId });
   }
 
-  async submitApproval(runId: string, approvalId: string, approved: boolean, reason?: string): Promise<PythonAgentRuntimeResponse> {
-    return this.callPythonTool('submit_approval', {
+  async listRunApprovals(runId: string): Promise<PythonAgentRuntimeResponse> {
+    return this.callPythonTool('list_run_approvals', { run_id: runId });
+  }
+
+  async submitApproval(
+    runId: string,
+    approvalId: string,
+    approved: boolean,
+    binding: DecisionBinding,
+    reason?: string,
+  ): Promise<PythonAgentRuntimeResponse> {
+    return this.decide('submit_approval', {
       run_id: runId,
       approval_id: approvalId,
       approved,
       ...(reason === undefined ? {} : { reason }),
-    });
+    }, binding);
+  }
+
+  async listTaskApprovals(taskId: string): Promise<PythonAgentRuntimeResponse> {
+    return this.callPythonTool('list_task_approvals', { task_id: taskId });
+  }
+
+  async decideTaskApproval(
+    taskId: string,
+    approvalId: string,
+    approved: boolean,
+    binding: DecisionBinding,
+    reason?: string,
+  ): Promise<PythonAgentRuntimeResponse> {
+    return this.decide('decide_task_approval', {
+      task_id: taskId,
+      approval_id: approvalId,
+      approved,
+      ...(reason === undefined ? {} : { reason }),
+    }, binding);
   }
 
   async resumeRun(runId: string): Promise<PythonAgentRuntimeResponse> {
@@ -280,12 +396,44 @@ export class PythonAgentRuntimeClient {
     return this.callPythonTool('submit_controller_plan', { controller_id: controllerId, plan });
   }
 
-  async approveControllerPlan(controllerId: string, approved: boolean, reason?: string): Promise<PythonAgentRuntimeResponse> {
-    return this.callPythonTool('approve_controller_plan', {
+  async approveControllerPlan(
+    controllerId: string,
+    approved: boolean,
+    binding: DecisionBinding,
+    reason?: string,
+  ): Promise<PythonAgentRuntimeResponse> {
+    return this.decide('approve_controller_plan', {
       controller_id: controllerId,
       approved,
       ...(reason === undefined ? {} : { reason }),
-    });
+    }, binding);
+  }
+
+  async grantElasticCapacity(
+    controllerId: string,
+    reason: string,
+    binding: DecisionBinding,
+    limits: { readonly maxElasticDepth?: number; readonly maxElasticNodes?: number } = {},
+  ): Promise<PythonAgentRuntimeResponse> {
+    return this.decide('grant_elastic_capacity', {
+      controller_id: controllerId,
+      reason,
+      ...(limits.maxElasticDepth === undefined ? {} : { max_elastic_depth: limits.maxElasticDepth }),
+      ...(limits.maxElasticNodes === undefined ? {} : { max_elastic_nodes: limits.maxElasticNodes }),
+    }, binding);
+  }
+
+  async declineElasticRequests(
+    controllerId: string,
+    parentNodeId: string,
+    reason: string,
+    binding: DecisionBinding,
+  ): Promise<PythonAgentRuntimeResponse> {
+    return this.decide('decline_elastic_requests', {
+      controller_id: controllerId,
+      parent_node_id: parentNodeId,
+      reason,
+    }, binding);
   }
 
   async dispatchController(controllerId: string): Promise<PythonAgentRuntimeResponse> {
@@ -348,52 +496,6 @@ export class PythonAgentRuntimeClient {
     return this.callPythonTool('process_specification_manifest', { manifest_path: manifestPath });
   }
 
-  async selectTaskContext(
-    trees: readonly JsonObject[],
-    stage: string,
-    taskText: string,
-    scopePointers: readonly string[] = [],
-  ): Promise<PythonAgentRuntimeResponse> {
-    return this.callPythonTool('select_task_context', {
-      trees,
-      stage,
-      task_text: taskText,
-      scope_pointers: scopePointers,
-    });
-  }
-
-  async validateGateOne(
-    specification: JsonObject,
-    requiredCategories: readonly string[],
-    semanticFindings: readonly JsonObject[] = [],
-  ): Promise<PythonAgentRuntimeResponse> {
-    return this.callPythonTool('validate_gate_one', {
-      specification,
-      required_categories: requiredCategories,
-      semantic_findings: semanticFindings,
-    });
-  }
-
-  async softLockSpecification(
-    specification: JsonObject,
-    dependencyGraph: JsonObject,
-    gapReport: JsonObject,
-    metadata: JsonObject,
-    userApproved: boolean,
-    proceedWithGaps = false,
-    plans: readonly JsonObject[] = [],
-  ): Promise<PythonAgentRuntimeResponse> {
-    return this.callPythonTool('soft_lock_specification', {
-      specification,
-      dependency_graph: dependencyGraph,
-      gap_report: gapReport,
-      metadata,
-      user_approved: userApproved,
-      proceed_with_gaps: proceedWithGaps,
-      plans,
-    });
-  }
-
   async listTelemetryRuns(limit = 100): Promise<PythonAgentRuntimeResponse> {
     return this.callPythonTool('list_telemetry_runs', { limit });
   }
@@ -434,64 +536,53 @@ export class PythonAgentRuntimeClient {
     return this.callPythonTool('create_telemetry_report', { run_id: runId });
   }
 
-  async getGitRepositoryState(repositoryPath: string): Promise<PythonAgentRuntimeResponse> {
-    return this.callPythonTool('get_git_repository_state', { repository_path: repositoryPath });
+  // The next three come from tools/flow_server in this repository, not from the SDK itself.
+  async getFlowState(): Promise<PythonAgentRuntimeResponse> {
+    return this.callPythonTool('get_flow_state', {});
   }
 
-  async classifySpecificationVersion(
-    repositoryPath: string,
-    version: string,
-    specification: JsonObject,
-    dependencyGraph: JsonObject,
+  async getFlowMemory(): Promise<PythonAgentRuntimeResponse> {
+    return this.callPythonTool('get_flow_memory', {});
+  }
+
+  async decideLesson(
+    lessonId: string,
+    accept: boolean,
+    reason: string,
+    binding: DecisionBinding,
   ): Promise<PythonAgentRuntimeResponse> {
-    return this.callPythonTool('classify_specification_version', {
-      repository_path: repositoryPath,
-      version,
-      specification,
-      dependency_graph: dependencyGraph,
+    return this.decide('decide_lesson', { lesson_id: lessonId, accept, reason }, binding);
+  }
+
+  private async decide(
+    name: ApprovalRuntimeTool,
+    arguments_: JsonObject,
+    binding: DecisionBinding,
+  ): Promise<PythonAgentRuntimeResponse> {
+    const field = APPROVAL_BINDING_FIELD[name];
+    if (binding.hash.trim() === '') {
+      throw new AppError(
+        `Tool "${name}" needs ${field}, the digest of what the approver reviewed.`,
+        ErrorCategory.VALIDATION,
+        false,
+        'The decision must name the state that was reviewed.',
+      );
+    }
+    return this.callPythonTool(name, {
+      ...arguments_,
+      [field]: binding.hash,
+      issued_at_utc: new Date().toISOString(),
+      ...(binding.approverLabel === undefined ? {} : { approver_label: binding.approverLabel }),
     });
   }
 
-  async createSpecificationGitLock(
-    repositoryPath: string,
-    specification: JsonObject,
-    dependencyGraph: JsonObject,
-    gapReport: JsonObject,
-    metadata: JsonObject,
-    approval: JsonObject,
-  ): Promise<PythonAgentRuntimeResponse> {
-    return this.callPythonTool('create_specification_git_lock', {
-      repository_path: repositoryPath,
-      specification,
-      dependency_graph: dependencyGraph,
-      gap_report: gapReport,
-      metadata,
-      approval,
-    });
-  }
-
-  async createVariantWorktree(
-    repositoryPath: string,
-    name: string,
-    branch: string,
-    baseRef: string,
-    specificationTag: string,
-    purpose: string,
-    approval: JsonObject,
-  ): Promise<PythonAgentRuntimeResponse> {
-    return this.callPythonTool('create_variant_worktree', {
-      repository_path: repositoryPath,
-      name,
-      branch,
-      base_ref: baseRef,
-      specification_tag: specificationTag,
-      purpose,
-      approval,
-    });
+  private tokenFor(name: PythonRuntimeTool | undefined): string | undefined {
+    const approval = name !== undefined && name in APPROVAL_BINDING_FIELD;
+    return approval ? (this.approverToken ?? this.hostToken) : this.hostToken;
   }
 
   private async callPythonTool(name: PythonRuntimeTool, arguments_: JsonObject): Promise<PythonAgentRuntimeResponse> {
-    return this.withClient(async (client) => {
+    return this.withClient(this.tokenFor(name), async (client) => {
       let response: Awaited<ReturnType<typeof client.callTool>>;
       try {
         response = await client.callTool(
@@ -521,13 +612,21 @@ export class PythonAgentRuntimeClient {
           'The Python agent runtime returned an invalid response.',
         );
       }
+      const refusal = refusalFor(name, parsed.data);
+      if (refusal !== undefined) throw refusal;
       return parsed.data;
     });
   }
 
-  private async withClient<T>(operation: (client: Client) => Promise<T>): Promise<T> {
+  private async withClient<T>(
+    token: string | undefined,
+    operation: (client: Client) => Promise<T>,
+  ): Promise<T> {
     const client = new Client({ name: 'agent-design-backend', version: '1.0.0' });
-    const transport = new StreamableHTTPClientTransport(this.endpoint);
+    const transport = new StreamableHTTPClientTransport(
+      this.endpoint,
+      token === undefined ? undefined : { requestInit: { headers: { Authorization: `Bearer ${token}` } } },
+    );
 
     try {
       await client.connect(transport, { timeout: this.requestTimeoutMs });
@@ -549,6 +648,28 @@ export class PythonAgentRuntimeClient {
       'The Python agent runtime is unavailable. Please retry after it starts.',
     );
   }
+}
+
+function refusalFor(name: PythonRuntimeTool, envelope: PythonAgentRuntimeResponse): AppError | undefined {
+  if (envelope.ok) return undefined;
+  const error = envelope.errors?.find((item) => item.type !== undefined
+    && (AUTHORIZATION_REFUSALS.has(item.type) || DECISION_REFUSALS.has(item.type)));
+  if (error === undefined || error.type === undefined) return undefined;
+  if (AUTHORIZATION_REFUSALS.has(error.type)) {
+    return new AppError(
+      `Python tool "${name}" was refused (${error.type}): ${error.message} `
+        + `The backend presents ${HOST_TOKEN_VARIABLE} for work and ${APPROVER_TOKEN_VARIABLE} for decisions.`,
+      ErrorCategory.AUTHORIZATION,
+      false,
+      'The agent runtime did not accept this credential for that action.',
+    );
+  }
+  return new AppError(
+    `Python tool "${name}" refused the decision (${error.type}): ${error.message}`,
+    ErrorCategory.VALIDATION,
+    false,
+    'The decision is stale or incomplete. Review the current state and decide again.',
+  );
 }
 
 function isTextContent(value: unknown): value is { type: 'text'; text: string } {

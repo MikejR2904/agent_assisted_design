@@ -96,21 +96,21 @@ export function AttachmentButton({ onAdd, disabled }: AttachmentButtonProps) {
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={disabled}
-        className="flex-shrink-0 w-10 h-10 rounded-lg bg-surface-elevated border border-surface-overlay text-gray-400 hover:text-white hover:bg-surface-overlay/80 disabled:opacity-40 disabled:text-gray-600 flex items-center justify-center transition-colors"
+        className="flex-shrink-0 w-8 h-8 rounded-lg text-gray-500 hover:text-gray-100 hover:bg-surface-elevated disabled:opacity-40 disabled:text-gray-600 flex items-center justify-center transition-colors"
         title="Attach files (.v, .sv, .md, .toml, ...)"
       >
         <Paperclip size={16} />
       </button>
 
       {error && (
-        <div className="absolute bottom-full left-0 mb-2 w-64 bg-error text-white text-[11px] p-2 rounded-lg shadow-xl font-mono z-50 flex items-start gap-1.5 border border-error/30">
+        <div className="absolute bottom-full left-0 mb-2 w-64 bg-error text-white text-[11px] p-2 rounded-lg shadow-xl z-50 flex items-start gap-1.5 border border-error/30">
           <AlertTriangle size={12} className="flex-shrink-0 mt-0.5" />
           <div className="flex-1">
             <p className="leading-snug">{error}</p>
             <button 
               type="button" 
               onClick={() => setError(null)} 
-              className="text-[10px] underline block mt-1 text-gray-200 hover:text-white font-semibold"
+              className="text-[11px] underline block mt-1 text-gray-200 hover:text-gray-100 font-semibold"
             >
               Dismiss
             </button>
@@ -150,11 +150,11 @@ function AttachmentChip({ attachment, onRemove }: { attachment: LocalAttachment;
         <button
           type="button"
           onClick={() => setShowPreview(true)}
-          className="text-xs font-mono text-gray-300 hover:text-white transition-colors truncate max-w-[180px]"
+          className="text-xs text-gray-300 hover:text-gray-100 transition-colors truncate max-w-[180px]"
         >
           {attachment.name}
         </button>
-        <span className="text-[10px] text-gray-600 font-mono">{sizeKb}KB</span>
+        <span className="text-[11px] text-gray-600">{sizeKb}KB</span>
         <button
           type="button"
           onClick={onRemove}
@@ -166,7 +166,7 @@ function AttachmentChip({ attachment, onRemove }: { attachment: LocalAttachment;
 
       {showPreview && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
           onClick={() => setShowPreview(false)}
         >
           <div
@@ -176,14 +176,14 @@ function AttachmentChip({ attachment, onRemove }: { attachment: LocalAttachment;
             <div className="flex items-center justify-between px-4 py-3 border-b border-surface-overlay">
               <div className="flex items-center gap-2">
                 {getFileIcon(attachment.name)}
-                <span className="text-xs font-mono text-gray-300">{attachment.name}</span>
-                <span className="text-[10px] text-gray-600 font-mono">{sizeKb} KB</span>
+                <span className="text-xs text-gray-300">{attachment.name}</span>
+                <span className="text-[11px] text-gray-600">{sizeKb} KB</span>
               </div>
-              <button onClick={() => setShowPreview(false)} className="text-gray-600 hover:text-white">
+              <button onClick={() => setShowPreview(false)} className="text-gray-600 hover:text-gray-100">
                 <X size={14} />
               </button>
             </div>
-            <pre className="flex-1 overflow-auto px-4 py-3 text-[11px] font-mono text-gray-300 whitespace-pre-wrap leading-relaxed">
+            <pre className="flex-1 overflow-auto px-4 py-3 text-[11px] text-gray-300 whitespace-pre-wrap leading-relaxed">
               {attachment.content}
             </pre>
           </div>

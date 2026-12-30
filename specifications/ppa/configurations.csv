@@ -1,0 +1,7 @@
+name,array,memory path,hazard checks,order of operations,purpose
+S,none,data cache,none,tiled software,"Context: the baseline of the proposal"
+C,8 x 8,data cache,on,optimised,The fair baseline
+T00,8 x 8,scratchpad and DMA,off,simple,Scratchpad alone
+T10,8 x 8,scratchpad and DMA,on,simple,Adds the scoreboard
+T01,8 x 8,scratchpad and DMA,off,optimised,Adds the compile-time order
+T11,8 x 8,scratchpad and DMA,on,optimised,Tensor-V
