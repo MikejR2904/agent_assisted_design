@@ -19,13 +19,22 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from nailong_cli.checkpoints import SKIPPED_DIRECTORIES
 
-from .agents import helpers, remove, save
+from tools.flow_gates.__main__ import open_gates
+from tools.flow_tools import work
+
+from .agents import helpers, save
+from .agents import remove as remove_agent
 from .board import board, decide, let_sign
 from .chat import CHATS, NAME, Chat
+from .copies import chat_files, place, remove, root_of, take_back
 from .events import read_events
+from .forks import forks, keep_fork, look_at
 from .learned import Learned
+from .schedules import Schedules, keep_time
+from .search import search
 from .settings import Settings
 from .small_task import do_small_task
+from .trace import trace
 from .usage import usage
 
 LARGEST_REQUEST = 12 * 1024 * 1024
@@ -37,6 +46,7 @@ class Chats:
     def __init__(self, **options: Any) -> None:
         self._options = options
         self.settings = Settings(options.get("home"), options.get("environ"))
+        self.schedules = Schedules(self.settings.home)
         self._lock = threading.Lock()
         self._chats: dict[str, Chat] = {}
         self._busy: dict[Path, threading.Lock] = {}
@@ -79,17 +89,36 @@ class Chats:
         )
 
     @contextmanager
-    def at_rest(self, project: Path) -> Iterator[None]:
-        """Hold the folder still. A person decides on files that no agent changes meanwhile."""
+    def at_rest(self, *folders: Path) -> Iterator[None]:
+        """Hold the folders still. A person decides on files that no agent changes meanwhile."""
 
         with self._lock:
-            busy = self._busy.setdefault(project.resolve(), threading.Lock())
-        if not busy.acquire(blocking=False):
-            raise ValueError("the agent works in this folder; decide when it is done")
+            locks = [self._busy.setdefault(f.resolve(), threading.Lock()) for f in folders]
+        held = []
         try:
+            for folder, busy in zip(folders, locks, strict=True):
+                if not busy.acquire(blocking=False):
+                    raise ValueError(f"the agent works in {folder}; decide when it is done")
+                held.append(busy)
             yield
         finally:
-            busy.release()
+            for busy in held:
+                busy.release()
+
+    def remove_fork(self, project: Path, name: str) -> dict[str, Any]:
+        """Close the chats that work on the files of a fork, and remove the files."""
+
+        root, _ = root_of(project)
+        folder = (place(root, name) / "files").resolve()
+        with self.at_rest(root, folder):
+            with self._lock:
+                there = [chat for chat in self._chats.values() if chat.project == folder]
+                for chat in there:
+                    if chat.busy:
+                        raise ValueError(f"chat {chat.name} works in this fork; stop it first")
+                    chat.close()
+                    del self._chats[chat.name]
+            return remove(root, name)
 
     def get(self, name: str) -> Chat:
         with self._lock:
@@ -190,6 +219,20 @@ def answer(chats: Chats, method: str, path: list[str], given: dict[str, Any]) ->
             folder = Path(_text(given, "project"))
             let_sign(folder, _text(given, "role"), _text(given, "passphrase"))
             return board(folder)
+        case "GET", ["trace"]:
+            asked = [_text(given, key) for key in ("report", "number")]
+            return trace(Path(_text(given, "project")), *asked)
+        case "GET", ["forks"]:
+            return forks(Path(_text(given, "project")))
+        case "GET", ["forks", name]:
+            return look_at(Path(_text(given, "project")), name)
+        case "POST", ["forks", what]:
+            return _of_forks(chats, what, Path(_text(given, "project")), given)
+        case "POST", ["search"]:
+            folders = {str(name): Path(str(at)) for name, at in dict(given["folders"]).items()}
+            return {"chats": search(folders, _text(given, "find"))}
+        case "POST", ["jobs", what]:
+            return _of_jobs(chats, what, Path(_text(given, "project")), given)
         case "POST", ["small"]:
             return {"text": chats.small_task(Path(_text(given, "project")), given)}
         case _, ["settings", *rest]:
@@ -197,6 +240,37 @@ def answer(chats: Chats, method: str, path: list[str], given: dict[str, Any]) ->
         case _, ["chats", name, *rest] if NAME.fullmatch(name):
             return _of_chat(chats, chats.get(name), method, rest, given)
     raise LookupError(f"there is no {method} /{'/'.join(path)}")
+
+
+def _of_forks(chats: Chats, what: str, project: Path, given: dict[str, Any]) -> Any:
+    root, _ = root_of(project)
+    match what:
+        case "keep":
+            name = _text(given, "id")
+            with chats.at_rest(root, place(root, name) / "files"):
+                keep_fork(root, name, _text(given, "digest"), _text(given, "reason"))
+        case "back":
+            with chats.at_rest(root):
+                take_back(root)
+        case "remove":
+            chats.remove_fork(root, _text(given, "id"))
+        case _:
+            raise LookupError(f"there is no forks/{what}")
+    return forks(project)
+
+
+def _of_jobs(chats: Chats, what: str, project: Path, given: dict[str, Any]) -> Any:
+    """Make a job for another computer, or take its result."""
+
+    with chats.at_rest(project):
+        match what:
+            case "make":
+                work.pack(open_gates(project), _text(given, "tool"))
+            case "back":
+                work.take_back(open_gates(project), Path(_text(given, "file")))
+            case _:
+                raise LookupError(f"there is no jobs/{what}")
+    return board(project)
 
 
 def _of_settings(chats: Chats, method: str, rest: list[str], given: dict[str, Any]) -> Any:
@@ -220,8 +294,17 @@ def _of_settings(chats: Chats, method: str, rest: list[str], given: dict[str, An
             return learned().memory(settings.instruction_files(project))
         case "GET", ["learning"]:
             return learned().learning()
+        case "GET", ["schedules"]:
+            return chats.schedules.shown(project)
+        case "POST", ["schedule"]:
+            chats.schedules.add(project, given)
+            return {"ok": True}
+        case "POST", ["change-schedule"]:
+            on = given.get("enabled")
+            chats.schedules.change(_text(given, "id"), on if isinstance(on, bool) else None)
+            return {"ok": True}
         case "GET", ["usage"]:
-            return usage(project, CHATS)
+            return usage(project, chat_files(root_of(project)[0]))
         case "POST", ["pin"]:
             learned().pins.add(_text(given, "text"), _text(given, "scope"))
         case "POST", ["unpin"]:
@@ -234,7 +317,7 @@ def _of_settings(chats: Chats, method: str, rest: list[str], given: dict[str, An
         case "POST", ["agent"]:
             save(project, settings.home, given)
         case "POST", ["remove-agent"]:
-            remove(project, settings.home, _text(given, "place"), _text(given, "name"))
+            remove_agent(project, settings.home, _text(given, "place"), _text(given, "name"))
         case "POST", ["service"]:
             settings.save_service(project, _text(given, "name"), given)
         case "POST", ["remove-service"]:
@@ -294,7 +377,7 @@ def _of_chat(chats: Chats, chat: Chat, method: str, rest: list[str], given: dict
             turn = given.get("turn")
             if turn is not None and not isinstance(turn, int):
                 raise ValueError('"turn" must be a number')
-            return {"id": chat.fork(turn)}
+            return chat.fork(turn, given.get("own_files") is True)
         case "POST", ["redo"]:
             return {"files": chat.redo()}
         case "GET", ["changes"]:
@@ -404,10 +487,14 @@ def make_server(chats: Chats, token: str, port: int = 0) -> ThreadingHTTPServer:
 def serve(chats: Chats, token: str, port: int, say: Callable[[str], None] = print) -> None:
     server = make_server(chats, token, port)
     say(f"flow_agent listens on http://127.0.0.1:{server.server_address[1]}")
+    stopped = threading.Event()
+    clock = threading.Thread(target=keep_time, args=[chats, chats.schedules, stopped], daemon=True)
+    clock.start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        stopped.set()
         chats.close()
         server.server_close()

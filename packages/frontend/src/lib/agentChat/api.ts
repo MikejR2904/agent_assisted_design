@@ -1,4 +1,4 @@
-import type { ChatState, Choice, FileChange, GateBoard, GateDecision, OpenChat } from './types';
+import type { ChatState, Choice, FileChange, Forks, Found, GateBoard, GateDecision, KeepPlan, OpenChat, Trace } from './types';
 
 // A stream of events has to come straight from the backend: the page server would hold it back.
 export const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
@@ -42,7 +42,9 @@ export const agentChatApi = {
     askEngine('GET', `${of(id)}/rewind?turn=${turn}`),
   rewind: (id: string, turn: number, files: boolean, conversation: boolean): Promise<{ files: string[] }> =>
     askEngine('POST', `${of(id)}/rewind`, { turn, files, conversation }),
-  fork: (id: string, turn?: number): Promise<{ id: string }> => askEngine('POST', `${of(id)}/fork`, { turn }),
+  /** With files of its own, the fork works in a copy of the folder, which ``copy`` names. */
+  fork: (id: string, turn: number | undefined, ownFiles: boolean): Promise<{ id: string; copy: string | null }> =>
+    askEngine('POST', `${of(id)}/fork`, { turn, own_files: ownFiles }),
   redo: (id: string): Promise<{ files: string[] }> => askEngine('POST', `${of(id)}/redo`),
   changes: async (id: string): Promise<FileChange[]> =>
     (await askEngine<{ files: FileChange[] }>('GET', `${of(id)}/changes`)).files,
@@ -59,4 +61,29 @@ export const agentChatApi = {
     askEngine('POST', '/gates/decide', { workspace, ...decision }),
   gateKey: (workspace: string, role: string, passphrase: string): Promise<GateBoard> =>
     askEngine('POST', '/gates/key', { workspace, role, passphrase }),
+  trace: (workspace: string, report: string, number: string): Promise<Trace> =>
+    askEngine('GET', `/trace?${new URLSearchParams({ workspace, report, number })}`),
+
+  makeJob: (workspace: string, tool: string): Promise<GateBoard> => askEngine('POST', '/jobs/make', { workspace, tool }),
+  jobFile: (workspace: string, job: string): string => `/api/agent-chat/jobs/${job}?${new URLSearchParams({ workspace })}`,
+  // A result can be larger than what the page server passes on.
+  jobBack: async (workspace: string, file: File): Promise<GateBoard> => {
+    const res = await fetch(`${BACKEND_URL}/api/agent-chat/jobs/back?${new URLSearchParams({ workspace })}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file,
+    });
+    const found = await res.json().catch(() => ({ error: `The backend answered ${res.status} ${res.statusText}.` }));
+    if (!res.ok) throw new Error(found.error ?? res.statusText);
+    return found as GateBoard;
+  },
+
+  forks: (workspace: string): Promise<Forks> => askEngine('GET', `/forks?${new URLSearchParams({ workspace })}`),
+  planKeep: (workspace: string, fork: string): Promise<KeepPlan> =>
+    askEngine('GET', `/forks/${fork}?${new URLSearchParams({ workspace })}`),
+  keepFork: (workspace: string, id: string, digest: string, reason: string): Promise<Forks> =>
+    askEngine('POST', '/forks/keep', { workspace, id, digest, reason }),
+  takeBackFork: (workspace: string): Promise<Forks> => askEngine('POST', '/forks/back', { workspace }),
+  removeFork: (workspace: string, id: string): Promise<Forks> => askEngine('POST', '/forks/remove', { workspace, id }),
+
+  search: async (find: string, workspaces: string[]): Promise<Found[]> =>
+    (await askEngine<{ chats: Found[] }>('POST', '/search', { find, workspaces })).chats,
 };

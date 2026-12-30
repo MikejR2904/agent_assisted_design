@@ -12,8 +12,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable
 from getpass import getpass
 from pathlib import Path
+from typing import Any
+
+from nailong_agent_sdk.starter import ToolEvent
 
 from .gates import Gates, explain
 from .model import read_flow
@@ -22,8 +26,10 @@ from .people import known, make_key, unlock
 FLOW = Path(__file__).parent / "flow.yaml"
 
 
-def open_gates(root: Path, flow: Path = FLOW) -> Gates:
-    return Gates(read_flow(flow), root, root / ".gates/log.jsonl", known(root))
+def open_gates(
+    root: Path, flow: Path = FLOW, step: Callable[[ToolEvent], dict[str, Any]] | None = None
+) -> Gates:
+    return Gates(read_flow(flow), root, root / ".gates/log.jsonl", known(root), step)
 
 
 def shown(gates: Gates, name: str) -> str:

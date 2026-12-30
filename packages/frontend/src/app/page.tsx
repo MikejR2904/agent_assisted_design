@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  RefreshCw, X, Lock, PanelLeft, PanelRight, Plus, SquareTerminal,
+  RefreshCw, X, Lock, PanelLeft, PanelRight, Plus, Search, SquareTerminal,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { GateStepper } from '@/components/panels/GateStepper';
@@ -17,14 +17,19 @@ import { AgentChatPanel } from '@/components/agent/AgentChatPanel';
 import { ChatFacts } from '@/components/agent/ChatFacts';
 import { ChangesPanel } from '@/components/agent/ChangesPanel';
 import { FlowGates } from '@/components/agent/FlowGates';
+import { ForksPanel } from '@/components/agent/ForksPanel';
 import { GatesPanel } from '@/components/agent/GatesPanel';
 import { StartHere } from '@/components/agent/StartHere';
+import { TraceDrawer, type Asked } from '@/components/agent/TraceDrawer';
+import { ChatSearch } from '@/components/ChatSearch';
+import { Waveform } from '@/components/wave/Waveform';
 import { useAgentChat } from '@/hooks/useAgentChat';
+import { useForks } from '@/hooks/useForks';
 import { useGates } from '@/hooks/useGates';
 import { agentChatApi } from '@/lib/agentChat/api';
 import { useOpenChats } from '@/lib/stores/openChatsStore';
 import { useProjectStore } from '@/lib/stores/projectStore';
-import { REPOSITORY, useWorkspace, workspaceOf } from '@/lib/workspace';
+import { baseOf, forkOf, inFork, REPOSITORY, useWorkspace, workspaceOf } from '@/lib/workspace';
 import toast from 'react-hot-toast';
 import { FileExplorer } from '@/components/sidebar/FileExplorer';
 import { GitPanel } from '@/components/sidebar/GitPanel';
@@ -51,7 +56,7 @@ import { EXPERIMENTAL_CONDITIONS } from '@agent_design/shared/constants';
 import { clsx } from 'clsx';
 
 // Layout tab type
-type CenterTab = 'chat' | 'gates' | 'changes' | 'editor' | 'classic';
+type CenterTab = 'chat' | 'gates' | 'forks' | 'changes' | 'editor' | 'classic';
 type SidebarTab = 'files' | 'agents' | 'projects' | 'git';
 type RightTab = 'telemetry' | 'memory';
 
@@ -94,7 +99,7 @@ export default function NailongPage() {
 
   const { fetchAgents } = useAgentStore();
   const { setCondition, sessionId } = useConfigStore();
-  const { getActiveSession, activeCondition, createSession, renameSession, openFork } = useSessionStore();
+  const { getActiveSession, activeCondition, createSession, renameSession, openFork, openSaved, switchSession, leaveForks, sessions } = useSessionStore();
   const session = getActiveSession();
   const workspace = useWorkspace();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -108,13 +113,26 @@ export default function NailongPage() {
   const [isMounted, setIsMounted] = useState(false);
   const isAnyFileDirty = Object.values(dirtyByPath).some(Boolean);
   const chat = useAgentChat(isMounted ? session : null);
-  const gates = useGates(isMounted ? workspace : null, `${chat.view.filesVersion}-${chat.view.state?.busy ?? false}`);
+  const done = `${chat.view.filesVersion}-${chat.view.state?.busy ?? false}`;
+  const gates = useGates(isMounted ? workspace : null, done);
+  // Goes up when a choice between forks changed the files.
+  const [outside, setOutside] = useState(0);
+  const { refresh: lookAtGates } = gates;
+  const forks = useForks(isMounted ? workspace : null, `${done}-${session?.id}-${centerTab === 'forks'}`, useCallback(() => {
+    setOutside((count) => count + 1);
+    lookAtGates();
+  }, [lookAtGates]));
+  const hasForks = (forks.forks?.chats.length ?? 0) > 0;
+  const removed = forks.forks?.removed;
+  useEffect(() => { if (removed?.length) leaveForks(removed.map((fork) => fork.id)); }, [removed, leaveForks]);
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const [showChatSearch, setShowChatSearch] = useState(false);
   const [shownGate, setShownGate] = useState<string | null>(null);
   useEffect(() => { setShownGate(null); }, [workspace]);
   // Choosing a chat, or a tab of one, leads back from the settings.
   useEffect(() => { setSettings(null); }, [session?.id, centerTab]);
   const { chats: openChats, refresh: refreshChats } = useOpenChats();
-  const { fetchProjects } = useProjectStore();
+  const { fetchProjects, projects } = useProjectStore();
 
   const shownFiles = openFiles.filter((f) => f.workspace === workspace);
   const activeId = activeByWorkspace[workspace] ?? null;
@@ -159,9 +177,13 @@ export default function NailongPage() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [isAnyFileDirty]);
 
-  // Ctrl/Cmd+P — fuzzy file search; Ctrl/Cmd+Shift+P — command palette
+  // Ctrl/Cmd+P — fuzzy file search; with Shift, P is the command palette and F searches all chats
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setShowChatSearch(true);
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'p') {
         e.preventDefault();
         if (e.shiftKey) {
@@ -201,19 +223,53 @@ export default function NailongPage() {
     if (target.title === 'New session') renameSession(target.id, text.split('\n')[0].slice(0, 60));
   };
 
-  const handleFork = async (before?: { turn: number; text: string }) => {
+  const handleFork = async (ownFiles: boolean, before?: { turn: number; text: string }) => {
     if (!session) return;
     try {
-      const { id } = await agentChatApi.fork(session.id, before?.turn);
+      const { id, copy } = await agentChatApi.fork(session.id, before?.turn, ownFiles);
       if (before) setDrafts((prev) => ({ ...prev, [id]: before.text }));
-      openFork(session, id);
+      openFork(session, id, copy ? inFork(workspace, copy) : workspace);
     } catch (err) {
       toast.error((err as Error).message);
     }
   };
 
-  const handleFileSelect = async (path: string) => {
-    const id = `${workspace}|${path}`;
+  /** Show a chat, also one that this browser does not list yet. */
+  const openChat = (id: string, title: string, where: string) => {
+    if (sessions.some((item) => item.id === id)) switchSession(id);
+    else openSaved(id, title, where);
+    setCenterTab('chat');
+    setSettings(null);
+    setAsked(null);
+  };
+
+  /** A step of a chat, which can be one of the folder or of a fork of it. */
+  const openChatOfFork = (id: string, title: string) => {
+    const known = forks.forks?.chats.find((item) => item.id === id);
+    openChat(id, title, inFork(workspace, known ? known.copy : forkOf(workspace)));
+  };
+
+  /** A file of the folder that is asked about. The editor shows the folder of the open chat. */
+  const openFileOf = (where: string, path: string) => {
+    if (where !== workspace) {
+      const chatThere = forks.forks?.chats.find((item) => item.copy === forkOf(where));
+      if (chatThere) openChat(chatThere.id, chatThere.title, where);
+    }
+    setAsked(null);
+    void handleFileSelect(path, where);
+  };
+
+  const folderName = (where: string) => {
+    const base = baseOf(where);
+    const project = projects.find((item) => `project:${item.id}` === base);
+    const name = base === REPOSITORY ? 'The chip design' : project?.name ?? CONDITIONS.find((c) => c.id === base)?.label ?? base;
+    return forkOf(where) ? `${name}, fork` : name;
+  };
+  const everywhere = [REPOSITORY, ...CONDITIONS.map((c) => c.id as string), ...projects.map((item) => `project:${item.id}`)];
+
+  const handleFileSelect = async (path: string, where = workspace) => {
+    const id = `${where}|${path}`;
+    const setActiveId = (chosen: string) => setActiveByWorkspace((prev) => ({ ...prev, [where]: chosen }));
     setCenterTab('editor');
     const alreadyOpen = openFiles.some((f) => f.id === id);
     if (alreadyOpen) {
@@ -226,10 +282,10 @@ export default function NailongPage() {
       let entry: OpenFile;
       if (path === 'architecture.toml' || path === 'gates.json') {
         const result = await filesApi.readConfig(path);
-        entry = { id, workspace, path, content: result.content, locked: result.locked };
+        entry = { id, workspace: where, path, content: result.content, locked: result.locked };
       } else {
-        const result = await filesApi.read(path, workspace);
-        entry = { id, workspace, path, content: result.content, locked: false };
+        const result = await filesApi.read(path, where);
+        entry = { id, workspace: where, path, content: result.content, locked: false };
       }
       setOpenFiles((prev) => [...prev, entry]);
       setActiveId(id);
@@ -299,6 +355,10 @@ export default function NailongPage() {
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-on-accent"><Plus size={14} /></span>
               New chat
             </button>
+            <button onClick={() => setShowChatSearch(true)} title="Ctrl+Shift+F" className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-gray-200 hover:bg-surface-elevated">
+              <span className="flex h-6 w-6 items-center justify-center text-gray-500"><Search size={15} /></span>
+              Search chats
+            </button>
           </div>
           <div className="px-3 pb-2 pt-3">
             <Tabs<SidebarTab>
@@ -353,6 +413,7 @@ export default function NailongPage() {
           onClose={() => setSettings(null)}
           onClassicAgents={() => setShowAgentManager(true)}
           onClassicProviders={() => setShowProviderManager(true)}
+          onOpenChat={(id, title) => openChat(id, title, workspace)}
         />
       )}
       <div className={clsx('min-w-0 flex-1 flex-col', settings ? 'hidden' : 'flex')}>
@@ -372,6 +433,7 @@ export default function NailongPage() {
             tabs={[
               { name: 'chat', label: 'Chat' },
               { name: 'gates', label: 'Gates' },
+              ...(hasForks || centerTab === 'forks' ? [{ name: 'forks' as const, label: 'Forks' }] : []),
               { name: 'changes', label: 'Changes' },
               { name: 'editor', label: 'Editor', mark: isAnyFileDirty },
               ...(classic ? [{ name: 'classic' as const, label: 'Classic agents' }] : []),
@@ -425,7 +487,7 @@ export default function NailongPage() {
                 onDraft={(text) => setDrafts((prev) => ({ ...prev, [draftKey]: text }))}
                 onSend={(text, how) => void handleSend(text, how)}
                 onOpenFile={(path) => void handleFileSelect(path)}
-                onFork={(before) => void handleFork(before)}
+                onFork={handleFork}
                 start={<StartHere onTask={(text) => setDrafts((prev) => ({ ...prev, [draftKey]: text }))} />}
               />
             ) : centerTab === 'gates' ? (
@@ -436,6 +498,15 @@ export default function NailongPage() {
                 onAsk={(text) => { setDrafts((prev) => ({ ...prev, [draftKey]: text })); setCenterTab('chat'); }}
                 onOpenFile={(path) => void handleFileSelect(path)}
                 onChipDesign={() => { createSession({ workspace: REPOSITORY }); }}
+                onNumber={(report, number) => setAsked({ workspace, report, number })}
+                workspace={workspace}
+              />
+            ) : centerTab === 'forks' ? (
+              <ForksPanel
+                state={forks}
+                open={session?.id ?? null}
+                onOpenChat={(id, title, copy) => openChat(id, title, inFork(workspace, copy))}
+                onNumber={(report, number, copy) => setAsked({ workspace: inFork(workspace, copy), report, number })}
               />
             ) : centerTab === 'changes' ? (
               <ChangesPanel
@@ -461,15 +532,15 @@ export default function NailongPage() {
                   )}
                   {openFiles.map((f) => (
                       <div key={f.id} className={clsx('h-full', f.id === activeId && f.workspace === workspace ? 'block' : 'hidden')}>
-                        <MonacoEditor
+                        {/\.vcd$/i.test(f.path) ? <Waveform content={f.content} /> : <MonacoEditor
                           filePath={f.path}
                           workspace={f.workspace}
-                          version={f.workspace === workspace ? chat.view.filesVersion : 0}
+                          version={f.workspace === workspace ? chat.view.filesVersion + outside : 0}
                           initialContent={f.content}
                           readOnly={f.locked}
                           onDirtyChange={(d) => setDirtyByPath((prev) => (prev[f.id] === d ? prev : { ...prev, [f.id]: d }))}
                           onMetaChange={(meta) => setEolByPath((prev) => (prev[f.id] === meta.eol ? prev : { ...prev, [f.id]: meta.eol }))}
-                        />
+                        />}
                       </div>
                   ))}
                 </div>
@@ -555,6 +626,17 @@ export default function NailongPage() {
         </div>
       )}
 
+      {asked && (
+        <TraceDrawer asked={asked} onClose={() => setAsked(null)} onOpenChat={openChatOfFork} onOpenFile={(path) => openFileOf(asked.workspace, path)} />
+      )}
+      {showChatSearch && (
+        <ChatSearch
+          workspaces={everywhere}
+          nameOf={folderName}
+          onOpen={(found) => openChat(found.id, found.title, found.workspace)}
+          onClose={() => setShowChatSearch(false)}
+        />
+      )}
       {showFileSearch && (
         <FileSearchModal
           condition={workspace}
@@ -570,6 +652,8 @@ export default function NailongPage() {
             { id: 'toggle-left', label: 'Toggle Left Sidebar', category: 'View', action: () => setLeftCollapsed(!leftCollapsed) },
             { id: 'toggle-right', label: 'Toggle Right Panel', category: 'View', action: () => setRightCollapsed(!rightCollapsed) },
             { id: 'tab-chat', label: 'Switch to Chat', category: 'Navigate', action: () => setCenterTab('chat') },
+            { id: 'tab-forks', label: 'Switch to Forks', category: 'Navigate', action: () => setCenterTab('forks') },
+            { id: 'search-chats', label: 'Search All Chats', category: 'Navigate', action: () => setShowChatSearch(true) },
             { id: 'tab-changes', label: 'Switch to Changes', category: 'Navigate', action: () => setCenterTab('changes') },
             { id: 'tab-classic', label: 'Switch to Classic agents', category: 'Navigate', action: () => setCenterTab('classic') },
             { id: 'new-chat', label: 'New Chat', category: 'Chat', action: newChat },
@@ -578,7 +662,7 @@ export default function NailongPage() {
             { id: 'sidebar-agents', label: 'Show Agents', category: 'Navigate', action: () => setSidebarTab('agents') },
             { id: 'sidebar-history', label: 'Show History', category: 'Navigate', action: () => setSidebarTab('projects') },
             { id: 'details', label: 'Show Details of the Chat', category: 'Navigate', action: () => setRightCollapsed(false) },
-            ...(['general', 'models', 'agents', 'permissions', 'memory', 'learning', 'usage', 'git'] as const).map((name) => ({
+            ...(['general', 'models', 'agents', 'permissions', 'memory', 'learning', 'schedules', 'usage', 'git'] as const).map((name) => ({
               id: `settings-${name}`,
               label: `Settings: ${name.replace(/^./, (letter) => letter.toUpperCase())}`,
               category: 'Settings',

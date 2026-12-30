@@ -43,8 +43,9 @@ A limit that is missed can be waived with a reason. A missing or old report cann
 ## Limits
 
 - The web platform has its own G1 to G4 in `GateService.ts` and does not use these gates yet.
-- Only G1 works on real files today. The tools from G2 on have been tested with made-up reports, and the number
-  patterns in `flow.yaml` have to be fitted to the real tools. The power and area limits belong to an invented
+- Only G1 works on real files today. `tools/flow_tools` writes the reports on lint, elaboration and simulation, tested
+  with stand-ins. The tools after that have made-up reports, and their number patterns in `flow.yaml` have to be
+  fitted to the real tools. The power and area limits belong to an invented
   product.
 - Only tools that go through the agent are held back. A general shell tool would go around the gates, so do not
   list one in the flow.

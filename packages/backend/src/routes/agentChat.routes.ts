@@ -1,7 +1,11 @@
-import { Router, type Request, type Response } from 'express';
+import { randomUUID } from 'crypto';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { raw, Router, type Request, type Response } from 'express';
 import { AgentChatEngine, EngineUnavailableError } from '../agent-chat/AgentChatEngine';
 import { onlyThisComputer } from '../middleware/thisComputer';
-import { madeWorkspaceDir } from '../services/workspaceDirs';
+import { madeWorkspaceDir, workspaceDir } from '../services/workspaceDirs';
 import { logger } from '../utils/logger';
 
 const CHAT = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
@@ -77,6 +81,65 @@ export function agentChatRouter(engine = new AgentChatEngine()): Router {
   router.post('/gates/:what(decide|key)', handled(async (req, res) => {
     const { workspace, ...given } = req.body as Record<string, unknown>;
     await pass(res, 'POST', `/gates/${req.params.what}`, { ...given, project: madeWorkspaceDir(workspace) });
+  }));
+
+  // GET /api/agent-chat/trace?workspace=&report=&number= — where a number comes from.
+  router.get('/trace', handled(async (req, res) => {
+    const asked = new URLSearchParams({
+      project: madeWorkspaceDir(req.query.workspace),
+      report: String(req.query.report ?? ''),
+      number: String(req.query.number ?? ''),
+    });
+    await pass(res, 'GET', `/trace?${asked}`);
+  }));
+
+  // GET /api/agent-chat/forks[/:fork]?workspace= — the forks side by side, or what keeping one changes.
+  router.get(['/forks', '/forks/:fork([0-9a-f]{8})'], handled(async (req, res) => {
+    const project = encodeURIComponent(madeWorkspaceDir(req.query.workspace));
+    await pass(res, 'GET', `/forks${req.params.fork ? `/${req.params.fork}` : ''}?project=${project}`);
+  }));
+
+  // POST /api/agent-chat/forks/keep, /back or /remove, and /jobs/make { workspace, … }
+  router.post(['/:part(forks)/:what(keep|back|remove)', '/:part(jobs)/:what(make)'], handled(async (req, res) => {
+    const { workspace, ...given } = req.body as Record<string, unknown>;
+    const { part, what } = req.params;
+    await pass(res, 'POST', `/${part}/${what}`, { ...given, project: madeWorkspaceDir(workspace) });
+  }));
+
+  // GET /api/agent-chat/jobs/:job?workspace= — the zip file to take to the other computer.
+  router.get('/jobs/:job([0-9a-f]{8})', handled(async (req, res) => {
+    const file = path.join(madeWorkspaceDir(req.query.workspace), '.nailong', 'jobs', req.params.job, 'job.zip');
+    if (!fs.existsSync(file)) {
+      res.status(404).json({ error: 'There is no such job.' });
+      return;
+    }
+    res.download(file, `job-${req.params.job}.zip`, { dotfiles: 'allow' });
+  }));
+
+  // POST /api/agent-chat/jobs/back?workspace= — the result zip, as the body.
+  router.post('/jobs/back', raw({ type: 'application/zip', limit: '500mb' }), handled(async (req, res) => {
+    if (!Buffer.isBuffer(req.body)) throw new Error('Send the result as a zip file.');
+    const file = path.join(os.tmpdir(), `nailong-result-${randomUUID()}.zip`);
+    try {
+      fs.writeFileSync(file, req.body);
+      await pass(res, 'POST', '/jobs/back', { file, project: madeWorkspaceDir(req.query.workspace) });
+    } finally {
+      fs.rmSync(file, { force: true });
+    }
+  }));
+
+  // POST /api/agent-chat/search { find, workspaces } — words in every chat of these folders.
+  router.post('/search', handled(async (req, res) => {
+    const { find, workspaces } = req.body as { find: string; workspaces: string[] };
+    const folders: Record<string, string> = {};
+    for (const key of workspaces) {
+      try {
+        folders[key] = workspaceDir(key);
+      } catch {
+        // A project that was taken off the list has nothing to find.
+      }
+    }
+    await pass(res, 'POST', '/search', { find, folders });
   }));
 
   // GET /api/agent-chat/settings/:part?workspace= — what the settings page shows of one part.

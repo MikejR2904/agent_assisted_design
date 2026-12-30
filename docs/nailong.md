@@ -24,9 +24,9 @@ Chats and the terminal answer only to this computer, whatever `HOST` says, becau
 
 | Place | What |
 | --- | --- |
-| Left | *New chat*, and the tabs *Chats*, *Files* and *Git*. The button beside the name hides it all. |
+| Left | *New chat*, *Search chats*, and the tabs *Chats*, *Files* and *Git*. The button beside the name hides it all. |
 | Left, at the bottom | *Menu*: settings, the classic agent chat and the condition of the experiment. |
-| Top | *Chat*, *Gates*, *Changes* and *Editor*, then the buttons for the terminal and the details. |
+| Top | *Chat*, *Gates*, *Forks* once there is one, *Changes* and *Editor*, then the buttons for the terminal and the details. |
 | Details, closed at first | This chat: time, cost, steps and your decisions. |
 
 The page is light or dark as the computer is. *Menu*, *Settings*, *General* sets one of them for good.
@@ -50,12 +50,65 @@ Files, Git, Editor and Terminal show the folder of the open chat.
 | Stop it | Esc. Messages that were not sent return to the message box. |
 | Review | *Changes* shows the difference since the chat began. Click a line to comment, then send the comments. |
 | Go back | *Go back* on one of your messages: files, conversation or both. *Put files back again* undoes it. |
-| Try something else in a copy | *Fork* under the message box copies the whole chat. The fork beside one of your messages copies what came before it and puts the message in the box to change. The first chat stays as it is. |
+| Try something else in a copy | *Fork* under the message box copies the whole chat. The fork beside one of your messages copies what came before it and puts the message in the box to change. The first chat stays as it is. See [Forks](#forks). |
+| Find something that was said | *Search chats*, or Ctrl+Shift+F. It looks through the chats of every folder and finds messages that have all the words. |
+| See where a number comes from | Click it under *Gates* or *Forks*. |
+| Look at waves | Open a `.vcd` file under *Files*. Click to read the values at a time. |
+| Let it work at set times | *Settings*, *Schedules* |
 | See what a gate needs | Click it above the chat, or open *Gates*. |
 | Approve a gate or send it back | *Gates*, then *Approve* or *Send back*. It takes the passphrase of the role. |
 
 With the gates in force, writing Verilog before the specification is locked fails, and the agent sees why. Only
 you can lock the specification or approve a decision.
+
+## Forks
+
+A fork goes on from the same conversation, in one of two ways:
+
+- **With its own files.** It gets a copy of the folder as it is now, so both chats can work at the same time. The
+  copy is under `.nailong/copies`. In a git repository it is a worktree with a branch of its own.
+- **In the same folder.** Good for a question. The two chats take turns.
+
+*Forks* shows which chat came from which, and what each folder reached: gates, reports, area, timing, power, the
+files that differ, cost and time. A number nobody measured says so.
+
+- *Keep this one* shows first what will change, and asks why. The files that differ become those of the fork.
+  Nothing is merged, because a mix of two designs would have results that belong to neither. The choice, its reason
+  and the numbers of all forks at that moment are kept in `.nailong/copies/choices.jsonl`.
+- *Take the last choice back* restores the files, as long as nobody changed them since.
+- *Remove its files* frees the space. What differs stays in a zip file, and the chat goes on in the folder itself.
+
+## Where a number comes from
+
+Click a number. The page shows the report and who made it, the files it was made from, the step that wrote each file
+with your message and your answer, the requirement or decision behind the limit, and who decided on the gate. A step
+is named only when it left exactly the content the tool read. Otherwise the page says that it does not know.
+
+This says where a result comes from. It does not prove which step caused it.
+
+## Chip tools
+
+The agent can run lint (verilator), elaboration (yosys) and simulation (iverilog) when the gate before them is open.
+They read the project and write only their report. A simulation runs code of the project, so it asks you first.
+
+A tool that is not on this computer becomes a job:
+
+1. Under *Gates*, *Pack the job*, then *Download the job*. The agent does this too when it needs the tool.
+2. Unpack it on a computer that has the tool, such as the lab server, and run `python3 run.py`. It needs Python 3.9.
+3. *Bring the result back* with the file `result-ID.zip`.
+
+A result counts only for the files it was made from. Change one and the job is out of date. Nothing proves on which
+computer a result was made, so whoever brings it answers for it, and the record says so.
+
+Simulation runs the tests listed in `tb/tests.yaml`:
+
+    tests:
+      - {id: TEST-001, top: tb_mac_row, files: [tb/tb_mac_row.sv]}
+    not_simulated:
+      TEST-003: shown by the reference model
+
+`plusargs` and `seconds` are optional. A test prints `compared: N`, `differences: N` and, when it is content,
+`result: pass`. One that compared nothing has not passed. Waves of `$dumpfile` go to `reports/waves`.
 
 ## Gates
 
@@ -83,6 +136,7 @@ happened at the gates is at the bottom. "Not connected yet" means that the agent
 | Permissions | Most steps, most money, the web, what is always allowed | `~/.config/nailong/config.toml`, `permissions.toml` |
 | Memory | Rules in every request, findings to accept, notes, wiki, instruction files | `.nailong/` of the folder, pinned rules also in your own |
 | Learning | Lessons to accept or take back, the errors behind them, skills | `.nailong/lessons`, `.gates/lessons.jsonl` |
+| Schedules | Work at set times in this folder, each time in a new chat | `~/.config/nailong/nailong-app-schedules.json` |
 | Usage | Money, turns, time and tokens by model and day, and numbers of the chip flow | counted from `.nailong/chats`, `.nailong/small-tasks.jsonl`, `.gates` |
 | Git | Name and email for commits, style of suggested messages, whether the agent may commit or push | `.git/config`, this browser, `config.toml` |
 
@@ -94,16 +148,22 @@ happened at the gates is at the bottom. "Not connected yet" means that the agent
   the one of the folder counts. To share agents of a folder, let git keep `.nailong/agents`.
 - **Prices** are saved when a service that says them is asked for its models, as OpenRouter does. A call without a
   known price is counted as such and never as free.
+- **Schedules** run only while Nailong runs. A time that was missed is made up for once. Nobody is there to answer, so
+  whatever needs you is declined. A run ends at its limit of money or after 30 minutes. A model without a known price
+  is held only by the time. The gates count as in every chat.
 - **Suggesting code while you type** is off until you switch it on, because it asks a model at every pause.
 - A folder can have settings of its own in `.nailong/config.toml`. They come first, and *Models* says so. They cannot
   send your key to another address unless you trust the folder with `nailong --trust-project`.
 
 ## Limits
 
-- Chats in one folder take turns. Chats in different folders run at the same time.
+- Chats in one folder take turns. Chats in different folders, and forks with their own files, run at the same time.
 - There is no sandbox on Windows. A command you allow can do what you can do, and it could write a file that a
   gate protects. The gates notice changed reports, not every changed file.
-- A fork copies the conversation and not the files: both chats work in the same folder. What was said before the fork
+- No real chip tool has run through Nailong yet, only stand-ins. The patterns that read the reports may need fitting.
+- Synthesis, layout and power have no tool in the chat yet. Those numbers stay "not measured".
+- The limits for area, timing and power belong to an invented product until the decisions on Tensor-V are made.
+- A fork with its own files takes as much space as the folder without its git history. What was said before the fork
   is counted once under *Usage*, and only the first chat can put its files back.
 - Going back restores files the agent edited with its tools, not what a command changed.
 - *Never* for commit and push stops the git command of the agent, not a script that calls git.
@@ -116,6 +176,11 @@ happened at the gates is at the bottom. "Not connected yet" means that the agent
 | Engine: one agent for each chat, events, approvals | `tools/flow_agent` |
 | Gates and chip tools for the agent | `tools/flow_agent/chip.py`, `tools/flow_gates` |
 | Gates on the page | `tools/flow_agent/board.py`, `components/agent/GatesPanel.tsx` |
+| Forks with their own files, and choosing between them | `tools/flow_agent/copies.py`, `forks.py`, `components/agent/ForksPanel.tsx` |
+| Where a number comes from | `tools/flow_agent/trace.py`, `components/agent/TraceDrawer.tsx` |
+| Lint, elaboration, simulation and jobs | `tools/flow_tools` |
+| Search and schedules | `tools/flow_agent/search.py`, `schedules.py`, `components/ChatSearch.tsx` |
+| Waves | `packages/frontend/src/lib/wave`, `components/wave` |
 | Settings | `tools/flow_agent/settings.py`, `agents.py`, `learned.py`, `usage.py`, `components/settings` |
 | One question to the small model | `tools/flow_agent/small_task.py`, `packages/backend/src/agent-chat/smallTask.ts` |
 | Backend: starts the engine and passes requests on | `packages/backend/src/agent-chat`, `routes/agentChat.routes.ts` |

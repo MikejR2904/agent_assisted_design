@@ -5,6 +5,7 @@
 | Specification | What do we build, and with which numbers? | `specifications/` |
 | Gates | May this step start? | `tools/flow_gates` |
 | Skills | How is this step done well? | `skills/` |
+| Chip tools | Does it hold? Lint, elaboration and simulation | `tools/flow_tools`, [how to use them](../nailong.md#chip-tools) |
 | Lessons | What did failed checks teach us? | `tools/flow_lessons`, [how it works](learning.md) |
 | Metrics | How did it go? | `tools/flow_metrics`, [list](metrics.md) |
 
@@ -52,7 +53,8 @@ A lesson from a run goes the same way: failure, task, change, comparison, approv
 
 - DeepSeek V4.1 Flash answered all 12 questions right in three trials each, with and without the skill. The questions
   are too easy to show whether a skill helps. The test needs open work, such as writing a block that hidden tests grade.
-- No skill has been used with a chip tool yet.
+- No skill has been used with a real chip tool yet. Lint, elaboration and simulation are connected, and were tested
+  with stand-ins.
 - Several tasks ask for something their skill says. They show whether the advice gets through, not whether designs
   get better. For that, use blocks nobody used while writing the skills, and grade them with a simulator.
 - The advice on synthesis, layout and sign-off comes from documentation and general practice.

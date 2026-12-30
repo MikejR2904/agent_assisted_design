@@ -18,7 +18,8 @@ Goal: a block that does what its requirements say, with no lint error, latch or 
 3. Read [the pitfalls of this unit](references/tile-unit-pitfalls.md) for the block you write.
 4. Write the block. Sizes are parameters named after `values.yaml`, not numbers in the code.
 5. Run `run_lint`, then `run_elaboration`. Repair the first error first; later ones often follow from it.
-   Change one thing at a time.
+   Change one thing at a time. If a tool is not installed here, it packs a job for a computer that has
+   it: say so and stop, because nothing has been checked yet.
 6. Read your code once more for each of these, one at a time: width and sign, reset, a stall on the last
    beat, the first and last item, two events in the same cycle.
 

@@ -106,7 +106,7 @@ export function timeline(events: KeptEvent[]): TimelineItem[] {
         break;
       case 'forked':
         items = items.filter((item) => item.kind !== 'forked');
-        items.push({ kind: 'forked', seq });
+        items.push({ kind: 'forked', seq, copy: event.copy, removed: event.elsewhere !== undefined });
         break;
       case 'rewound':
         items = event.conversation

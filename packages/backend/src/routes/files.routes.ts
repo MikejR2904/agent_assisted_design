@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { Router } from 'express';
 import multer from 'multer';
 import path from 'path';
@@ -57,6 +58,16 @@ async function buildTree(
     result.push(fileEntry);
   }
   return result;
+}
+
+/** In a chip project, keep on record that a person saved a file, so that a result can be followed
+ * back to it (tools/flow_agent/trace.py). */
+async function noteEdit(folder: string, file: string): Promise<void> {
+  if (!await fs.access(path.join(folder, 'specifications')).then(() => true, () => false)) return;
+  const now = createHash('sha256').update(await fs.readFile(path.join(folder, file))).digest('hex');
+  const line = { path: file.split(path.sep).join('/'), now, at: new Date().toISOString() };
+  await fs.mkdir(path.join(folder, '.nailong'), { recursive: true });
+  await fs.appendFile(path.join(folder, '.nailong', 'edits.jsonl'), `${JSON.stringify(line)}\n`);
 }
 
 export function filesRouter(): Router {
@@ -154,6 +165,7 @@ export function filesRouter(): Router {
       const conditionDir = workspaceDir(condition);
       const fileService = new FileService(conditionDir);
       await fileService.writeFile(targetPath, req.file.buffer.toString('utf-8'));
+      await noteEdit(conditionDir, targetPath);
       logger.info('File uploaded', { targetPath, condition, size: req.file.size });
       res.json({ success: true, path: targetPath });
     } catch (err) {

@@ -9,6 +9,7 @@ import { HelperSettings } from './HelperSettings';
 import { LearningSettings } from './LearningSettings';
 import { MemorySettings } from './MemorySettings';
 import { ModelSettings } from './ModelSettings';
+import { ScheduleSettings } from './ScheduleSettings';
 import { UsageSettings } from './UsageSettings';
 import { WorkSettings } from './WorkSettings';
 
@@ -19,6 +20,7 @@ const SECTIONS = {
   permissions: 'Permissions',
   memory: 'Memory',
   learning: 'Learning',
+  schedules: 'Schedules',
   usage: 'Usage',
   git: 'Git',
 } as const;
@@ -31,10 +33,11 @@ interface SettingsPageProps {
   onClose: () => void;
   onClassicAgents: () => void;
   onClassicProviders: () => void;
+  onOpenChat: (id: string, title: string) => void;
 }
 
 /** Everything that can be set, in one place, over the rest of the page. */
-export function SettingsPage({ section, workspace, onSection, onClose, onClassicAgents, onClassicProviders }: SettingsPageProps) {
+export function SettingsPage({ section, workspace, onSection, onClose, onClassicAgents, onClassicProviders, onOpenChat }: SettingsPageProps) {
   return (
     <div role="dialog" aria-label="Settings" className="flex h-full min-w-0 flex-1 flex-col bg-surface sm:flex-row" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
       <nav aria-label="Settings" className="flex flex-shrink-0 gap-1 overflow-x-auto p-3 sm:w-44 sm:flex-col sm:pt-14">
@@ -58,6 +61,7 @@ export function SettingsPage({ section, workspace, onSection, onClose, onClassic
           {section === 'permissions' && <WorkSettings workspace={workspace} />}
           {section === 'memory' && <MemorySettings workspace={workspace} />}
           {section === 'learning' && <LearningSettings workspace={workspace} />}
+          {section === 'schedules' && <ScheduleSettings workspace={workspace} onOpenChat={onOpenChat} />}
           {section === 'usage' && <UsageSettings workspace={workspace} />}
           {section === 'git' && <GitSettings workspace={workspace} />}
         </div>

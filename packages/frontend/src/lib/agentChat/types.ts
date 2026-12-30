@@ -40,6 +40,8 @@ interface Kept {
   at: string;
   /** It happened in the chat that this one was forked from. */
   copied?: boolean;
+  /** It happened in a fork whose files are removed. */
+  elsewhere?: string;
 }
 
 export type KeptEvent = Kept & (
@@ -57,7 +59,7 @@ export type KeptEvent = Kept & (
   /** What a turn cost with its helpers, and how many calls had no known price. */
   | { type: 'paid'; usd: string; unpriced: number }
   | { type: 'session'; id: string }
-  | { type: 'forked'; chat: string }
+  | { type: 'forked'; chat: string; turn?: number | null; copy?: string }
   | { type: 'rewound'; to: number; checkpoint: number; files: string[] | null; conversation: boolean }
   | { type: 'turn_end'; status: string; seconds: number; reason?: string | null; code?: string | null; steps?: number; cost?: unknown }
 );
@@ -86,7 +88,7 @@ export type TimelineItem =
   | { kind: 'question'; seq: number; question: Item<'question'>; answer?: Item<'answered'> }
   | { kind: 'notice'; seq: number; text: string; level: 'info' | 'error' }
   | { kind: 'end'; seq: number; end: Item<'turn_end'> }
-  | { kind: 'forked'; seq: number }
+  | { kind: 'forked'; seq: number; copy?: string; removed?: boolean }
   | { kind: 'rewound'; seq: number; files: number | null; conversation: boolean };
 
 export interface GateNumber {
@@ -108,6 +110,8 @@ export interface GateReport {
   tool: string;
   /** Whether the agent of a chat can run this tool. */
   in_chat: boolean;
+  /** Programs it needs that are not installed on this computer. */
+  not_here: string[];
   state: 'planned' | 'good' | 'limit' | 'missing' | 'old' | 'touched' | 'unfinished' | 'unread';
   text: string;
   numbers: GateNumber[];
@@ -135,6 +139,17 @@ export interface GateBoard {
   note: string;
   gates: FlowGate[];
   history: Array<{ at: string; kind: string; good: boolean; text: string }>;
+  jobs: Job[];
+}
+
+/** Work that was packed for another computer and waits for its result. */
+export interface Job {
+  id: string;
+  tool: string;
+  evidence: string;
+  at: string;
+  /** False once a file it was made from changed. */
+  fits: boolean;
 }
 
 export interface GateDecision {
@@ -152,4 +167,101 @@ export interface OpenChat {
   busy: boolean;
   waiting: number;
   problem: string;
+}
+
+export interface ForkChat {
+  id: string;
+  title: string;
+  at: string;
+  last: string;
+  parent: string | null;
+  /** The whole chat was copied, not only what came before a message. */
+  whole: boolean;
+  /** The fork whose files it works on. Null for those of the folder. */
+  copy: string | null;
+  had_files: string | null;
+  messages: number;
+}
+
+export interface ForkNumber extends GateNumber {
+  report: string;
+  gate: string;
+  state: GateReport['state'];
+}
+
+export interface ForkFolder {
+  /** Null for the folder itself. */
+  copy: string | null;
+  chat: string | null;
+  at: string | null;
+  branch: string | null;
+  /** Files that are not as in the folder itself. */
+  changed: string[] | null;
+  in_force: boolean;
+  gates: [number, number];
+  reports: [number, number];
+  numbers: ForkNumber[];
+  usd: string;
+  unpriced: number;
+  turns: number;
+  seconds: number;
+}
+
+export interface Forks {
+  here: string | null;
+  chats: ForkChat[];
+  folders: ForkFolder[];
+  removed: Array<{ id: string; at: string; files: number }>;
+  choices: Array<{ kind: 'kept' | 'taken back' | 'removed'; copy: string; reason: string | null; at: string; files: number }>;
+  can_take_back: boolean;
+}
+
+/** What keeping a fork would do. ``lost`` are files that only the folder has, or has newer. */
+export interface KeepPlan {
+  write: string[];
+  delete: string[];
+  lost: string[];
+  digest: string;
+}
+
+export interface TraceStep {
+  chat: string;
+  title: string;
+  seq: number;
+  tool: string;
+  at: string;
+  asked: string;
+  said: string;
+  allowed: string | null;
+}
+
+export type Origin = TraceStep | { editor: true; at: string } | null;
+
+export interface Trace {
+  gate: string;
+  report: string;
+  number: string;
+  file: string;
+  tool: string;
+  value: number | null;
+  unit: string;
+  must: GateNumber['must'];
+  limit: number | null;
+  source: string;
+  problem: string;
+  made: { at: string; step: TraceStep | null; where: string | null; tools: Record<string, string> | null; from_fork: string | null } | null;
+  files: Array<{ path: string; digest: string; same: boolean; by: Origin }>;
+  behind: Array<{ id: string; kind: string; text: string }>;
+  note: string;
+  history: Array<{ at: string; value: number | null; good: boolean | null; changed: string[] }>;
+  turned: { from: number; to: number; at: string; files: Array<{ path: string; by: Origin }> } | null;
+  decision: { by: string; at: string; approved: boolean; reason: string; waived: Record<string, string>; about_this: boolean } | null;
+}
+
+export interface Found {
+  id: string;
+  title: string;
+  at: string;
+  workspace: string;
+  places: Array<{ seq: number; who: 'you' | 'agent'; text: string }>;
 }

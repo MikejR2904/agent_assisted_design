@@ -36,8 +36,10 @@ interface SessionStore {
   createSession: (opts?: { condition?: ExperimentalCondition; projectId?: string; workspace?: string }) => ChatSession;
   /** Go on with a chat whose record lies in the folder but which this browser does not list. */
   openSaved: (id: string, title: string, workspace: string) => void;
-  /** Go on in a copy of a chat, which the engine made under this id. */
-  openFork: (from: ChatSession, id: string) => void;
+  /** Go on in a copy of a chat, which the engine made under this id, in the folder it works in. */
+  openFork: (from: ChatSession, id: string, workspace: string) => void;
+  /** The files of these forks are gone: their chats go on in the folder they came from. */
+  leaveForks: (copies: string[]) => void;
   /** Choose the folder of the open chat, or of a new one when that chat has begun. */
   setWorkspace: (workspace: string) => void;
   switchSession: (id: string) => void;
@@ -75,7 +77,7 @@ function generateTitle(firstUserMessage: string): string {
 
 const UNTITLED = 'New session';
 const projectOf = (workspace: string) =>
-  workspace.startsWith('project:') ? workspace.slice('project:'.length) : null;
+  workspace.startsWith('project:') ? workspace.slice('project:'.length).split('#')[0] : null;
 
 function newSession(condition: ExperimentalCondition, workspace: string): ChatSession {
   const now = new Date().toISOString();
@@ -126,15 +128,22 @@ export const useSessionStore = create<SessionStore>()(
         }));
       },
 
-      openFork: (from, id) => {
-        const where = from.workspace ?? (from.projectId ? `project:${from.projectId}` : from.condition);
+      openFork: (from, id, workspace) => {
         // In front, because the list cuts long titles at the end.
         const first = from.title.replace(/^Fork( \d+)? of /, '');
         const taken = new Set(get().sessions.map((s) => s.title));
         let title = `Fork of ${first}`;
         for (let number = 2; taken.has(title); number += 1) title = `Fork ${number} of ${first}`;
-        const session = { ...newSession(from.condition, where), id, title };
+        const session = { ...newSession(from.condition, workspace), id, title };
         set((state) => ({ sessions: [session, ...state.sessions], activeSessionId: id }));
+      },
+
+      leaveForks: (copies) => {
+        const gone = (session: ChatSession) => copies.includes(session.workspace?.split('#')[1] ?? '');
+        if (!get().sessions.some(gone)) return;
+        set((state) => ({
+          sessions: state.sessions.map((s) => (gone(s) ? { ...s, workspace: s.workspace!.split('#')[0] } : s)),
+        }));
       },
 
       setWorkspace: (workspace) => {

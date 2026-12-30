@@ -10,6 +10,7 @@ after it. Tools that a gate locks stop when it opens, until a person says no to 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -58,11 +59,21 @@ class Verdict:
 
 
 class Gates:
-    def __init__(self, flow: Flow, root: Path, log: Path, keys: ApproverKeys) -> None:
+    def __init__(
+        self,
+        flow: Flow,
+        root: Path,
+        log: Path,
+        keys: ApproverKeys,
+        step: Callable[[ToolEvent], dict[str, Any]] | None = None,
+    ) -> None:
+        """``step`` says where a call came from, and goes into the record of its report."""
+
         self.flow = flow
         self.root = root
         self.log = ChainedLog(log, "The gate log")
         self._keys = keys
+        self._step = step or (lambda event: {})
         self._before: dict[str, dict[str, tuple[dict[str, str], int]]] = {}
 
     def verdicts(self) -> list[Verdict]:
@@ -108,23 +119,70 @@ class Gates:
             return
         if event.result is None or event.result.status != "succeeded":
             for name, _ in self._made_by(event.tool):
-                self._note({"kind": "failed", "evidence": name, "tool": event.tool})
+                about = {"kind": "failed", "evidence": name, "tool": event.tool}
+                self._note({**about, **self._step(event)})
             return
         for name, item in self._made_by(event.tool):
             inputs, written = before.get(name, ({}, 0))
             if self._written(item) != written and inputs == self._inputs(item):
-                record: dict[str, Any] = {
-                    "kind": "report",
-                    "evidence": name,
-                    "tool": event.tool,
-                    "arguments": canonical_hash(event.arguments),
-                    "report": sha256_hex((self.root / item.report).read_bytes()),
-                    "made_from": inputs,
-                }
-                values: dict[str, float | None] = {}
-                _, problems = self._look(name, item, [record], values)
-                missed = [f"{found.kind}: {found.about}" for found in problems]
-                self._note({**record, "values": values, "missed": missed})
+                about = {"arguments": canonical_hash(event.arguments), **self._step(event)}
+                self._report(name, item, inputs, about)
+
+    def bring_in(
+        self, name: str, content: bytes, made_from: dict[str, str], about: dict[str, Any]
+    ) -> Verdict:
+        """Take a report that its tool wrote on another computer. ``made_from`` are the files it
+        was given there; they must be the ones that are here now."""
+
+        gate, item = self._evidence(name)
+        needed = self.flow.gate_for(item.tool)
+        if needed is not None and not (verdict := self.verdict(needed)).open:
+            raise ValueError(f'"{item.tool}" waits for gate {needed}: {explain(verdict)}')
+        if changed := _differences(made_from, self._inputs(item)):
+            raise ValueError(
+                f"{', '.join(changed[:3])} changed since the files were taken there, so the "
+                f"{name} report is about another design; run it again"
+            )
+        path = self.root / item.report
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        self._report(name, item, made_from, about)
+        return self.verdict(gate.id)
+
+    def files(self) -> list[str]:
+        """The files the gates know: every report, and what the reports are made from."""
+
+        items = [item for gate in self.flow.gates for item in gate.evidence.values()]
+        found = {name for item in items for name in self._inputs(item)}
+        found |= {item.report for item in items if (self.root / item.report).is_file()}
+        return sorted(found)
+
+    def inputs(self, name: str) -> dict[str, str]:
+        """The files a report is made from, with the digest each has now."""
+
+        return self._inputs(self._evidence(name)[1])
+
+    def _evidence(self, name: str) -> tuple[Gate, Evidence]:
+        for gate in self.flow.gates:
+            if name in gate.evidence:
+                return gate, gate.evidence[name]
+        raise ValueError(f'no gate has a report on "{name}"')
+
+    def _report(
+        self, name: str, item: Evidence, made_from: dict[str, str], about: dict[str, Any]
+    ) -> None:
+        record: dict[str, Any] = {
+            "kind": "report",
+            "evidence": name,
+            "tool": item.tool,
+            **about,
+            "report": sha256_hex((self.root / item.report).read_bytes()),
+            "made_from": made_from,
+        }
+        values: dict[str, float | None] = {}
+        _, problems = self._look(name, item, [record], values)
+        missed = [f"{found.kind}: {found.about}" for found in problems]
+        self._note({**record, "values": values, "missed": missed})
 
     def _note(self, record: dict[str, Any]) -> None:
         self.log.append({**record, "at": datetime.now(UTC).isoformat(timespec="seconds")})

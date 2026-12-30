@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from tools.flow_agent.chat import CHATS
+from tools.flow_agent.copies import chat_files
 from tools.flow_agent.usage import usage
 
 from .conftest import call, final, idle, kinds, wait_for
@@ -190,8 +190,8 @@ def test_a_fork_knows_what_came_before_and_leaves_the_first_chat_alone(start, pr
         wait_for(chat, "turn_end", number)
         idle(chat)
     before = list(chat.events.kept)
-    name = chat.fork(wait_for(chat, "turn_start", 2)["seq"])
-    whole = chat.fork()
+    name = chat.fork(wait_for(chat, "turn_start", 2)["seq"])["id"]
+    whole = chat.fork()["id"]
     assert chat.events.kept == before
 
     fork = start(final("another answer"), name=name)
@@ -206,7 +206,7 @@ def test_a_fork_knows_what_came_before_and_leaves_the_first_chat_alone(start, pr
     idle(fork)
     assert "first answer" in fork.model.seen[0] and "second answer" not in fork.model.seen[0]
 
-    again = start(final("x"), name=fork.fork(copied["seq"]))
+    again = start(final("x"), name=fork.fork(copied["seq"])["id"])
     assert "user" not in kinds(again)
     chat.send("three")
     wait_for(chat, "turn_end", 3)
@@ -215,7 +215,7 @@ def test_a_fork_knows_what_came_before_and_leaves_the_first_chat_alone(start, pr
     copy.send("go on")
     wait_for(copy, "turn_end", 3)
     assert "second answer" in copy.model.seen[0]
-    counted = usage(project, CHATS)
+    counted = usage(project, chat_files(project))
     assert (counted["chats"], counted["total"]["turns"]) == (3, 5)
 
 
@@ -230,7 +230,7 @@ def test_a_fork_of_a_chat_that_went_back_follows_what_is_still_said(start):
     chat.send("three")
     wait_for(chat, "turn_end", 3)
     idle(chat)
-    fork = start(final("x"), name=chat.fork())
+    fork = start(final("x"), name=chat.fork()["id"])
     fork.send("go on")
     wait_for(fork, "turn_end", 4)
     seen = fork.model.seen[0]

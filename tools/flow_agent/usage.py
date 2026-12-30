@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
+from collections.abc import Iterable
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -30,12 +31,14 @@ CHIP = {
 TOKENS = ("input_tokens", "output_tokens")
 
 
-def usage(project: Path, chats: Path) -> dict[str, Any]:
+def usage(project: Path, files: Iterable[Path]) -> dict[str, Any]:
+    """``files`` are the records of the chats that are counted."""
+
     total = _empty()
     models: dict[str, dict[str, Any]] = defaultdict(_empty)
     days: dict[str, dict[str, Any]] = defaultdict(_empty)
     held = 0
-    for path in sorted((project / chats).glob("*.jsonl")):
+    for path in files:
         events = read_events(path)
         held += any(e["type"] == "user" and "copied" not in e for e in events)
         model, apart = "unknown", False

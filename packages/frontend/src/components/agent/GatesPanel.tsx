@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 import { clsx } from 'clsx';
 import type { Gates } from '@/hooks/useGates';
+import { agentChatApi } from '@/lib/agentChat/api';
 import { chipNumbers, currentGate, gateName, limitOf, REPORT_STATES, stateOf, toolList, toolName, valueOf } from '@/lib/agentChat/gates';
-import type { FlowGate, GateBoard, GateNumber, GateReport } from '@/lib/agentChat/types';
+import type { FlowGate, GateBoard, GateNumber, GateReport, Job } from '@/lib/agentChat/types';
 import { IconButton } from '@/components/shell/Shell';
 import { GateMark } from './FlowGates';
 import { GateDecision } from './GateDecision';
@@ -18,10 +19,13 @@ interface GatesPanelProps {
   onAsk: (text: string) => void;
   onOpenFile: (path: string) => void;
   onChipDesign: () => void;
+  /** Follow a number back to what it comes from. */
+  onNumber: (report: string, number: string) => void;
+  workspace: string;
 }
 
 /** The whole way from the specification to signoff: what each gate needs, has, opens and who decides. */
-export function GatesPanel({ gates, shown, onShow, onAsk, onOpenFile, onChipDesign }: GatesPanelProps) {
+export function GatesPanel({ gates, shown, onShow, onAsk, onOpenFile, onChipDesign, onNumber, workspace }: GatesPanelProps) {
   const { board, problem, refresh, change } = gates;
   if (!board) {
     return <p className="p-8 text-center text-sm text-gray-500">{problem || 'Looking at the gates'}</p>;
@@ -49,7 +53,7 @@ export function GatesPanel({ gates, shown, onShow, onAsk, onOpenFile, onChipDesi
         )}
         {problem && <p role="alert" className="mt-4 rounded-xl bg-error/10 px-4 py-2.5 text-sm text-error">{problem}</p>}
 
-        <ChipNumbers board={board} />
+        <ChipNumbers board={board} onNumber={onNumber} />
 
         <ol className="mt-6">
           {board.gates.map((gate, index) => (
@@ -64,6 +68,8 @@ export function GatesPanel({ gates, shown, onShow, onAsk, onOpenFile, onChipDesi
               change={change}
               onAsk={onAsk}
               onOpenFile={onOpenFile}
+              onNumber={onNumber}
+              workspace={workspace}
             />
           ))}
         </ol>
@@ -74,7 +80,7 @@ export function GatesPanel({ gates, shown, onShow, onAsk, onOpenFile, onChipDesi
   );
 }
 
-function ChipNumbers({ board }: { board: GateBoard }) {
+function ChipNumbers({ board, onNumber }: { board: GateBoard; onNumber: GatesPanelProps['onNumber'] }) {
   const numbers = chipNumbers(board.gates);
   if (numbers.length === 0) return null;
   return (
@@ -84,7 +90,7 @@ function ChipNumbers({ board }: { board: GateBoard }) {
         {numbers.map((number) => (
           <div key={number.name}>
             <dt className="text-xs text-gray-500">{number.name.replace(/^./, (letter) => letter.toUpperCase())}</dt>
-            <dd className={clsx('text-base', tone(number))}>{valueOf(number)}</dd>
+            <dd className={clsx('text-base', tone(number))}><Value number={number} report={number.report} inForce={board.in_force} onNumber={onNumber} /></dd>
             <dd className="text-xs text-gray-500">{limitOf(number)}</dd>
           </div>
         ))}
@@ -92,6 +98,12 @@ function ChipNumbers({ board }: { board: GateBoard }) {
       {board.note && <p className="mt-3 text-xs text-gray-500">{board.note}</p>}
     </section>
   );
+}
+
+/** A value, which can be followed back where gates hold. */
+function Value({ number, report, inForce, onNumber }: { number: GateNumber; report: string; inForce: boolean; onNumber: GatesPanelProps['onNumber'] }) {
+  if (!inForce) return <>{valueOf(number)}</>;
+  return <button onClick={() => onNumber(report, number.name)} title="Where it comes from" className="hover:underline">{valueOf(number)}</button>;
 }
 
 const tone = ({ good, waived, value }: GateNumber) =>
@@ -113,9 +125,11 @@ interface StepProps {
   change: Gates['change'];
   onAsk: (text: string) => void;
   onOpenFile: (path: string) => void;
+  onNumber: GatesPanelProps['onNumber'];
+  workspace: string;
 }
 
-function Step({ gate, number, board, now, open, onToggle, change, onAsk, onOpenFile }: StepProps) {
+function Step({ gate, number, board, now, open, onToggle, change, onAsk, onOpenFile, onNumber, workspace }: StepProps) {
   const last = number === board.gates.length;
   const alert = gate.state === 'needs a person' || gate.state === 'sent back';
   const missing = gate.reports.filter((report) => report.state !== 'good');
@@ -137,7 +151,16 @@ function Step({ gate, number, board, now, open, onToggle, change, onAsk, onOpenF
           {gate.state === 'needs a person' && gate.why && <p className="text-sm text-warning">Signed before, but {gate.why}.</p>}
           <p className="font-serif text-base italic text-gray-300">{gate.asks}</p>
           {gate.reports.map((report) => (
-            <Report key={report.name} report={report} inForce={board.in_force} onOpenFile={onOpenFile} />
+            <Report
+              key={report.name}
+              report={report}
+              board={board}
+              waits={gate.state === 'waits' || board.gates.some((item) => !item.open && item.opens.includes(report.tool))}
+              change={change}
+              onOpenFile={onOpenFile}
+              onNumber={onNumber}
+              workspace={workspace}
+            />
           ))}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             <dt className="text-gray-500">Then opens</dt>
@@ -166,7 +189,17 @@ function Step({ gate, number, board, now, open, onToggle, change, onAsk, onOpenF
   );
 }
 
-function Report({ report, inForce, onOpenFile }: { report: GateReport; inForce: boolean; onOpenFile: (path: string) => void }) {
+function Report({ report, board, waits, change, onOpenFile, onNumber, workspace }: {
+  report: GateReport;
+  board: GateBoard;
+  /** The gate that opens its tool is still shut. */
+  waits: boolean;
+  change: Gates['change'];
+  onOpenFile: (path: string) => void;
+  onNumber: GatesPanelProps['onNumber'];
+  workspace: string;
+}) {
+  const inForce = board.in_force;
   const made = report.state !== 'missing' && report.state !== 'planned';
   return (
     <div className="overflow-hidden rounded-xl border border-surface-overlay bg-surface-card text-sm">
@@ -181,17 +214,59 @@ function Report({ report, inForce, onOpenFile }: { report: GateReport; inForce: 
         {made && <button onClick={() => onOpenFile(report.file)} className="text-gray-500 hover:text-gray-100">View</button>}
       </div>
       {made && report.text && <p className="px-4 pb-2.5 text-gray-400">{report.text}</p>}
+      {inForce && report.not_here.length > 0 && !waits && report.state !== 'good' && (
+        <Elsewhere report={report} job={board.jobs.find((job) => job.tool === report.tool && job.fits)} change={change} workspace={workspace} />
+      )}
       <table className="w-full border-t border-surface-overlay">
         <tbody>
           {report.numbers.map((number) => (
             <tr key={number.name} className="border-b border-surface-overlay last:border-0">
               <td className="px-4 py-1.5 text-gray-400">{number.name}{number.waived && <span className="text-warning"> (exception)</span>}</td>
-              <td className={clsx('px-2 py-1.5 text-right', tone(number))}>{valueOf(number)}</td>
+              <td className={clsx('px-2 py-1.5 text-right', tone(number))}><Value number={number} report={report.name} inForce={inForce} onNumber={onNumber} /></td>
               <td className="px-4 py-1.5 text-right text-gray-500" title={`From: ${number.source}`}>{limitOf(number)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** For a tool that is not installed here: take the work to a computer that has it, and bring back what it says. */
+function Elsewhere({ report, job, change, workspace }: { report: GateReport; job: Job | undefined; change: Gates['change']; workspace: string }) {
+  const file = useRef<HTMLInputElement>(null);
+  const [working, setWorking] = useState(false);
+  const run = async (work: (workspace: string) => Promise<GateBoard>) => { setWorking(true); await change(work); setWorking(false); };
+  const button = 'rounded-lg border border-surface-overlay px-3 py-1 text-gray-200 hover:bg-surface-elevated disabled:opacity-50';
+  return (
+    <div className="border-t border-surface-overlay px-4 py-3 text-gray-400">
+      <p>
+        {report.not_here.join(' and ')} {report.not_here.length === 1 ? 'is' : 'are'} not installed on this computer.{' '}
+        {job ? <>Unpack job {job.id} on one that has it, run <code className="text-gray-200">python3 run.py</code> there, and bring result-{job.id}.zip back. You answer for where the result comes from.</>
+          : 'The work can go to one that has it, such as the lab server.'}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {!job ? (
+          <button disabled={working} onClick={() => void run((folder) => agentChatApi.makeJob(folder, report.tool))} className={button}>Pack the job</button>
+        ) : (
+          <>
+            <a href={agentChatApi.jobFile(workspace, job.id)} download className={button}>Download the job</a>
+            <button disabled={working} onClick={() => file.current?.click()} className={button}>{working ? 'Checking the result' : 'Bring the result back'}</button>
+            <input
+              ref={file}
+              type="file"
+              accept=".zip"
+              aria-label={`Result of job ${job.id}`}
+              className="hidden"
+              onChange={(e) => {
+                const chosen = e.target.files?.[0];
+                e.target.value = '';
+                if (chosen) void run((folder) => agentChatApi.jobBack(folder, chosen));
+              }}
+            />
+          </>
+        )}
+      </div>
     </div>
   );
 }

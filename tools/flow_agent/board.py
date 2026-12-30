@@ -14,6 +14,8 @@ from tools.flow_gates.__main__ import FLOW, open_gates
 from tools.flow_gates.gates import Gates, Problem, Verdict
 from tools.flow_gates.model import COMPARE, Evidence, Gate, read_flow
 from tools.flow_gates.people import join, unlock, with_key
+from tools.flow_tools.runner import NEEDS, missing
+from tools.flow_tools.work import jobs
 
 from .chip import RUNNERS
 
@@ -24,7 +26,7 @@ def board(project: Path) -> dict[str, Any]:
     if not (project / "specifications").is_dir():
         flow = read_flow(FLOW)
         plan = [_gate(gate, None, None, set(), []) for gate in flow.gates]
-        return {"in_force": False, "note": flow.note, "gates": plan, "history": []}
+        return {"in_force": False, "note": flow.note, "gates": plan, "history": [], "jobs": []}
     gates = open_gates(project)
     records, may_sign = gates.log.read(), with_key(project)
     shown = [
@@ -32,7 +34,21 @@ def board(project: Path) -> dict[str, Any]:
         for verdict in gates.verdicts()
     ]
     history = [_happened(record) for record in reversed(records[-NEWEST:])]
-    return {"in_force": True, "note": gates.flow.note, "gates": shown, "history": history}
+    waiting = [_job(job, gates) for job in jobs(project) if job["state"] == "waits"]
+    return {
+        "in_force": True,
+        "note": gates.flow.note,
+        "gates": shown,
+        "history": history,
+        "jobs": waiting,
+    }
+
+
+def _job(job: dict[str, Any], gates: Gates) -> dict[str, Any]:
+    """A job that waits for its result. ``fits`` is False once a file it was made from changed."""
+
+    fits = gates.inputs(job["evidence"]) == job["files"]
+    return {key: job[key] for key in ("id", "tool", "evidence", "at")} | {"fits": fits}
 
 
 def decide(project: Path, given: dict[str, Any], **where: Path) -> dict[str, Any]:
@@ -132,6 +148,7 @@ def _report(
         "file": item.report,
         "tool": item.tool,
         "in_chat": item.tool in RUNNERS,
+        "not_here": missing(item.tool) if item.tool in NEEDS else [],
         "state": "limit" if missed and problem is None else state,
         "text": problem.text.removeprefix(f"{name}: ") if problem else "",
         "numbers": numbers,
@@ -143,7 +160,9 @@ def _happened(record: dict[str, Any]) -> dict[str, Any]:
     if kind == "report":
         good = not record.get("missed")
         text = f"{record['tool']} wrote the report on {record['evidence']}"
+        text += " on another computer" if "where" in record else ""
         text += "" if good else f", which misses {len(record['missed'])}"
+        text += ", counted again after a choice was taken back" if "again" in record else ""
     elif kind == "failed":
         good, text = (
             False,

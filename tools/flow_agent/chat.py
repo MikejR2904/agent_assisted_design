@@ -14,13 +14,15 @@ import threading
 import uuid
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 from nailong_agent_sdk.foundations.errors import AgentSdkError
 from nailong_agent_sdk.observability.telemetry_models import DecisionSource, TelemetryAuthority
-from nailong_agent_sdk.starter import Decision
+from nailong_agent_sdk.starter import Decision, ToolEvent
 from nailong_cli.approvals import COMMAND_TOOLS, NOT_SANDBOXED
+from nailong_cli.attempts import stay_in_copy
 from nailong_cli.build import build_model
 from nailong_cli.cli import main
 from nailong_cli.commands import handle
@@ -34,6 +36,7 @@ from nailong_cli.state import ReplState
 from nailong_cli.turns import PromptRefused, run_turn, switch_agent
 
 from .chip import add_skills, follow_the_flow
+from .copies import FILES, make, place, root_of
 from .events import Events, copy_events
 from .timeline import Timeline, difference
 
@@ -49,6 +52,9 @@ _NOBODY = DecisionSource(
     authority=TelemetryAuthority.DETERMINISTIC, identifier="workbench", rule="nobody is asked"
 )
 _ANSWERS = {"once", "session", "always", "no"}
+IN_A_COPY = """\
+This folder is a copy that was made for this chat, so that another design can be tried beside the
+first one. Work only inside it. Its records of earlier runs are in the folder it was copied from."""
 
 
 class Chat:
@@ -87,6 +93,7 @@ class Chat:
         self._prompt: int | None = None
         self._pending = 0
         self._queued: list[str] = []
+        self._alone = False
         self._close_what_was_left_open()
         self._run_with = {"environ": environ, "home": home, "model_factory": model_factory}
         self._thread = threading.Thread(target=self._work, name=f"chat-{name}", daemon=True)
@@ -118,6 +125,37 @@ class Chat:
         self._queued.append(text)
         self._add(lambda: self._take(text))
         return "queue" if self._pending > 1 else "now"
+
+    def send_alone(self, text: str, usd: float, seconds: float) -> None:
+        """Give the agent a message while nobody is there. What needs a person is declined, and
+        the turn ends at its limit of money or time."""
+
+        def take() -> None:
+            spending = self._get().parts.spending
+            before = spending.budget
+            most = spending.total + Decimal(str(usd))
+            spending.budget = most if before is None else min(before, most)
+            self._alone = True
+            clock = threading.Timer(seconds, self._out_of_time, [seconds])
+            clock.daemon = True
+            clock.start()
+            try:
+                self._take(text)
+            finally:
+                clock.cancel()
+                self._alone = False
+                spending.budget = before
+
+        self._running_state()
+        self._add(take)
+
+    def _out_of_time(self, seconds: float) -> None:
+        self.events.keep("notice", text=f"Stopped after {seconds / 60:g} minutes.", level="error")
+        self.stop()
+
+    @property
+    def _nobody_there(self) -> bool:
+        return self._alone or self.condition == "nhil"
 
     def stop(self) -> list[str]:
         """Interrupt what runs. Messages that wait in the queue are not sent and come back."""
@@ -170,12 +208,13 @@ class Chat:
         start = self._own_turn(turn)
         return self._ask(lambda: self._rewind(start, files, conversation))
 
-    def fork(self, turn: int | None = None) -> str:
+    def fork(self, turn: int | None = None, own_files: bool = False) -> dict[str, Any]:
         """Copy this conversation, or what came before ``turn``, into a new chat. This one stays
-        as it is. The files are not copied: both chats work in the same folder."""
+        as it is. With ``own_files`` the new chat works in a copy of the folder, with the files as
+        they were at that point. Otherwise both work in the same folder."""
 
         start = None if turn is None else self._turn(turn)
-        return self._ask(lambda: self._fork(start))
+        return self._ask(lambda: self._fork(start, own_files))
 
     def redo(self) -> list[str]:
         """Put back the files that the last rewind took away."""
@@ -293,13 +332,21 @@ class Chat:
             self._about_turn,
             lambda: list(parts.todos.items),
         )
+        root, copied = root_of(self.project)
+        if copied is not None:
+            parts.hooks_before.append(stay_in_copy(root, self.project))
+            told = [parts.system_append, IN_A_COPY]
+            parts.system_append = "\n\n".join(filter(None, told))
         parts.renderer = self._line
         for event in self.events.kept:
             if event["type"] == "todos":
                 parts.todos.items = list(event["items"])
         add_skills(parts)
         if (self.project / "specifications").is_dir():
-            follow_the_flow(parts, self.project, self._may_run)
+            gates = follow_the_flow(
+                parts, self.project, self._may_run, self._may_simulate, self._step
+            )
+            self._line.watch = gates.files
 
     def _drive(self, state: ReplState) -> None:
         room = history_room(state.config)
@@ -426,7 +473,12 @@ class Chat:
         )
         return {"files": touched}
 
-    def _fork(self, start: dict[str, Any] | None) -> str:
+    def _step(self, event: ToolEvent) -> dict[str, Any]:
+        """Which step of which chat a record of the gates comes from."""
+
+        return {"chat": self.name, "call": self._line.number_of(event) if self._line else None}
+
+    def _fork(self, start: dict[str, Any] | None, own_files: bool) -> dict[str, Any]:
         state, name = self._get(), str(uuid.uuid4())
         room = history_room(state.config)
         said, session = self.events.kept, state.session
@@ -438,17 +490,42 @@ class Chat:
         at = len(session.turns) if start is None else start["before"]
         fresh = f"{name}-{uuid.uuid4().hex[:6]}"
         copy = session.fork(fresh, at_turn=at) if at else state.agent.session(fresh, **room)
-        path = self.project / CHATS / f"{name}.jsonl"
+        folder, copied = self.project, None
+        if own_files:
+            copied = self._copy_files(name, copy.id, start)
+            folder = place(root_of(self.project)[0], copied) / FILES
+        path = folder / CHATS / f"{name}.jsonl"
         copy_events(said, path)
         events = Events(path)
         events.keep("session", id=copy.id)
         chosen = any("chosen" in event for event in self.events.kept)
         events.keep("settings", **self._settings(state), **({"chosen": True} if chosen else {}))
-        events.keep("forked", chat=self.name)
-        return name
+        about = {} if copied is None else {"copy": copied}
+        events.keep("forked", chat=self.name, turn=start and start["seq"], **about)
+        return {"id": name, "copy": copied}
+
+    def _copy_files(self, name: str, session: str, start: dict[str, Any] | None) -> str:
+        earlier: dict[str, bytes | None] = {}
+        if start is not None:
+            if "copied" in start or "elsewhere" in start:
+                raise ValueError(
+                    "this chat does not know the files from before that message; fork it where it "
+                    "was said, or in the same folder"
+                )
+            earlier = self._get().parts.checkpoints.originals(start["checkpoint"])
+        if not self._busy.acquire(blocking=False):
+            raise ValueError("another chat changes files of this folder; fork when it is done")
+        try:
+            return make(self.project, name, [session], earlier)["id"]
+        finally:
+            self._busy.release()
 
     def _originals(self) -> dict[str, bytes | None]:
-        turns = (e for e in self.events.kept if e["type"] == "turn_start" and "copied" not in e)
+        turns = (
+            e
+            for e in self.events.kept
+            if e["type"] == "turn_start" and "copied" not in e and "elsewhere" not in e
+        )
         first = next((event["checkpoint"] for event in turns), None)
         return {} if first is None else self._get().parts.checkpoints.originals(first)
 
@@ -472,8 +549,8 @@ class Chat:
     def _approve(self, asked: dict[str, str]) -> Any:
         state = self._get()
         tool, subject = asked["tool"], asked["subject"]
-        if self.condition == "nhil":
-            return Decision(False, _NOBODY, "Nobody is asked in this condition. Carry on without.")
+        if self._nobody_there:
+            return Decision(False, _NOBODY, "Nobody is there to ask. Carry on without.")
         choices = ["once", "session", "always", "no"]
         if (tool in COMMAND_TOOLS and state.sandbox_label == NOT_SANDBOXED) or not subject:
             choices.remove("session")
@@ -500,18 +577,21 @@ class Chat:
         """Whether the programs of model/ may run here. The person sees which ones."""
 
         programs = sorted({f"model/{item.program}" for item in found.behaviours})
-        if self.condition == "nhil":
+        return self._may_start("run_model", "Run these programs here:", programs)
+
+    def _may_simulate(self, tool: str, tests: list[str]) -> bool:
+        return self._may_start(tool, "Run these tests here:", tests)
+
+    def _may_start(self, tool: str, text: str, what: list[str]) -> bool:
+        if self._nobody_there:
             return False
-        about = {
-            "tool": "run_model",
-            "subject": ", ".join(programs),
-            "description": "Run these programs here:\n" + "\n".join(programs),
-        }
+        description = "\n".join([text, *what])
+        about = {"tool": tool, "subject": ", ".join(what), "description": description}
         return self._wait_for("ask", choices=["once", "no"], **about)[0] == "once"
 
     def _question(self, question: str) -> str | None:
-        if self.condition == "nhil":
-            raise ValueError("Nobody is asked in this condition. Decide for yourself and say so.")
+        if self._nobody_there:
+            raise ValueError("Nobody is there to ask. Decide for yourself and say so.")
         choice, text = self._wait_for("question", text=question)
         return text or None if choice == "reply" else None
 
@@ -593,6 +673,8 @@ class Chat:
         start = self._turn(seq)
         if "copied" in start:
             raise ValueError("this was said in the chat that this one was forked from; fork again")
+        if "elsewhere" in start:
+            raise ValueError("the files this chat worked on then were removed with its fork")
         return start
 
     def _about_turn(self) -> dict[str, Any]:

@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import {
   FolderOpen, Plus, ChevronRight, ChevronDown,
-  Trash2, Edit2, Check, X, Settings,
+  Trash2, Edit2, Check, X, Settings, GitFork,
 } from 'lucide-react';
 import { useProjectStore } from '@/lib/stores/projectStore';
 import { useSessionStore } from '@/lib/stores/sessionStore';
 import { useAgentStore } from '@/lib/stores/agentStore';
 import { useOpenChats } from '@/lib/stores/openChatsStore';
 import { agentChatApi } from '@/lib/agentChat/api';
+import { forkOf } from '@/lib/workspace';
 import type { Project, ExperimentalCondition } from '@agent_design/shared/types';
 import { EXPERIMENTAL_CONDITIONS } from '@agent_design/shared/constants';
 import { clsx } from 'clsx';
@@ -186,7 +187,7 @@ function removeChat(id: string) {
 function SessionRow({
   session, isActive, onSelect, onDelete, onRename,
 }: {
-  session: { id: string; title: string; condition: ExperimentalCondition; currentGate: string; updatedAt: string; messages: unknown[] };
+  session: { id: string; workspace?: string; title: string; condition: ExperimentalCondition; currentGate: string; updatedAt: string; messages: unknown[] };
   isActive: boolean;
   onSelect: () => void;
   onDelete: () => void;
@@ -223,7 +224,10 @@ function SessionRow({
             <button onClick={() => setEditing(false)}><X size={10} className="text-gray-500" /></button>
           </div>
         ) : (
-          <span className="truncate">{session.title}</span>
+          <>
+            {session.workspace && forkOf(session.workspace) && <GitFork size={12} className="flex-shrink-0 text-gray-500" aria-label="A fork with its own files" />}
+            <span className="truncate">{session.title}</span>
+          </>
         )}
       </div>
       {!editing && (

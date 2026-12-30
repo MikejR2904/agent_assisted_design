@@ -13,7 +13,8 @@ Goal: evidence that each requirement holds, from checks that have been seen to f
 1. Take the tests of `specifications/verification/tests.yaml` for this block. Write a table: requirement,
    test, what is compared, planted fault. A requirement without a line is a gap to report.
 2. Write each test from the requirement and the model, without copying values from the Verilog. Print
-   how many comparisons were made, and fail when it is zero.
+   how many comparisons were made, and fail when it is zero. List the test in `tb/tests.yaml`. It prints
+   `compared: N`, `differences: N`, and `result: pass` when it is content.
 3. Order: small directed cases, then the extremes, then random programs with random bus delays and
    slots used again. Print the seed.
 4. Prove control rules such as hazards, commit and one result for each instruction. For `a |-> b` also

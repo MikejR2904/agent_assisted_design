@@ -19,6 +19,7 @@ from tools.flow_gates.__main__ import open_gates
 from tools.flow_gates.gates import Gates, explain
 from tools.flow_lessons.lessons import Lessons
 from tools.flow_skills.skills import read_skills
+from tools.flow_tools.work import TOOLS, chip_tools
 from tools.spec_studio.behaviours import Behaviours
 from tools.spec_studio.studio import Studio
 
@@ -32,7 +33,7 @@ OWN_TOOLS = {
 }
 MADE_BY_TOOLS = {"reports", "netlist", "layout", ".gates"}
 WRITERS = {"write_specification", "change_specification", "write_model"}
-RUNNERS = {"check_specification", "run_model"}
+RUNNERS = {"check_specification", "run_model", *TOOLS}
 
 ABOUT = """\
 This project is a chip that goes through gates, in order. A gate opens when its reports are good
@@ -44,6 +45,8 @@ and, for most of them, a person has signed. You cannot sign. The state when this
 - Change specifications/ with write_specification and change_specification and model/ with
   write_model. The paths of these tools start below that folder.
 - After a change of the specification run check_specification, and run_model when model/ changed.
+- run_lint and run_elaboration check rtl/, and run_simulation runs the tests of tb/tests.yaml. When
+  a tool is not installed here, they make a job for another computer instead of a report.
 - A choice the person has not made is an open decision with a default. Never call it settled.
 - reports/, netlist/ and layout/ are written by the tools of the flow and never by hand. Say it
   plainly when a tool is not installed. Never give a number that no tool reported."""
@@ -59,13 +62,23 @@ def add_skills(parts: Parts, folder: Path = SKILLS) -> None:
             parts.skills.append(dataclasses.replace(skill.definition, manual_only=draft))
 
 
-def follow_the_flow(parts: Parts, project: Path, may_run: Callable[[Behaviours], bool]) -> Gates:
-    """Put the gates, the tools and the accepted lessons of the flow into a chat."""
+def follow_the_flow(
+    parts: Parts,
+    project: Path,
+    may_run: Callable[[Behaviours], bool],
+    may_simulate: Callable[[str, list[str]], bool],
+    step: Callable[[ToolEvent], dict[str, Any]] | None = None,
+) -> Gates:
+    """Put the gates, the tools and the accepted lessons of the flow into a chat. ``step`` says
+    where a tool was called from, for the record of its report."""
 
-    gates = open_gates(project)
+    gates = open_gates(project, step=step)
     lessons = Lessons(gates)
     guard = Guard(gates, parts)
     made = [_asking(item) for item in Studio(project, gates, may_run).tools()]
+    made += chip_tools(
+        gates, may_simulate, lambda name: step(ToolEvent(name, {}, 0)) if step else {}
+    )
     found = [_state_tool(gates), *made, *map(_of_the_chip, lessons.tools("workbench-chat"))]
     if parts.custom_tools is not None:
         parts.custom_tools.tools.extend(found)

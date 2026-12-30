@@ -9,9 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from nailong_agent_sdk.agent.model import ModelReasoningDelta, ModelStreamEvent, ModelTextDelta
-from nailong_agent_sdk.foundations.hashing import canonical_hash
+from nailong_agent_sdk.foundations.hashing import canonical_hash, sha256_hex
 from nailong_agent_sdk.starter import Answer, ToolEvent
 from nailong_cli.apply_patch import patch_paths
+from nailong_cli.approvals import COMMAND_TOOLS
 from nailong_cli.render import AnswerStreamer, Rationale, output_text
 
 LONGEST_OUTPUT = 20_000
@@ -22,6 +23,14 @@ _UNDER = {
     "write_specification": "specifications",
     "change_specification": "specifications",
     "write_model": "model",
+}
+# These write files their arguments do not name.
+WATCHED = COMMAND_TOOLS | {
+    "check_specification",
+    "run_model",
+    "run_lint",
+    "run_elaboration",
+    "run_simulation",
 }
 _EDITS = {"write_file", "edit_file", "notebook_edit"}
 
@@ -83,6 +92,9 @@ class Timeline:
         self._about_turn = about_turn
         self._todos = todos
         self._open: dict[str, list[dict[str, Any]]] = {}
+        self._numbers: dict[str, int] = {}
+        # The files whose origin matters, looked at around the tools in WATCHED.
+        self.watch: Callable[[], list[str]] = list
         self._calls = 0
         self._thought = ""
         self._raw = ""
@@ -142,9 +154,19 @@ class Timeline:
             {
                 "call": started["seq"],
                 "since": time.monotonic(),
-                "before": {path: text_of(self._project / path) for path in touched(event)},
+                "before": {path: text_of(self._project / path) for path in self._seen_by(event)},
             }
         )
+        self._numbers[_key(event)] = started["seq"]
+
+    def number_of(self, event: ToolEvent) -> int | None:
+        """The number of the step that made this call."""
+
+        return self._numbers.get(_key(event))
+
+    def _seen_by(self, event: ToolEvent) -> list[str]:
+        watched = self.watch() if event.tool in WATCHED else []
+        return list(dict.fromkeys([*touched(event), *watched]))
 
     def after_tool(self, event: ToolEvent) -> None:
         waiting = self._open.get(_key(event))
@@ -152,10 +174,11 @@ class Timeline:
             return
         call = waiting.pop(0)
         text = output_text(event.tool, event.result)
+        paths = dict.fromkeys([*call["before"], *self._seen_by(event)])
         files = [
-            difference(path, before, now)
-            for path, before in call["before"].items()
-            if (now := text_of(self._project / path)) != before
+            {**difference(path, before, now), "now": _digest(self._project / path)}
+            for path in paths
+            if (now := text_of(self._project / path)) != (before := call["before"].get(path))
         ]
         self._keep(
             "tool_end",
@@ -214,6 +237,12 @@ class Timeline:
 
 def _key(event: ToolEvent) -> str:
     return canonical_hash({"tool": event.tool, "arguments": event.arguments})
+
+
+def _digest(path: Path) -> str | None:
+    """What a file holds after a step, to find the step again that wrote it."""
+
+    return sha256_hex(path.read_bytes()) if path.is_file() else None
 
 
 def _shorter(value: Any) -> Any:

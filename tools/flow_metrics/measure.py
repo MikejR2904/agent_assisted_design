@@ -56,7 +56,7 @@ def measure(gates: Gates) -> Metrics:
     for gate in gates.flow.gates:
         for name, item in gate.evidence.items():
             start = f"{_plain(gate.id)}__{_plain(name)}"
-            tries = [r for r in records if r.get("evidence") == name]
+            tries = [r for r in records if r.get("evidence") == name and "again" not in r]
             good = [_good(record) for record in tries]
             found[f"{start}__runs__count"] = len(tries)
             found[f"{start}__runs_to_pass__count"] = good.index(True) + 1 if True in good else None

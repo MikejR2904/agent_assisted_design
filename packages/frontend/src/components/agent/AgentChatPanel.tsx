@@ -11,6 +11,7 @@ import type { TimelineItem, Todo } from '@/lib/agentChat/types';
 import { asMarkdown } from '@/lib/agentChat/view';
 import { Nailong } from '@/components/shell/Shell';
 import { Composer } from './Composer';
+import { ForkDialog } from './ForkDialog';
 import { RewindDialog } from './RewindDialog';
 import { AskCard, QuestionCard, ToolCard } from './Steps';
 
@@ -24,7 +25,7 @@ interface AgentChatPanelProps {
   onSend: (text: string, how?: 'steer' | 'queue') => void;
   onOpenFile: (path: string) => void;
   /** Goes on in a copy of this chat, up to before a message or as it is now. */
-  onFork: (before?: { turn: number; text: string }) => void;
+  onFork: (ownFiles: boolean, before?: { turn: number; text: string }) => Promise<void>;
   /** What is shown before the first message. */
   start: React.ReactNode;
 }
@@ -34,10 +35,12 @@ export function AgentChatPanel({ chat, manual, draft, onDraft, onSend, onOpenFil
   const { items, state } = view;
   const busy = state?.busy ?? false;
   const [back, setBack] = useState<Extract<TimelineItem, { kind: 'user' }> | null>(null);
+  // Null while nobody asks for a fork.
+  const [forking, setForking] = useState<{ before?: { turn: number; text: string } } | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
 
-  useEffect(() => { follow.current = true; setBack(null); }, [id]);
+  useEffect(() => { follow.current = true; setBack(null); setForking(null); }, [id]);
   useEffect(() => {
     if (follow.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
   }, [view]);
@@ -133,7 +136,7 @@ export function AgentChatPanel({ chat, manual, draft, onDraft, onSend, onOpenFil
               live={item.seq === runningStep ? view.output : ''}
               canGoBack={!busy}
               onBack={setBack}
-              onFork={onFork}
+              onFork={(before) => setForking({ before })}
               onOpenFile={onOpenFile}
               attempt={attempt}
             />
@@ -188,7 +191,7 @@ export function AgentChatPanel({ chat, manual, draft, onDraft, onSend, onOpenFil
                 <button onClick={() => void attempt(agentChatApi.redo)} className="flex items-center gap-1 hover:text-gray-100"><Redo2 size={12} /> Put files back again</button>
               )}
               {!busy && (
-                <button onClick={() => onFork()} title="Go on in a copy of this chat. This one stays as it is." className="flex items-center gap-1 hover:text-gray-100"><GitFork size={12} /> Fork</button>
+                <button onClick={() => setForking({})} title="Go on in a copy of this chat. This one stays as it is." className="flex items-center gap-1 hover:text-gray-100"><GitFork size={12} /> Fork</button>
               )}
               <button onClick={exportChat} className="flex items-center gap-1 hover:text-gray-100"><Download size={12} /> Export</button>
             </span>
@@ -196,6 +199,7 @@ export function AgentChatPanel({ chat, manual, draft, onDraft, onSend, onOpenFil
         </div>
       )}
       {back?.turn && id && <RewindDialog chat={id} turn={back.turn} onRewind={goBack} onClose={() => setBack(null)} />}
+      {forking && <ForkDialog before={forking.before !== undefined} onFork={(ownFiles) => onFork(ownFiles, forking.before)} onClose={() => setForking(null)} />}
     </div>
   );
 }
@@ -205,7 +209,7 @@ interface ItemProps {
   live: string;
   canGoBack: boolean;
   onBack: (item: Extract<TimelineItem, { kind: 'user' }>) => void;
-  onFork: AgentChatPanelProps['onFork'];
+  onFork: (before: { turn: number; text: string }) => void;
   onOpenFile: (path: string) => void;
   attempt: AgentChat['attempt'];
 }
@@ -248,7 +252,8 @@ function Item({ item, live, canGoBack, onBack, onFork, onOpenFile, attempt }: It
     case 'forked':
       return (
         <p className="my-4 text-center text-sm text-gray-500">
-          Forked here. The first chat stays as it was. Both work on the same files.
+          Forked here. The first chat stays as it was.{' '}
+          {!item.copy ? 'Both work on the same files.' : item.removed ? 'Its own files were removed later, and it goes on in the folder it came from.' : 'This one has its own copy of the files.'}
         </p>
       );
     case 'rewound':

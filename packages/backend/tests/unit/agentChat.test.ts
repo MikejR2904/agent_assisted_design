@@ -71,6 +71,16 @@ describe('the folder of a workspace', () => {
     expect(() => workspaceDir('toString')).toThrow('Unknown workspace');
   });
 
+  it('is that of a fork while its files are there, and then the one it came from', () => {
+    const folder = path.join(root, 'workspaces', 'condition_hitl');
+    const files = path.join(folder, '.nailong', 'copies', '1a2b3c4d', 'files');
+    expect(workspaceDir('hitl#1a2b3c4d')).toBe(folder);
+    fs.mkdirSync(files, { recursive: true });
+    expect(workspaceDir('hitl#1a2b3c4d')).toBe(files);
+    expect(() => workspaceDir('hitl#../../x')).toThrow('Unknown workspace');
+    expect(() => workspaceDir('nothing#1a2b3c4d')).toThrow('Unknown workspace');
+  });
+
   it('stays when a project that only opened it is deleted', async () => {
     const service = new ProjectService('', path.join(root, 'workspaces'), path.join(root, 'none'));
     const mine = path.join(root, 'mine');
@@ -168,6 +178,33 @@ describe('the routes of a chat', () => {
     expect(JSON.parse(seen.at(-1)!.body)).toEqual({
       place: 'here', name: 'x', project: path.join(root, 'workspaces', 'condition_hitl'),
     });
+  });
+
+  it('look through the folders that exist and leave out a project that is gone', async () => {
+    await fetch(`${address}/search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ find: 'fifo', workspaces: ['hitl', 'project:gone'] }),
+    });
+    expect(JSON.parse(seen.at(-1)!.body)).toEqual({
+      find: 'fifo', folders: { hitl: path.join(root, 'workspaces', 'condition_hitl') },
+    });
+  });
+
+  it('hand out a job, and give the engine the result as a file that is gone afterwards', async () => {
+    const job = path.join(root, 'workspaces', 'condition_hitl', '.nailong', 'jobs', '0a0b0c0d');
+    fs.mkdirSync(job, { recursive: true });
+    fs.writeFileSync(path.join(job, 'job.zip'), 'zip');
+    const got = await fetch(`${address}/jobs/0a0b0c0d?workspace=hitl`);
+    expect([got.status, await got.text()]).toEqual([200, 'zip']);
+    expect((await fetch(`${address}/jobs/00000000?workspace=hitl`)).status).toBe(404);
+    await fetch(`${address}/jobs/back?workspace=hitl`, {
+      method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: 'result',
+    });
+    const sent = JSON.parse(seen.at(-1)!.body);
+    expect(sent.project).toBe(path.join(root, 'workspaces', 'condition_hitl'));
+    expect(path.basename(sent.file)).toMatch(/^nailong-result-/);
+    expect(fs.existsSync(sent.file)).toBe(false);
   });
 
   it('continue the events after the last one the page saw', async () => {

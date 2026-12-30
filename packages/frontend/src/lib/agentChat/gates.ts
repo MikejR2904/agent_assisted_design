@@ -44,8 +44,9 @@ export const limitOf = ({ must, limit, unit }: GateNumber): string =>
 export const valueOf = ({ value, unit }: GateNumber): string => (value === null ? 'not measured' : withUnit(value, unit));
 
 /** Numbers of the chip itself, which have a unit: area, slack and power. */
-export const chipNumbers = (gates: FlowGate[]): GateNumber[] =>
-  gates.flatMap((gate) => gate.reports.flatMap((report) => report.numbers.filter((number) => number.unit)));
+export const chipNumbers = (gates: FlowGate[]): Array<GateNumber & { report: string }> =>
+  gates.flatMap((gate) => gate.reports.flatMap((report) =>
+    report.numbers.filter((number) => number.unit && number.unit !== 'programs').map((number) => ({ ...number, report: report.name }))));
 
 const plain = (tool: string) => tool.replace(/_/g, ' ');
 export const toolList = (tools: string[]): string => tools.map(plain).join(', ');

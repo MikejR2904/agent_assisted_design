@@ -124,7 +124,19 @@ export interface Usage {
   chip: Array<{ name: string; value: number | null; of: string }>;
 }
 
+export interface Schedule {
+  id: string;
+  when: string;
+  prompt: string;
+  mode: string;
+  usd: number;
+  last_run: string | null;
+  enabled: boolean;
+  runs: Array<{ at: string; chat: string; state: string }>;
+}
+
 export interface SettingsParts {
+  schedules: { schedules: Schedule[]; modes: string[]; minutes: number };
   models: AgentSettings;
   work: AgentSettings;
   git: AgentSettings;
