@@ -26,7 +26,7 @@ Chats and the terminal answer only to this computer, whatever `HOST` says, becau
 | --- | --- |
 | Left | *New chat*, *Search chats*, and the tabs *Chats*, *Files* and *Git*. The button beside the name hides it all. |
 | Left, at the bottom | *Menu*: settings, the classic agent chat and the condition of the experiment. |
-| Top | *Chat*, *Gates*, *Forks* once there is one, *Changes* and *Editor*, then the buttons for the terminal and the details. |
+| Top | *Chat*, *Gates*, *Forks* once there is one, *Changes*, *Evidence* and *Editor*, then the buttons for the terminal and the details. |
 | Details, closed at first | This chat: time, cost, steps and your decisions. |
 
 The page is light or dark as the computer is. *Menu*, *Settings*, *General* sets one of them for good.
@@ -53,6 +53,8 @@ Files, Git, Editor and Terminal show the folder of the open chat.
 | Try something else in a copy | *Fork* under the message box copies the whole chat. The fork beside one of your messages copies what came before it and puts the message in the box to change. The first chat stays as it is. See [Forks](#forks). |
 | Find something that was said | *Search chats*, or Ctrl+Shift+F. It looks through the chats of every folder and finds messages that have all the words. |
 | See where a number comes from | Click it under *Gates* or *Forks*. |
+| Find out why a number failed | *Why?* beside it under *Gates*. See [Why a number failed](#why-a-number-failed). |
+| Check that a chat was not changed afterwards | *Evidence* |
 | Look at waves | Open a `.vcd` file under *Files*. Click to read the values at a time. |
 | Let it work at set times | *Settings*, *Schedules* |
 | See what a gate needs | Click it above the chat, or open *Gates*. |
@@ -84,7 +86,38 @@ Click a number. The page shows the report and who made it, the files it was made
 with your message and your answer, the requirement or decision behind the limit, and who decided on the gate. A step
 is named only when it left exactly the content the tool read. Otherwise the page says that it does not know.
 
-This says where a result comes from. It does not prove which step caused it.
+Each step says whether the signed record has the same message, input and files. When it does not, the page shows what
+was signed. This says where a result comes from. It does not prove which step caused it.
+
+## Why a number failed
+
+*Why?* compares the last run where the number was good with the first bad one after it.
+
+1. **Where to look first.** The files that changed in between. Those that the report names come first, then those
+   whose module or test it names, then the largest changes. This order is a guess.
+2. **Find the change that did it.** In a copy, it puts changes back and runs the same tool again until the fewest
+   changes are left that make the number good. It asks no model. When the tool is not on this computer, the test
+   becomes a job like any other.
+
+It says *Proven* only when the failure repeats, putting the change back makes the number good both times, and no part
+of the change can be left out. It also says when two changes fail only together, when the result differs from run to
+run, and when the cause is outside the files. A file that was changed in several steps leads to the step where it
+went wrong. When the file is part of a test or of the specification, the design may have been wrong before and the
+check only became better.
+
+After a proof the page lists what was built on the change: reports, decisions, forks, lessons and chats that read it.
+Such a report says *Look again* at its gate until the number is good or the change is gone. Its gate is not shut.
+*Draft a lesson from this* fills in what the test showed. You correct it and keep it with your name.
+
+## Evidence
+
+*Evidence* compares the open chat with the signed record of the engine: every message, step and file. It names what
+was changed, added or left out, lists who allowed or decided what, and checks the logs of gates, lessons and causes
+line by line. It ends with what the check cannot catch.
+
+The record is in `.nailong/workspace`. The key that signs it, and the copies that are compared, are in
+`~/.nailong-agent-sdk`, outside the project. Set `NAILONG_ANCHOR_HOME` to keep them elsewhere, best where you cannot
+change them yourself. The files that each tool read are kept in `.nailong/kept`, because a test needs them again.
 
 ## Chip tools
 
@@ -157,6 +190,12 @@ happened at the gates is at the bottom. "Not connected yet" means that the agent
 
 ## Limits
 
+- The key that signs is on this computer. Somebody who can work as you can sign a changed record again.
+- The signed record is not in git. In a fresh clone, the lines of `.gates` count as older than the signatures.
+- *Why?* needs a good run to compare with, and files that were kept. Runs from before 30 December 2026 have none.
+  It tries 60 runs at most, so a slow simulation can take long.
+- A proof shows which change made the number fail, not what in it was wrong or why the agent wrote it.
+
 - Chats in one folder take turns. Chats in different folders, and forks with their own files, run at the same time.
 - There is no sandbox on Windows. A command you allow can do what you can do, and it could write a file that a
   gate protects. The gates notice changed reports, not every changed file.
@@ -178,6 +217,9 @@ happened at the gates is at the bottom. "Not connected yet" means that the agent
 | Gates on the page | `tools/flow_agent/board.py`, `components/agent/GatesPanel.tsx` |
 | Forks with their own files, and choosing between them | `tools/flow_agent/copies.py`, `forks.py`, `components/agent/ForksPanel.tsx` |
 | Where a number comes from | `tools/flow_agent/trace.py`, `components/agent/TraceDrawer.tsx` |
+| The signed record, and comparing with it | `tools/flow_gates/signed.py`, `tools/flow_agent/record.py`, `evidence.py`, `components/agent/EvidencePanel.tsx` |
+| Why a number failed | `tools/flow_agent/why.py`, `tools/flow_tools/swap.py`, `components/agent/WhyItFailed.tsx` |
+| What was built on a wrong change | `tools/flow_agent/contain.py`, `tools/flow_lessons/causes.py` |
 | Lint, elaboration, simulation and jobs | `tools/flow_tools` |
 | Search and schedules | `tools/flow_agent/search.py`, `schedules.py`, `components/ChatSearch.tsx` |
 | Waves | `packages/frontend/src/lib/wave`, `components/wave` |

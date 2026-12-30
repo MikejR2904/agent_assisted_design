@@ -103,7 +103,11 @@ function ChipNumbers({ board, onNumber }: { board: GateBoard; onNumber: GatesPan
 /** A value, which can be followed back where gates hold. */
 function Value({ number, report, inForce, onNumber }: { number: GateNumber; report: string; inForce: boolean; onNumber: GatesPanelProps['onNumber'] }) {
   if (!inForce) return <>{valueOf(number)}</>;
-  return <button onClick={() => onNumber(report, number.name)} title="Where it comes from" className="hover:underline">{valueOf(number)}</button>;
+  return (
+    <button onClick={() => onNumber(report, number.name)} title="Where it comes from" className="hover:underline">
+      {valueOf(number)}{number.good === false && <span className="ml-2 text-gray-500 underline decoration-surface-overlay underline-offset-2">Why?</span>}
+    </button>
+  );
 }
 
 const tone = ({ good, waived, value }: GateNumber) =>
@@ -214,6 +218,7 @@ function Report({ report, board, waits, change, onOpenFile, onNumber, workspace 
         {made && <button onClick={() => onOpenFile(report.file)} className="text-gray-500 hover:text-gray-100">View</button>}
       </div>
       {made && report.text && <p className="px-4 pb-2.5 text-gray-400">{report.text}</p>}
+      {report.doubt && <p className="px-4 pb-2.5 text-warning">Look again: {report.doubt}.</p>}
       {inForce && report.not_here.length > 0 && !waits && report.state !== 'good' && (
         <Elsewhere report={report} job={board.jobs.find((job) => job.tool === report.tool && job.fits)} change={change} workspace={workspace} />
       )}

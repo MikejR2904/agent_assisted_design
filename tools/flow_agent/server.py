@@ -20,14 +20,17 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from nailong_cli.checkpoints import SKIPPED_DIRECTORIES
 
 from tools.flow_gates.__main__ import open_gates
+from tools.flow_gates.signed import signing
 from tools.flow_tools import work
 
+from . import why
 from .agents import helpers, save
 from .agents import remove as remove_agent
 from .board import board, decide, let_sign
 from .chat import CHATS, NAME, Chat
 from .copies import chat_files, place, remove, root_of, take_back
 from .events import read_events
+from .evidence import evidence
 from .forks import forks, keep_fork, look_at
 from .learned import Learned
 from .schedules import Schedules, keep_time
@@ -47,6 +50,7 @@ class Chats:
         self._options = options
         self.settings = Settings(options.get("home"), options.get("environ"))
         self.schedules = Schedules(self.settings.home)
+        self.searches = why.Searches()
         self._lock = threading.Lock()
         self._chats: dict[str, Chat] = {}
         self._busy: dict[Path, threading.Lock] = {}
@@ -222,6 +226,13 @@ def answer(chats: Chats, method: str, path: list[str], given: dict[str, Any]) ->
         case "GET", ["trace"]:
             asked = [_text(given, key) for key in ("report", "number")]
             return trace(Path(_text(given, "project")), *asked)
+        case _, ["why", *rest]:
+            return _of_why(chats, method, rest, given)
+        case "GET", ["evidence"]:
+            asked = _text(given, "chat")
+            if not NAME.fullmatch(asked):
+                raise ValueError(f"{asked!r} cannot name a chat")
+            return evidence(Path(_text(given, "project")), asked)
         case "GET", ["forks"]:
             return forks(Path(_text(given, "project")))
         case "GET", ["forks", name]:
@@ -262,15 +273,38 @@ def _of_forks(chats: Chats, what: str, project: Path, given: dict[str, Any]) -> 
 def _of_jobs(chats: Chats, what: str, project: Path, given: dict[str, Any]) -> Any:
     """Make a job for another computer, or take its result."""
 
+    gates = open_gates(project, sign=signing(project))
     with chats.at_rest(project):
         match what:
             case "make":
-                work.pack(open_gates(project), _text(given, "tool"))
+                work.pack(gates, _text(given, "tool"))
             case "back":
-                work.take_back(open_gates(project), Path(_text(given, "file")))
+                file = Path(_text(given, "file"))
+                if not why.take_back(gates, file):
+                    work.take_back(gates, file)
             case _:
                 raise LookupError(f"there is no jobs/{what}")
     return board(project)
+
+
+def _of_why(chats: Chats, method: str, rest: list[str], given: dict[str, Any]) -> Any:
+    """Why a number failed: what is known, the experiment, and the lesson from it."""
+
+    project = Path(_text(given, "project"))
+    asked = (project, _text(given, "report"), _text(given, "number"))
+    match method, rest:
+        case "GET", []:
+            pass
+        case "POST", ["try"]:
+            chats.searches.start(*asked)
+        case "POST", ["job"]:
+            why.pack(*asked)
+        case "POST", ["learn"]:
+            why.learn(project, given)
+            chats.settings_changed()
+        case _:
+            raise LookupError(f"there is no {method} for why/{'/'.join(rest)}")
+    return chats.searches.about(*asked)
 
 
 def _of_settings(chats: Chats, method: str, rest: list[str], given: dict[str, Any]) -> Any:

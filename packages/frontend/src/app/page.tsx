@@ -17,6 +17,7 @@ import { AgentChatPanel } from '@/components/agent/AgentChatPanel';
 import { ChatFacts } from '@/components/agent/ChatFacts';
 import { ChangesPanel } from '@/components/agent/ChangesPanel';
 import { FlowGates } from '@/components/agent/FlowGates';
+import { EvidencePanel } from '@/components/agent/EvidencePanel';
 import { ForksPanel } from '@/components/agent/ForksPanel';
 import { GatesPanel } from '@/components/agent/GatesPanel';
 import { StartHere } from '@/components/agent/StartHere';
@@ -56,7 +57,7 @@ import { EXPERIMENTAL_CONDITIONS } from '@agent_design/shared/constants';
 import { clsx } from 'clsx';
 
 // Layout tab type
-type CenterTab = 'chat' | 'gates' | 'forks' | 'changes' | 'editor' | 'classic';
+type CenterTab = 'chat' | 'gates' | 'forks' | 'changes' | 'evidence' | 'editor' | 'classic';
 type SidebarTab = 'files' | 'agents' | 'projects' | 'git';
 type RightTab = 'telemetry' | 'memory';
 
@@ -435,6 +436,7 @@ export default function NailongPage() {
               { name: 'gates', label: 'Gates' },
               ...(hasForks || centerTab === 'forks' ? [{ name: 'forks' as const, label: 'Forks' }] : []),
               { name: 'changes', label: 'Changes' },
+              { name: 'evidence', label: 'Evidence' },
               { name: 'editor', label: 'Editor', mark: isAnyFileDirty },
               ...(classic ? [{ name: 'classic' as const, label: 'Classic agents' }] : []),
             ]}
@@ -514,6 +516,8 @@ export default function NailongPage() {
                 onSend={(text) => void handleSend(text)}
                 onOpenFile={(path) => void handleFileSelect(path)}
               />
+            ) : centerTab === 'evidence' ? (
+              <EvidencePanel workspace={workspace} chat={session?.id ?? null} version={done} />
             ) : centerTab === 'classic' ? (
               <ChatArea />
             ) : null}
@@ -627,7 +631,7 @@ export default function NailongPage() {
       )}
 
       {asked && (
-        <TraceDrawer asked={asked} onClose={() => setAsked(null)} onOpenChat={openChatOfFork} onOpenFile={(path) => openFileOf(asked.workspace, path)} />
+        <TraceDrawer asked={asked} onClose={() => setAsked(null)} onOpenChat={openChatOfFork} onOpenFile={(path) => openFileOf(asked.workspace, path)} onLearned={lookAtGates} />
       )}
       {showChatSearch && (
         <ChatSearch
@@ -655,6 +659,7 @@ export default function NailongPage() {
             { id: 'tab-forks', label: 'Switch to Forks', category: 'Navigate', action: () => setCenterTab('forks') },
             { id: 'search-chats', label: 'Search All Chats', category: 'Navigate', action: () => setShowChatSearch(true) },
             { id: 'tab-changes', label: 'Switch to Changes', category: 'Navigate', action: () => setCenterTab('changes') },
+            { id: 'tab-evidence', label: 'Switch to Evidence', category: 'Navigate', action: () => setCenterTab('evidence') },
             { id: 'tab-classic', label: 'Switch to Classic agents', category: 'Navigate', action: () => setCenterTab('classic') },
             { id: 'new-chat', label: 'New Chat', category: 'Chat', action: newChat },
             { id: 'tab-editor', label: 'Switch to Editor', category: 'Navigate', action: () => setCenterTab('editor') },

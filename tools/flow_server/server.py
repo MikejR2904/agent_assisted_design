@@ -14,13 +14,14 @@ from nailong_agent_sdk.mcp.authority import McpOperation
 
 from tools.flow_gates.__main__ import open_gates
 from tools.flow_gates.gates import Gates, explain
+from tools.flow_gates.signed import signing
 from tools.flow_lessons.lessons import Lessons
 from tools.flow_skills.skills import read_skills
 from tools.spec_gate.model import read
 
 
 def flow_tools(root: Path, gates: Gates | None = None) -> Callable[[Any, Any], None]:
-    gates = gates or open_gates(root)
+    gates = gates or open_gates(root, sign=signing(root))
     lessons = Lessons(gates)
 
     def register(server: Any, ctx: Any) -> None:

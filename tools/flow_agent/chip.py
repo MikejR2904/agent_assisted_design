@@ -17,6 +17,7 @@ from nailong_cli.factory import Parts
 
 from tools.flow_gates.__main__ import open_gates
 from tools.flow_gates.gates import Gates, explain
+from tools.flow_gates.signed import signing
 from tools.flow_lessons.lessons import Lessons
 from tools.flow_skills.skills import read_skills
 from tools.flow_tools.work import TOOLS, chip_tools
@@ -72,7 +73,7 @@ def follow_the_flow(
     """Put the gates, the tools and the accepted lessons of the flow into a chat. ``step`` says
     where a tool was called from, for the record of its report."""
 
-    gates = open_gates(project, step=step)
+    gates = open_gates(project, step=step, sign=signing(project))
     lessons = Lessons(gates)
     guard = Guard(gates, parts)
     made = [_asking(item) for item in Studio(project, gates, may_run).tools()]

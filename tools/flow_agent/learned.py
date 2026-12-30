@@ -21,6 +21,7 @@ from nailong_cli.run_status import RunStatus
 from nailong_cli.wiki import Wiki
 
 from tools.flow_gates.__main__ import open_gates
+from tools.flow_gates.signed import signing
 from tools.flow_lessons.lessons import Lessons as ChipLessons
 from tools.flow_skills.skills import read_skills
 from tools.spec_gate.model import read
@@ -149,7 +150,7 @@ class Learned:
     def _chip(self) -> ChipLessons:
         if not self._is_chip:
             raise ValueError("this folder has no chip flow")
-        return ChipLessons(open_gates(self.project))
+        return ChipLessons(open_gates(self.project, sign=signing(self.project)))
 
     @staticmethod
     def _chip_lesson(item: dict[str, Any]) -> dict[str, Any]:

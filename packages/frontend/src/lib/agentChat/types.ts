@@ -114,6 +114,8 @@ export interface GateReport {
   not_here: string[];
   state: 'planned' | 'good' | 'limit' | 'missing' | 'old' | 'touched' | 'unfinished' | 'unread';
   text: string;
+  /** Set when it was made with a change that was shown to be wrong. */
+  doubt: string;
   numbers: GateNumber[];
 }
 
@@ -233,7 +235,94 @@ export interface TraceStep {
   asked: string;
   said: string;
   allowed: string | null;
+  record: StepRecord;
 }
+
+/** Whether the chat shows a step as the signed record has it. ``unlinked`` is one from before both were linked. */
+export interface StepRecord {
+  state: 'same' | 'differs' | 'broken' | 'missing' | 'unlinked';
+  run: string | null;
+  apart: string[];
+}
+
+export interface EvidenceRun {
+  run: string;
+  /** ``hidden`` is in the signed record and not in the chat. ``open`` has no end on record. */
+  state: 'same' | 'differs' | 'broken' | 'missing' | 'hidden' | 'open';
+  at: string;
+  steps: number;
+  problems: string[];
+  apart: string[];
+  seq: number | null;
+  asked: string;
+}
+
+export interface Evidence {
+  chat: string;
+  state: 'same' | 'differs' | 'broken' | 'missing' | 'hidden' | 'empty';
+  runs: EvidenceRun[];
+  /** Events that were said in the chat this one was forked from, and are checked there. */
+  copied: number;
+  decisions: Array<{ at: string; by: string; person: boolean; yes: boolean; what: string; about: string; seq: number | null; signed: boolean }>;
+  folder: {
+    logs: Array<{ name: string; records: number; older: number; problems: string[] }>;
+    gone: string[];
+  };
+  assurance: { level: string | null; store: string; cannot_catch: string[] };
+}
+
+interface Change {
+  path: string;
+  by: Origin;
+  how: FileChange['how'];
+  added: number;
+  removed: number;
+  diff: string;
+  /** Whether both versions were kept. */
+  held: boolean;
+}
+
+export interface Why {
+  can: boolean;
+  text: string;
+  good_at?: string;
+  bad_at?: string;
+  from?: number;
+  to?: number;
+  guesses: Array<Change & { why: string }>;
+  /** What runs on this computer. Empty when it is only a check. */
+  asks?: string;
+  not_here?: string[];
+  job?: string | null;
+  running: boolean;
+  runs: number;
+  failed: string | null;
+  found: {
+    id: string;
+    at: string;
+    verdict: 'proven' | 'not repeated' | 'not in these files' | 'stopped';
+    /** Each set repairs the number alone. */
+    sets: string[][];
+    /** Whether these changes alone make it fail. */
+    enough: boolean | null;
+    runs: Array<{ back: string[]; value: number | null; good: boolean | null; text: string; version?: string | null }>;
+    where: string | null;
+    files: Array<Change & { checks: boolean }>;
+    reached: {
+      repaired: string | null;
+      still: boolean;
+      reports: Array<{ report: string; at: string; passed: boolean; now: boolean }>;
+      decisions: Array<{ gate: string; by: string; at: string }>;
+      forks: string[];
+      lessons: string[];
+      chats: Array<{ chat: string; files: string[] }>;
+    } | null;
+    draft: LessonText | null;
+    lesson: { id: string; status: string } | null;
+  } | null;
+}
+
+export type LessonText = Record<'cause' | 'signs' | 'do' | 'limits', string>;
 
 export type Origin = TraceStep | { editor: true; at: string } | null;
 

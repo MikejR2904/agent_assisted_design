@@ -40,6 +40,10 @@ A limit that is missed can be waived with a reason. A missing or old report cann
     gates = Gates(read_flow(path), root, root / ".gates/log.jsonl", known(root))
     Agent(..., before_tool=[gates.before_tool], after_tool=[gates.after_tool], recoverable_refusals=True)
 
+**Signed lines.** `open_gates(root, sign=signing(root))` writes each line of the log also into the signed record of the
+SDK, in `.nailong/workspace`. The command line and Nailong do this. The content of the files a report was made from is
+kept in `.nailong/kept`, by its digest.
+
 ## Limits
 
 - The web platform has its own G1 to G4 in `GateService.ts` and does not use these gates yet.

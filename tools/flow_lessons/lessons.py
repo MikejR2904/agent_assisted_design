@@ -1,6 +1,7 @@
 """Lessons of the flow: an agent proposes, a person decides, and later cases can upset them.
 
-A lesson rests on at least two repaired cases of the gate log. Once accepted it is given to agents
+A lesson rests on at least two repaired cases of the gate log, or on one cause that an experiment
+showed. Once accepted it is given to agents
 that work towards its gate. Each use is reported with the case it met; one failure marks the lesson
 as disputed, and it is then no longer given.
 """
@@ -19,6 +20,7 @@ from nailong_agent_sdk.starter.chain_log import ChainedLog
 from tools.flow_gates.gates import Gates
 
 from .cases import Case, read_cases
+from .causes import Causes
 
 FIELDS = ("cause", "signs", "do", "limits")
 FEWEST, LONGEST = 2, 600
@@ -40,6 +42,7 @@ class Lessons:
             if kind == "proposed":
                 kept = ("id", "at", "by", "gate", "cases", *FIELDS)
                 found[name] = {key: record[key] for key in kept}
+                found[name]["proven"] = record.get("proven", "")
                 found[name] |= {"status": "proposed", "given": 0, "outcomes": []}
                 continue
             lesson = found[name]
@@ -64,12 +67,18 @@ class Lessons:
 
     # What an agent does.
 
-    def propose(self, by: str, cases: Sequence[str], **text: str) -> dict[str, Any]:
+    def propose(
+        self, by: str, cases: Sequence[str], *, proven: str = "", **text: str
+    ) -> dict[str, Any]:
+        """``proven`` names a cause that an experiment showed. One case is then enough."""
+
         for field in FIELDS:
             if not 1 <= len(text[field].strip()) <= LONGEST:
                 raise ValueError(f"{field} needs 1 to {LONGEST} characters")
         known = {case.id: case for case in self.cases()}
         named = sorted(set(cases))
+        if proven:
+            return self._from_cause(by, proven, known, text)
         if missing := [name for name in named if name not in known]:
             raise ValueError(f"the gate log has no case {', '.join(missing)}")
         if left := [name for name in named if not known[name].repaired]:
@@ -81,6 +90,28 @@ class Lessons:
         name = f"L-{len(self.all()) + 1:03}"
         body = {field: text[field].strip() for field in FIELDS}
         self._note("proposed", name, by=by, gate=gates.pop(), cases=named, **body)
+        return self.get(name)
+
+    def _from_cause(
+        self, by: str, proven: str, known: dict[str, Case], text: dict[str, str]
+    ) -> dict[str, Any]:
+        cause = Causes(self._gates).get(proven)
+        if cause["verdict"] != "proven":
+            raise ValueError(f"{proven} is not proven, so nothing is learned from it")
+        if old := next((x["id"] for x in self.all() if x["proven"] == proven), None):
+            raise ValueError(f"{old} was drawn from {proven} already")
+        tool, at = cause["tool"], cause["bad_at"]
+        cases = [
+            c.id
+            for c in known.values()
+            if (c.gate, c.tool) == (cause["gate"], tool)
+            and c.failed_at <= at
+            and (c.passed_at is None or at <= c.passed_at)
+        ]
+        name = f"L-{len(self.all()) + 1:03}"
+        body = {field: text[field].strip() for field in FIELDS}
+        about = {"gate": cause["gate"], "cases": cases, "proven": proven}
+        self._note("proposed", name, by=by, **about, **body)
         return self.get(name)
 
     def outcome(self, name: str, case: str, held: bool, what: str) -> dict[str, Any]:
@@ -132,7 +163,8 @@ class Lessons:
             if lesson["status"] != "accepted" or lesson["gate"] != gate:
                 continue
             self._note("given", lesson["id"])
-            lines = [f"Lesson {lesson['id']}, seen in {', '.join(lesson['cases'])}."]
+            seen = [*lesson["cases"], *filter(None, [lesson["proven"]])]
+            lines = [f"Lesson {lesson['id']}, seen in {', '.join(seen)}."]
             lines += [f"{field.capitalize()}: {lesson[field]}" for field in FIELDS]
             lines.append("Check the signs before you follow it, and report the outcome.")
             found.append(
@@ -161,4 +193,5 @@ class Lessons:
 
     def _note(self, kind: str, name: str, **about: Any) -> None:
         at = datetime.now(UTC).isoformat(timespec="seconds")
-        self.log.append({"kind": kind, "id": name, "at": at, **about})
+        record = self.log.append({"kind": kind, "id": name, "at": at, **about})
+        self._gates.sign("lessons", record)

@@ -93,6 +93,31 @@ export function agentChatRouter(engine = new AgentChatEngine()): Router {
     await pass(res, 'GET', `/trace?${asked}`);
   }));
 
+  // GET /api/agent-chat/evidence?workspace=&chat= — whether the record of a chat is whole.
+  router.get('/evidence', handled(async (req, res) => {
+    const asked = new URLSearchParams({
+      project: madeWorkspaceDir(req.query.workspace),
+      chat: String(req.query.chat ?? ''),
+    });
+    await pass(res, 'GET', `/evidence?${asked}`);
+  }));
+
+  // GET /api/agent-chat/why?workspace=&report=&number= — why a number failed, as far as it is known.
+  router.get('/why', handled(async (req, res) => {
+    const asked = new URLSearchParams({
+      project: madeWorkspaceDir(req.query.workspace),
+      report: String(req.query.report ?? ''),
+      number: String(req.query.number ?? ''),
+    });
+    await pass(res, 'GET', `/why?${asked}`);
+  }));
+
+  // POST /api/agent-chat/why/try, /job or /learn { workspace, report, number, … }
+  router.post('/why/:what(try|job|learn)', handled(async (req, res) => {
+    const { workspace, ...given } = req.body as Record<string, unknown>;
+    await pass(res, 'POST', `/why/${req.params.what}`, { ...given, project: madeWorkspaceDir(workspace) });
+  }));
+
   // GET /api/agent-chat/forks[/:fork]?workspace= — the forks side by side, or what keeping one changes.
   router.get(['/forks', '/forks/:fork([0-9a-f]{8})'], handled(async (req, res) => {
     const project = encodeURIComponent(madeWorkspaceDir(req.query.workspace));

@@ -14,12 +14,13 @@ from pathlib import Path
 from typing import Any
 
 from tools.flow_gates.__main__ import open_gates
-from tools.flow_gates.gates import Gates
-from tools.flow_gates.model import COMPARE, Measure
+from tools.flow_gates.gates import Gates, Verdict
+from tools.flow_gates.model import COMPARE, Gate, Measure
 from tools.spec_gate.model import Specification, read
 
 from .copies import CHATS, COPIES, FILES, RECORD, root_of
 from .events import read_events
+from .record import Records, asked_apart, records_of
 
 EDITS = Path(".nailong/edits.jsonl")
 NAMED = re.compile(r"\b(?:REQ-[A-Z]+|DEC|ASM|TEST)-\d{3}\b")
@@ -41,11 +42,26 @@ def trace(project: Path, report: str, number: str) -> dict[str, Any]:
     gate = next((g for g in gates.flow.gates if report in g.evidence), None)
     if gate is None or number not in gate.evidence[report].measures:
         raise ValueError(f'no report on "{report}" gives a number "{number}"')
-    item, measure = gate.evidence[report], gate.evidence[report].measures[number]
     records = gates.log.read()
     made = [r for r in records if r["kind"] == "report" and r["evidence"] == report]
     verdict = gates.verdict(gate.id)
-    steps = _Steps(project)
+    with records_of(project) as signed:
+        steps = Steps(project, signed)
+        return _traced(project, gates, gate, report, number, records, made, verdict, steps)
+
+
+def _traced(
+    project: Path,
+    gates: Gates,
+    gate: Gate,
+    report: str,
+    number: str,
+    records: list[dict[str, Any]],
+    made: list[dict[str, Any]],
+    verdict: Verdict,
+    steps: Steps,
+) -> dict[str, Any]:
+    item, measure = gate.evidence[report], gate.evidence[report].measures[number]
     history = _history(made, number, measure, gates.limit_of(measure))
     last = made[-1] if made else None
     return {
@@ -70,7 +86,7 @@ def trace(project: Path, report: str, number: str) -> dict[str, Any]:
     }
 
 
-def _made(record: dict[str, Any], steps: _Steps) -> dict[str, Any]:
+def _made(record: dict[str, Any], steps: Steps) -> dict[str, Any]:
     return {
         "at": record["at"],
         "step": steps.step(record.get("chat"), record.get("call")),
@@ -80,9 +96,7 @@ def _made(record: dict[str, Any], steps: _Steps) -> dict[str, Any]:
     }
 
 
-def _files(
-    gates: Gates, report: str, record: dict[str, Any], steps: _Steps
-) -> list[dict[str, Any]]:
+def _files(gates: Gates, report: str, record: dict[str, Any], steps: Steps) -> list[dict[str, Any]]:
     now = gates.inputs(report)
     return [
         {
@@ -123,7 +137,7 @@ def _history(
     return found
 
 
-def _turned(history: list[dict[str, Any]], steps: _Steps) -> dict[str, Any] | None:
+def _turned(history: list[dict[str, Any]], steps: Steps) -> dict[str, Any] | None:
     """The last time a good number went bad, with what changed in between: where to look first, and
     no proof of the cause."""
 
@@ -210,12 +224,17 @@ def _told(spec: Specification, name: str) -> dict[str, Any] | None:
 # Who did it.
 
 
-class _Steps:
+class Steps:
     """Every step of every chat of a folder and its forks, by its number and by what it wrote."""
 
-    def __init__(self, project: Path) -> None:
+    def __init__(self, project: Path, signed: Records) -> None:
         self._root, _ = root_of(project)
-        self._chats = {path.stem: read_events(path) for path in self._records()}
+        self._signed = signed
+        self._chats: dict[str, list[dict[str, Any]]] = {}
+        self._in: dict[str, str | None] = {}
+        for path in self._records():
+            self._chats[path.stem] = read_events(path)
+            self._in[path.stem] = root_of(path.parents[2])[1]
         self._wrote: dict[str, list[Wrote]] = {}
         for chat, events in self._chats.items():
             for event in events:
@@ -238,10 +257,13 @@ class _Steps:
     def _add(self, wrote: Wrote) -> None:
         self._wrote.setdefault(wrote.path, []).append(wrote)
 
+    def writes(self, path: str) -> list[Wrote]:
+        return self._wrote.get(path, [])
+
     def wrote(self, path: str, digest: str | None, until: str) -> dict[str, Any] | None:
         """The step that left these bytes in the file, the last one before the report was made."""
 
-        found = [w for w in self._wrote.get(path, []) if w.now == digest and _before(w.at, until)]
+        found = [w for w in self._wrote.get(path, []) if w.now == digest and before(w.at, until)]
         if not found or digest is None:
             return None
         last = max(found, key=lambda wrote: wrote.at)
@@ -266,6 +288,14 @@ class _Steps:
         said = [e["text"] for e in earlier if e["type"] == "text" and e["seq"] > since]
         first = next((e for e in events if e["type"] == "user" and "copied" not in e), asked)
         end = next((e for e in events if e["type"] == "tool_end" and e["call"] == call), None)
+        place = step.get("elsewhere", self._in[chat or ""])
+        record = self._signed.compare(place, step, end)
+        held = self._signed.of(place) if record["state"] in {"same", "differs"} else None
+        run = held.run(step["run"]) if held else None
+        users = [e["text"] for e in earlier if e["type"] == "user"]
+        if run is not None and all(asked_apart(text, run.asked) for text in users):
+            about = f"you asked for something else: {run.asked[:LONGEST]}"
+            record = {**record, "state": "differs", "apart": [*record["apart"], about]}
         return {
             "chat": chat,
             "title": " ".join(first["text"].split())[:80] if first else "",
@@ -275,6 +305,7 @@ class _Steps:
             "asked": asked["text"][:LONGEST] if asked else "",
             "said": said[-1][-LONGEST:] if said else "",
             "allowed": _allowed(events, call, end["seq"] if end else None),
+            "record": record,
         }
 
 
@@ -287,7 +318,7 @@ def _allowed(events: list[dict[str, Any]], call: int, end: int | None) -> str | 
     return answers[-1]["choice"] if answers else None
 
 
-def _before(one: str, other: str) -> bool:
+def before(one: str, other: str) -> bool:
     """Compared by whole seconds: the records of the gates have no more."""
 
     return one[:19] <= other[:19]

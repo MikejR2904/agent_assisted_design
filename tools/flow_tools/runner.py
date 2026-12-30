@@ -51,8 +51,12 @@ def run(folder: Path, job: dict) -> dict:
         "report": report,
         "log": "\n".join(log)[-LONGEST_LOG:],
         "waves": sorted(path.name for path in waves.glob("*.vcd")) if waves.is_dir() else [],
-        "tools": {name: _version(name) for name in NEEDS[job["tool"]]},
+        "tools": versions(job["tool"]),
     }
+
+
+def versions(tool: str) -> dict:
+    return {name: _version(name) for name in NEEDS[tool]}
 
 
 def _lint(folder: Path, job: dict, log: list[str]) -> str:
@@ -196,6 +200,27 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _swap(folder: Path, job: dict) -> int:
+    """Find which change made a number fail, with many runs of the tool."""
+
+    import swap
+
+    if gone := missing(job["tool"]):
+        raise ToolFailed(f"{', '.join(gone)} is not installed here")
+    told = {
+        "job": job["id"],
+        "at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
+        "files": job["files"],
+        "tools": versions(job["tool"]),
+        "found": swap.run_job(folder, job, sys.modules[__name__]),
+    }
+    result = folder / f"result-{job['id']}.zip"
+    with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as packed:
+        packed.writestr("result.json", json.dumps(told, indent=1))
+    print(f"{told['found']['verdict']}. Take {result.name} back to Nailong.")
+    return 0
+
+
 def main() -> int:
     folder = Path(__file__).resolve().parent
     job = json.loads((folder / "job.json").read_text("utf-8"))
@@ -204,6 +229,8 @@ def main() -> int:
         print(f"These files are not those of the job: {', '.join(changed[:5])}", file=sys.stderr)
         return 1
     try:
+        if "swap" in job:
+            return _swap(folder, job)
         done = run(folder, job)
     except ToolFailed as error:
         print(error, file=sys.stderr)

@@ -46,8 +46,7 @@ def project(tmp_path):
 
 
 @pytest.fixture
-def start(project, tmp_path, monkeypatch):
-    monkeypatch.setenv("NAILONG_ANCHOR_HOME", str(tmp_path / "anchor"))
+def start(project, tmp_path):
     (tmp_path / "home").mkdir()
     chats = []
 

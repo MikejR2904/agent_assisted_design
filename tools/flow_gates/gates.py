@@ -26,6 +26,7 @@ from nailong_agent_sdk.tools.decision_signatures import ApproverKeys, signed_sou
 
 from tools.spec_gate.model import read_numbers
 
+from .kept import keep
 from .model import COMPARE, Evidence, Flow, Gate, Measure
 
 
@@ -66,14 +67,18 @@ class Gates:
         log: Path,
         keys: ApproverKeys,
         step: Callable[[ToolEvent], dict[str, Any]] | None = None,
+        sign: Callable[[str, dict[str, Any]], None] | None = None,
     ) -> None:
-        """``step`` says where a call came from, and goes into the record of its report."""
+        """``step`` says where a call came from, and goes into the record of its report. ``sign``
+        gets each record after it was written."""
 
         self.flow = flow
         self.root = root
         self.log = ChainedLog(log, "The gate log")
         self._keys = keys
         self._step = step or (lambda event: {})
+        self.sign = sign or (lambda log, record: None)
+        self._told: dict[str, dict[str, Any]] = {}
         self._before: dict[str, dict[str, tuple[dict[str, str], int]]] = {}
 
     def verdicts(self) -> list[Verdict]:
@@ -115,18 +120,27 @@ class Gates:
         """Write down which report a tool made and from which files. The agent has no part in it."""
 
         before = self._before.pop(_call(event), None)
+        told = self._told.pop(event.tool, {})
         if before is None:
             return
         if event.result is None or event.result.status != "succeeded":
             for name, _ in self._made_by(event.tool):
                 about = {"kind": "failed", "evidence": name, "tool": event.tool}
-                self._note({**about, **self._step(event)})
+                made_from = before.get(name, ({}, 0))[0]
+                keep(self.root, made_from)
+                self._note({**about, **self._step(event), **told, "made_from": made_from})
             return
         for name, item in self._made_by(event.tool):
             inputs, written = before.get(name, ({}, 0))
             if self._written(item) != written and inputs == self._inputs(item):
-                about = {"arguments": canonical_hash(event.arguments), **self._step(event)}
+                about = {"arguments": canonical_hash(event.arguments), **self._step(event), **told}
                 self._report(name, item, inputs, about)
+
+    def tell(self, tool: str, **about: Any) -> None:
+        """What the tool that runs now knows of its run: its version and the files it wrote. It goes
+        into the record of the report."""
+
+        self._told[tool] = about
 
     def bring_in(
         self, name: str, content: bytes, made_from: dict[str, str], about: dict[str, Any]
@@ -179,13 +193,15 @@ class Gates:
             "report": sha256_hex((self.root / item.report).read_bytes()),
             "made_from": made_from,
         }
+        keep(self.root, {**made_from, item.report: record["report"]})
         values: dict[str, float | None] = {}
         _, problems = self._look(name, item, [record], values)
         missed = [f"{found.kind}: {found.about}" for found in problems]
         self._note({**record, "values": values, "missed": missed})
 
     def _note(self, record: dict[str, Any]) -> None:
-        self.log.append({**record, "at": datetime.now(UTC).isoformat(timespec="seconds")})
+        at = datetime.now(UTC).isoformat(timespec="seconds")
+        self.sign("gates", self.log.append({**record, "at": at}))
 
     # What a person does.
 

@@ -30,6 +30,7 @@ from nailong_agent_sdk.starter import openai_chat
 
 from tools.flow_gates.__main__ import open_gates, shown
 from tools.flow_gates.people import unlock
+from tools.flow_gates.signed import signing
 from tools.flow_lessons.lessons import Lessons
 from tools.flow_skills.skills import read_skills, skills_for
 
@@ -123,7 +124,7 @@ def main() -> int:
     if not os.environ.get("OPENROUTER_API_KEY"):
         print("spec_studio: OPENROUTER_API_KEY is not set", file=sys.stderr)
         return 1
-    studio = Studio(asked.root, open_gates(asked.root), Asker(asked.root))
+    studio = Studio(asked.root, open_gates(asked.root, sign=signing(asked.root)), Asker(asked.root))
     try:
         asyncio.run(talk(studio, asked))
     except (EOFError, KeyboardInterrupt):

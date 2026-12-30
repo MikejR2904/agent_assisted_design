@@ -15,7 +15,7 @@ import zipfile
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from nailong_agent_sdk.foundations.contracts import StrictModel
@@ -26,7 +26,7 @@ from pydantic import Field
 from tools.flow_gates.gates import Gates, Verdict, explain
 from tools.spec_gate.model import Test as SpecTest
 
-from . import runner
+from . import runner, swap
 from .runner import NEEDS, ToolFailed, missing
 
 TOOLS = tuple(NEEDS)
@@ -62,10 +62,10 @@ def job_of(gates: Gates, name: str) -> dict[str, Any]:
     if odd := [n for n in files if any(letter in n for letter in " ;\"'")]:
         raise ValueError(f"the tools cannot read a file with such a name: {odd[0]}")
     job: dict[str, Any] = {"tool": name, "evidence": evidence, "sources": sources, "files": files}
-    return job | _tests(root) if name == "run_simulation" else job
+    return job | tests_of(root) if name == "run_simulation" else job
 
 
-def _tests(root: Path) -> dict[str, Any]:
+def tests_of(root: Path) -> dict[str, Any]:
     path = root / "tb/tests.yaml"
     if not path.is_file():
         raise ValueError(
@@ -115,10 +115,14 @@ def run_here(gates: Gates, name: str) -> str:
             done = runner.run(folder, job)
         except ToolFailed as error:
             raise ValueError(str(error)) from error
-        for wave in done["waves"]:
-            _put(gates.root / WAVES / wave, (folder / "waves" / wave).read_bytes())
+        if changed := [n for n, held in job["files"].items() if _digest(folder / n) != held]:
+            raise ValueError(f"{name} changed the files it was given: {', '.join(changed[:5])}")
+        waves = {wave: (folder / "waves" / wave).read_bytes() for wave in done["waves"]}
+    for wave, content in waves.items():
+        _put(gates.root / WAVES / wave, content)
+    gates.tell(name, tools=done["tools"], **_wrote(waves, done["log"].encode()))
     report = done["report"]
-    _put(gates.root / _report_of(gates, job["evidence"]), report.encode())
+    _put(gates.root / report_of(gates, job["evidence"]), report.encode())
     shown = "".join(f"\nWaves: {(WAVES / wave).as_posix()}" for wave in done["waves"])
     return report + shown
 
@@ -128,7 +132,18 @@ def _lay_out(root: Path, folder: Path, job: dict[str, Any]) -> None:
         _put(folder / item, (root / item).read_bytes())
 
 
-def _report_of(gates: Gates, evidence: str) -> str:
+def _wrote(waves: dict[str, bytes], log: bytes) -> dict[str, Any]:
+    """What a tool left beside its report, for the record."""
+
+    held = {(WAVES / wave).as_posix(): sha256_hex(content) for wave, content in waves.items()}
+    return {"waves": held, "log": sha256_hex(log)}
+
+
+def _digest(path: Path) -> str | None:
+    return sha256_hex(path.read_bytes()) if path.is_file() else None
+
+
+def report_of(gates: Gates, evidence: str) -> str:
     return next(g.evidence[evidence].report for g in gates.flow.gates if evidence in g.evidence)
 
 
@@ -144,7 +159,11 @@ def pack(gates: Gates, name: str, about: dict[str, Any] | None = None) -> dict[s
         raise ValueError(f'"{name}" waits for gate {needed}: {explain(verdict)}')
     job = job_of(gates, name)
     for made in jobs(gates.root):
-        if made["state"] == "waits" and (made["tool"], made["files"]) == (name, job["files"]):
+        if (
+            made["state"] == "waits"
+            and "why" not in made
+            and (made["tool"], made["files"]) == (name, job["files"])
+        ):
             return made
     job["id"] = uuid.uuid4().hex[:8]
     folder = gates.root / JOBS / job["id"]
@@ -165,6 +184,72 @@ def pack(gates: Gates, name: str, about: dict[str, Any] | None = None) -> dict[s
     }
     _tell(folder, told)
     return told
+
+
+def pack_search(gates: Gates, job: dict[str, Any], about: dict[str, Any], held: Any) -> Any:
+    """A job that finds which change made a number fail. ``held`` gives the bytes of a digest."""
+
+    name = uuid.uuid4().hex[:8]
+    folder = gates.root / JOBS / name
+    folder.mkdir(parents=True)
+    with zipfile.ZipFile(folder / "job.zip", "w", zipfile.ZIP_DEFLATED) as packed:
+        packed.writestr("job.json", json.dumps({**job, "id": name}, indent=1))
+        packed.writestr("run.py", Path(runner.__file__).read_bytes())
+        packed.writestr("swap.py", Path(swap.__file__).read_bytes())
+        for item, digest in job["files"].items():
+            packed.writestr(item, held(digest))
+    told = {key: job[key] for key in ("tool", "evidence", "files")}
+    told |= {"id": name, "at": _now(), "state": "waits", "why": about}
+    _tell(folder, told)
+    return told
+
+
+def take_search_back(gates: Gates, result: Path) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """The job and what its search found. None when the result is one of a report."""
+
+    try:
+        with zipfile.ZipFile(result) as packed:
+            told = json.loads(packed.read("result.json"))
+            if "found" not in told:
+                return None
+            found = read_found(told["found"])
+            name, files, tools = str(told["job"]), dict(told["files"]), dict(told["tools"])
+    except (zipfile.BadZipFile, KeyError, TypeError, ValueError) as error:
+        raise ValueError(f"this is no result of a job: {error}") from error
+    job = _waits(gates, name)
+    if "why" not in job or files != job["files"]:
+        raise ValueError(f"the result is about other files than those of job {name}")
+    _tell(gates.root / JOBS / name, {**job, "state": "back", "tools": tools, "back_at": _now()})
+    return job, {**found, "tools": tools}
+
+
+class _Run(StrictModel):
+    back: list[str]
+    value: float | None
+    good: bool | None
+    text: str
+    version: str | None = None
+
+
+class _Found(StrictModel):
+    verdict: Literal["proven", "not repeated", "not in these files", "stopped"]
+    runs: list[_Run]
+    sets: list[list[str]]
+    enough: bool | None
+    turned: dict[str, str] | None
+
+
+def read_found(found: Any) -> dict[str, Any]:
+    return _Found.model_validate(found).model_dump()
+
+
+def _waits(gates: Gates, name: str) -> dict[str, Any]:
+    job = next((item for item in jobs(gates.root) if item["id"] == name), None)
+    if job is None:
+        raise ValueError(f"job {name} was not made in this folder")
+    if job["state"] != "waits":
+        raise ValueError(f"the result of job {name} was taken already")
+    return job
 
 
 def jobs(root: Path) -> list[dict[str, Any]]:
@@ -189,18 +274,15 @@ def take_back(gates: Gates, result: Path) -> Verdict:
             files, tools, at = dict(told["files"]), dict(told["tools"]), str(told["at"])
     except (zipfile.BadZipFile, KeyError, TypeError, json.JSONDecodeError) as error:
         raise ValueError(f"this is no result of a job: {error}") from error
-    job = next((item for item in jobs(gates.root) if item["id"] == name), None)
-    if job is None:
-        raise ValueError(f"job {name} was not made in this folder")
-    if job["state"] != "waits":
-        raise ValueError(f"the result of job {name} was taken already")
-    if files != job["files"]:
+    job = _waits(gates, name)
+    if "why" in job or files != job["files"]:
         raise ValueError(f"the result is about other files than those of job {name}")
     if sha256_hex(report) != claimed:
         raise ValueError(f"the report of job {name} was changed after the tool wrote it")
     if odd := [wave for wave in waves if not wave.endswith(".vcd")]:
         raise ValueError(f"{odd[0]} is no wave file")
     about = {**job["about"], "where": "another computer", "job": name, "tools": tools, "ran_at": at}
+    about |= _wrote(waves, log)
     verdict = gates.bring_in(job["evidence"], report, job["files"], about)
     folder = gates.root / JOBS / name
     _put(folder / "log.txt", log)

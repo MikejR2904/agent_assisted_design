@@ -14,6 +14,7 @@ import threading
 import uuid
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ from typing import Any
 from nailong_agent_sdk.foundations.errors import AgentSdkError
 from nailong_agent_sdk.observability.telemetry_models import DecisionSource, TelemetryAuthority
 from nailong_agent_sdk.starter import Decision, ToolEvent
+from nailong_agent_sdk.starter.tools import writer_manifest
 from nailong_cli.approvals import COMMAND_TOOLS, NOT_SANDBOXED
 from nailong_cli.attempts import stay_in_copy
 from nailong_cli.build import build_model
@@ -34,6 +36,8 @@ from nailong_cli.handing_over import history_room
 from nailong_cli.repl import command_descriptions
 from nailong_cli.state import ReplState
 from nailong_cli.turns import PromptRefused, run_turn, switch_agent
+
+from tools.flow_gates.signed import signing
 
 from .chip import add_skills, follow_the_flow
 from .copies import FILES, make, place, root_of
@@ -476,7 +480,15 @@ class Chat:
     def _step(self, event: ToolEvent) -> dict[str, Any]:
         """Which step of which chat a record of the gates comes from."""
 
-        return {"chat": self.name, "call": self._line.number_of(event) if self._line else None}
+        call = self._line.number_of(event) if self._line else None
+        now = writer_manifest(event.tool)
+        run = event.run_id or now.get("agent_run_id")
+        return {
+            "chat": self.name,
+            "call": call,
+            "run": run,
+            "step": event.call_id or now.get("tool_call_id"),
+        }
 
     def _fork(self, start: dict[str, Any] | None, own_files: bool) -> dict[str, Any]:
         state, name = self._get(), str(uuid.uuid4())
@@ -587,7 +599,12 @@ class Chat:
             return False
         description = "\n".join([text, *what])
         about = {"tool": tool, "subject": ", ".join(what), "description": description}
-        return self._wait_for("ask", choices=["once", "no"], **about)[0] == "once"
+        choice = self._wait_for("ask", choices=["once", "no"], **about)[0]
+        at = datetime.now(UTC).isoformat(timespec="seconds")
+        where = self._step(ToolEvent(tool, {}, 0))
+        told = {"kind": "answer", "tool": tool, "what": about["subject"], "choice": choice}
+        signing(self.project)("answers", {**told, **where, "at": at})
+        return choice == "once"
 
     def _question(self, question: str) -> str | None:
         if self._nobody_there:

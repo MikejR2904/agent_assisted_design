@@ -14,6 +14,7 @@ from pathlib import Path
 from nailong_agent_sdk.foundations.errors import AgentSdkError
 
 from tools.flow_gates.__main__ import open_gates
+from tools.flow_gates.signed import signing
 
 from .lessons import FIELDS, Lessons
 
@@ -48,7 +49,7 @@ def main(arguments: list[str] | None = None) -> int:
         command.add_argument("--why", default="")
     asked = parser.parse_args(arguments)
     try:
-        lessons = Lessons(open_gates(asked.root))
+        lessons = Lessons(open_gates(asked.root, sign=signing(asked.root)))
         if asked.command:
             digest = lessons.get(asked.lesson)["digest"]
             accept = asked.command == "accept"

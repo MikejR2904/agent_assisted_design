@@ -28,6 +28,8 @@ from nailong_agent_sdk.foundations.hashing import canonical_hash, sha256_hex
 from nailong_agent_sdk.starter.chain_log import ChainedLog
 from nailong_cli.checkpoints import SKIPPED_DIRECTORIES
 
+from tools.flow_gates.signed import signing
+
 KEPT = Path(".nailong")
 COPIES = KEPT / "copies"
 CHOICES = COPIES / "choices.jsonl"
@@ -36,14 +38,16 @@ SESSIONS = KEPT / "workspace/.agent-sessions"
 FILES, ABOUT, BEFORE, LAST, RECORD = "files", "about.json", "before.zip", "last.zip", "record"
 # Git may be told to ignore these, but the gates read them.
 OF_THE_FLOW = (".gates", "reports", "netlist", "layout", "activity")
-GATE_LOGS = (".gates/log.jsonl", ".gates/lessons.jsonl", ".gates/runs.jsonl")
+GATE_LOGS = (
+    ".gates/log.jsonl", ".gates/lessons.jsonl", ".gates/causes.jsonl", ".gates/runs.jsonl",
+)  # fmt: skip
 PEOPLE = ".gates/people.yaml"
 # What was learned is a list of lines, so what is new in a copy can be added to the first list.
 JOURNALS = ("lessons", "discoveries", "errors", "inquiries")
 # Records of work that was done elsewhere. A copy begins its own.
 LEFT_BEHIND = {
     "backups", "chats", "checkpoints", "claims", "clipboard", "copies", "events", "exports",
-    "forge", "jobs", "schedules", "small-tasks.jsonl", "tasks", "workspace",
+    "forge", "jobs", "kept", "schedules", "small-tasks.jsonl", "tasks", "workspace",
 }  # fmt: skip
 MOST_FILES = 20_000
 MOST_BYTES = 1_000_000_000
@@ -300,13 +304,15 @@ def _add_gate_records(root: Path, source: Path, name: str) -> None:
     """What the gates of the copy recorded, after what both have in common. Only for a copy that is
     kept: the last record of a report counts, and it has to be about the report that is there."""
 
-    for item in GATE_LOGS[:2]:
+    sign = signing(root)
+    for item in GATE_LOGS[:3]:
         log = ChainedLog(root / item, f"The log {item}")
         known = {_plain(record) for record in log.read()}
         for record in ChainedLog(source / item, f"The log {item} of fork {name}").read():
             if _plain(record) not in known:
-                log.append({**_bare(record), "from_fork": record.get("from_fork", name)})
-    _add_lines(root / GATE_LOGS[2], source / GATE_LOGS[2])
+                added = log.append({**_bare(record), "from_fork": record.get("from_fork", name)})
+                sign(Path(item).stem, added)
+    _add_lines(root / GATE_LOGS[3], source / GATE_LOGS[3])
     if (source / PEOPLE).is_file() and not (root / PEOPLE).is_file():
         _put(root / PEOPLE, (source / PEOPLE).read_bytes())
 

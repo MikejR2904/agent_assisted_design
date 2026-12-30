@@ -22,14 +22,18 @@ from nailong_agent_sdk.starter import ToolEvent
 from .gates import Gates, explain
 from .model import read_flow
 from .people import known, make_key, unlock
+from .signed import signing
 
 FLOW = Path(__file__).parent / "flow.yaml"
 
 
 def open_gates(
-    root: Path, flow: Path = FLOW, step: Callable[[ToolEvent], dict[str, Any]] | None = None
+    root: Path,
+    flow: Path = FLOW,
+    step: Callable[[ToolEvent], dict[str, Any]] | None = None,
+    sign: Callable[[str, dict[str, Any]], None] | None = None,
 ) -> Gates:
-    return Gates(read_flow(flow), root, root / ".gates/log.jsonl", known(root), step)
+    return Gates(read_flow(flow), root, root / ".gates/log.jsonl", known(root), step, sign)
 
 
 def shown(gates: Gates, name: str) -> str:
@@ -68,7 +72,7 @@ def main(arguments: list[str] | None = None) -> int:
                 raise ValueError("the two passphrases differ")
             print(f"Made {make_key(asked.root, asked.role, phrase)}")
             return 0
-        gates = open_gates(asked.root)
+        gates = open_gates(asked.root, sign=signing(asked.root))
         if asked.command == "status":
             print("\n".join(shown(gates, gate.id) for gate in gates.flow.gates))
             return 0

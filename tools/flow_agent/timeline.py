@@ -149,6 +149,8 @@ class Timeline:
             "tool_start",
             tool=event.tool,
             arguments={key: _shorter(value) for key, value in event.arguments.items()},
+            run=event.run_id,
+            step=event.call_id,
         )
         self._open.setdefault(_key(event), []).append(
             {
@@ -202,6 +204,7 @@ class Timeline:
         failure = getattr(answer.result, "failure", None)
         self.end_turn(
             str(answer.status),
+            run=answer.result.task_id,
             reason=answer.reason,
             code=getattr(failure, "code", None),
             steps=answer.steps,

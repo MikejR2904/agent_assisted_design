@@ -14,10 +14,12 @@ from tools.flow_gates.__main__ import FLOW, open_gates
 from tools.flow_gates.gates import Gates, Problem, Verdict
 from tools.flow_gates.model import COMPARE, Evidence, Gate, read_flow
 from tools.flow_gates.people import join, unlock, with_key
+from tools.flow_gates.signed import signing
 from tools.flow_tools.runner import NEEDS, missing
 from tools.flow_tools.work import jobs
 
 from .chip import RUNNERS
+from .contain import doubts
 
 NEWEST = 40
 
@@ -34,7 +36,14 @@ def board(project: Path) -> dict[str, Any]:
         for verdict in gates.verdicts()
     ]
     history = [_happened(record) for record in reversed(records[-NEWEST:])]
-    waiting = [_job(job, gates) for job in jobs(project) if job["state"] == "waits"]
+    waiting = [
+        _job(job, gates) for job in jobs(project) if job["state"] == "waits" and "why" not in job
+    ]
+    for name, text in doubts(project, gates).items():
+        for gate in shown:
+            for report in gate["reports"]:
+                if report["name"] == name:
+                    report["doubt"] = text
     return {
         "in_force": True,
         "note": gates.flow.note,
@@ -66,7 +75,7 @@ def decide(project: Path, given: dict[str, Any], **where: Path) -> dict[str, Any
     if not approved and not reason:
         raise ValueError("say why the gate is sent back")
     signer = unlock(asked["role"], asked["passphrase"], **where)
-    open_gates(project).decide(
+    open_gates(project, sign=signing(project)).decide(
         asked["gate"],
         signer,
         digest=asked["state"],
@@ -151,6 +160,7 @@ def _report(
         "not_here": missing(item.tool) if item.tool in NEEDS else [],
         "state": "limit" if missed and problem is None else state,
         "text": problem.text.removeprefix(f"{name}: ") if problem else "",
+        "doubt": "",
         "numbers": numbers,
     }
 
