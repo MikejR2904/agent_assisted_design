@@ -23,6 +23,7 @@ _UNDER = {
     "write_specification": "specifications",
     "change_specification": "specifications",
     "write_model": "model",
+    "change_model": "model",
 }
 # These write files their arguments do not name.
 WATCHED = COMMAND_TOOLS | {

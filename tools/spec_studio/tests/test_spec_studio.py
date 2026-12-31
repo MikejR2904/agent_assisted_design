@@ -155,10 +155,28 @@ def test_an_agent_may_change_the_default_of_an_open_decision(desk):
         ),
         ("write_model", {"path": "../tools/x.py", "text": "x"}, "is outside"),
         ("write_model", {"path": "run.sh", "text": "x"}, "only .py"),
+        ("change_model", {"path": "../tools/x.py", "old": "x", "new": "y"}, "is outside"),
+        ("change_model", {"path": "none.py", "old": "x", "new": "y"}, "no file model/none.py"),
     ],
 )
 def test_the_agent_writes_only_where_it_should(desk, name, arguments, told):
     assert told in desk.call((name, arguments))
+
+
+def test_the_agent_is_told_how_the_list_of_behaviours_looks(desk):
+    assert "worked_out:" in desk.call(("run_model", {}))
+    told = desk.call(
+        ("write_model", {"path": "behaviours.yaml", "text": "behaviours: [{id: A}]"}),
+        ("run_model", {}),
+    )
+    assert "Field required" in told and "A program is a file in model/" in told
+
+
+def test_a_passage_of_the_model_is_changed_without_writing_the_file_again(desk):
+    desk.model(expect="9")
+    change = {"path": "behaviours.yaml", "old": "expect: '9'", "new": "expect: '2'"}
+    told = desk.call(("change_model", change), ("run_model", {}))
+    assert "Changed model/behaviours.yaml." in told and "failed: 0" in told
 
 
 def test_from_draft_to_lock_and_open_again(desk):

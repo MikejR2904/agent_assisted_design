@@ -27,6 +27,7 @@ const RUNS: Record<EvidenceRun['state'], string> = {
   open: 'No end yet',
 };
 const FEW = 6;
+const TITLE = 70;
 const LINK = 'text-gray-400 underline decoration-surface-overlay underline-offset-2 hover:text-gray-100';
 
 interface EvidencePanelProps {
@@ -79,7 +80,7 @@ export function EvidencePanel({ workspace, chat, version }: EvidencePanelProps) 
 
         {evidence.runs.length > 0 && (
           <Section title="What the agent did">
-            <Few items={evidence.runs} render={(run) => <Run key={run.run} run={run} onRead={() => setLogged({ run: run.run, title: run.asked || 'Without a message' })} />} />
+            <Few items={evidence.runs} render={(run) => <Run key={run.run} run={run} onRead={() => setLogged({ run: run.run, title: run.asked.length > TITLE ? `${run.asked.slice(0, TITLE)}…` : run.asked || 'Without a message' })} />} />
           </Section>
         )}
 

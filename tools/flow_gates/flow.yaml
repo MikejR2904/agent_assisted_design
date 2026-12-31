@@ -14,6 +14,7 @@ always:
   - change_specification
   - check_specification
   - write_model
+  - change_model
   - run_model
   - lesson_cases
   - lesson_propose
@@ -23,7 +24,7 @@ gates:
     title: The specification is locked
     asks: Is this what we want to build, and does the model behave as we expect?
     signed_by: [architect]
-    locks: [write_specification, change_specification, write_model]
+    locks: [write_specification, change_specification, write_model, change_model]
     opens: [write_rtl, write_testbench, run_lint, run_elaboration]
     evidence:
       specification:

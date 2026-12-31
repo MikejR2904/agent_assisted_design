@@ -53,7 +53,9 @@ const seconds = (ms: number | null) => (ms === null ? '' : `${(ms / 1000).toFixe
 
 function Turn({ turn, sent }: { turn: LogTurn; sent: () => Promise<{ request: unknown }> }) {
   const [request, setRequest] = useState('');
-  const used = Object.entries(turn.usage).filter(([, value]) => typeof value === 'number' && value > 0).map(([key, value]) => `${(value as number).toLocaleString()} ${key.replace(/_/g, ' ')}`);
+  const used = Object.entries(turn.usage).filter(([key, value]) => typeof value === 'number' && value > 0 && key !== 'reported_cost').map(([key, value]) => `${(value as number).toLocaleString()} ${key.replace(/_/g, ' ')}`);
+  const cost = Number(turn.usage.reported_cost ?? 0);
+  if (cost > 0) used.push(`USD ${cost.toFixed(4)} charged`);
   const show = () => {
     if (request) { setRequest(''); return; }
     void sent().then((found) => setRequest(JSON.stringify(found.request, null, 1))).catch((err: Error) => setRequest(err.message));

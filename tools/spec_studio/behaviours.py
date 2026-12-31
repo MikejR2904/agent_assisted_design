@@ -17,13 +17,24 @@ from pathlib import Path
 
 import yaml
 from nailong_agent_sdk.foundations.contracts import StrictModel
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from tools.spec_gate.model import read
 
 SECONDS = 30
 NEEDED = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "LANG")
 REPORT = "reports/model.rpt"
+FORMAT = """\
+model/behaviours.yaml looks like this. A program is a file in model/, and quotes keep a text whole:
+behaviours:
+  - id: BEH-001
+    shows: [REQ-FUNC-002]
+    says: Halves are rounded up.
+    program: rounding.py
+    arguments: ["3", "1"]
+    expect: "2"
+    worked_out: "(3 + 1) >> 1 = 2"
+not_shown: {REQ-FUNC-013: a property of the compiler and not of the unit}"""
 
 
 class Behaviour(StrictModel):
@@ -44,8 +55,11 @@ class Behaviours(StrictModel):
 def read_behaviours(root: Path) -> Behaviours:
     path = root / "model/behaviours.yaml"
     if not path.is_file():
-        raise ValueError("model/behaviours.yaml does not exist yet")
-    found = Behaviours.model_validate(yaml.safe_load(path.read_text("utf-8")))
+        raise ValueError(f"model/behaviours.yaml does not exist yet. {FORMAT}")
+    try:
+        found = Behaviours.model_validate(yaml.safe_load(path.read_text("utf-8")))
+    except (yaml.YAMLError, ValidationError) as error:
+        raise ValueError(f"model/behaviours.yaml cannot be read: {error}\n{FORMAT}") from error
     names = [item.id for item in found.behaviours]
     if len(set(names)) != len(names):
         raise ValueError(f"two behaviours have the same id: {names}")

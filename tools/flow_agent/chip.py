@@ -30,10 +30,10 @@ SKILLS = Path(__file__).parents[2] / "skills"
 OPENED_BY = {"rtl": "write_rtl", "tb": "write_testbench", "constraints": "write_constraints"}
 OWN_TOOLS = {
     "specifications": "write_specification or change_specification",
-    "model": "write_model",
+    "model": "write_model or change_model",
 }
 MADE_BY_TOOLS = {"reports", "netlist", "layout", ".gates"}
-WRITERS = {"write_specification", "change_specification", "write_model"}
+WRITERS = {"write_specification", "change_specification", "write_model", "change_model"}
 RUNNERS = {"check_specification", "run_model", *TOOLS}
 
 ABOUT = """\
@@ -44,7 +44,7 @@ and, for most of them, a person has signed. You cannot sign. The state when this
 - flow_state gives the state now. When a gate stops you, say what would open it. Never look for a
   way around it, also not with a command.
 - Change specifications/ with write_specification and change_specification and model/ with
-  write_model. The paths of these tools start below that folder.
+  write_model and change_model. The paths of these tools start below that folder.
 - After a change of the specification run check_specification, and run_model when model/ changed.
 - run_lint and run_elaboration check rtl/, and run_simulation runs the tests of tb/tests.yaml. When
   a tool is not installed here, they make a job for another computer instead of a report.

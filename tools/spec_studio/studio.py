@@ -19,7 +19,7 @@ from tools.spec_gate.build import LOCK, MADE, SCALE, build, lock, report
 from tools.spec_gate.gaps import find_gaps
 from tools.spec_gate.model import read
 
-from .behaviours import REPORT, Behaviours, run_behaviours
+from .behaviours import FORMAT, REPORT, Behaviours, run_behaviours
 
 GATE = "G1-specification"
 DECISIONS = "assumptions/decisions.yaml"
@@ -30,7 +30,7 @@ ROOM = ContextProjectionPolicy(
     context_token_budget=140_000, episode_token_budget=120_000, tool_result_preview_chars=40_000
 )
 
-INSTRUCTIONS = """\
+INSTRUCTIONS = f"""\
 You help a person work out the specification of a chip design until it can be locked.
 
 Talk like a colleague at a whiteboard: say what you think, name alternatives with what each costs,
@@ -39,7 +39,7 @@ and ask at most two questions at a time, the ones that change the most first.
 - The person decides. A choice they have not made goes into assumptions/decisions.yaml as an open
   decision with a default, a reason and what happens otherwise. Never call it settled.
 - Read a file before you change it. Numbers live in values.yaml with their source and are named in
-  the text as {array.side}. Every requirement needs a test. Never invent a source.
+  the text as {{array.side}}. Every requirement needs a test. Never invent a source.
 - When words are not enough, write a small program in model/ in C++ or Python that shows the
   behaviour, and list it in model/behaviours.yaml. Work out the expected output by hand from the
   specification first and say how in worked_out. When program and expectation differ, find out
@@ -48,16 +48,7 @@ and ask at most two questions at a time, the ones that change the most first.
 - After a change run check_specification, and run_model when the model is touched.
 - Answer briefly. Say what you changed, and what is still open.
 
-model/behaviours.yaml looks like this:
-behaviours:
-  - id: BEH-001
-    shows: [REQ-FUNC-002]
-    says: Halves are rounded up.
-    program: rounding.py
-    arguments: ["3", "1"]
-    expect: "2"
-    worked_out: (3 + 1) >> 1 = 2
-not_shown: {REQ-FUNC-013: a property of the compiler and not of the unit}"""
+{FORMAT}"""
 
 
 class Studio:
@@ -102,10 +93,7 @@ class Studio:
             held = _inside(self.specifications, path)
             if not held.is_file():
                 raise ValueError(f"there is no file {path}")
-            text = held.read_text("utf-8")
-            if (times := text.count(old)) != 1:
-                raise ValueError(f"the passage occurs {times} times in {path}, not once")
-            return self._write(path, text.replace(old, new))
+            return self._write(path, _replaced(held, path, old, new))
 
         def write_model(path: str, text: str) -> str:
             """Write a program or behaviours.yaml. The path starts below model/."""
@@ -114,6 +102,14 @@ class Studio:
                 raise ValueError(f"{path}: only .py, .cpp, .h, .yaml, .csv and .md")
             _put(held, text)
             return f"Wrote model/{path}."
+
+        def change_model(path: str, old: str, new: str) -> str:
+            """Replace a passage that occurs exactly once in a file of model/."""
+            held = _inside(self.root / "model", path)
+            if not held.is_file():
+                raise ValueError(f"there is no file model/{path}")
+            _put(held, _replaced(held, path, old, new))
+            return f"Changed model/{path}."
 
         def check_specification() -> str:
             """List the gaps of the specification and build its generated files."""
@@ -130,6 +126,7 @@ class Studio:
             write_specification,
             change_specification,
             write_model,
+            change_model,
             check_specification,
             run_model,
         )
@@ -220,6 +217,13 @@ def said(output: dict[str, Any]) -> str:
             return text
         return str(inner)
     return text
+
+
+def _replaced(held: Path, path: str, old: str, new: str) -> str:
+    text = held.read_text("utf-8")
+    if (times := text.count(old)) != 1:
+        raise ValueError(f"the passage occurs {times} times in {path}, not once")
+    return text.replace(old, new)
 
 
 def _inside(folder: Path, path: str) -> Path:
