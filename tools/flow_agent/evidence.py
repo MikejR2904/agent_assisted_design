@@ -3,6 +3,7 @@ cannot catch."""
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
@@ -34,6 +35,7 @@ OF_THE_FLOW = [
     "What a chip tool read or did inside its own run, beyond the files it was given.",
 ]
 LONGEST = 300
+_SKIPPED = re.compile(r"skipped a repeated (\w+) ")
 
 
 def evidence(project: Path, chat: str) -> dict[str, Any]:
@@ -117,6 +119,9 @@ def turns_of(events: Sequence[dict[str, Any]], copy: str | None) -> list[dict[st
             about = {"seq": event["seq"], "copy": place, "at": event["at"]}
             asked = said[-1] if said else ""
             found.append({**about, "asked": asked, "said": list(said), "runs": [], "steps": []})
+            found[-1]["skipped"] = Counter()
+        elif found and kind == "notice" and (told := _SKIPPED.search(event["text"])):
+            found[-1]["skipped"][told[1]] += 1
         elif found and kind in {"tool_start", "turn_end"}:
             if kind == "tool_start":
                 found[-1]["steps"].append(event)
@@ -159,6 +164,10 @@ def _differences(
     shown = Counter(step.get("step") for step in steps)
     for step, calls in run.calls.items():
         if len(calls) > shown[step]:
+            if turn["skipped"][calls[0].tool] > 0:
+                # The chat says that this read was not done again, instead of showing a step.
+                turn["skipped"][calls[0].tool] -= 1
+                continue
             found.append(f"{calls[0].tool}: the chat does not show this step")
     return found
 

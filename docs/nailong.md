@@ -134,6 +134,14 @@ change them yourself. The files that each tool read are kept in `.nailong/kept`,
 The agent can run lint (verilator), elaboration (yosys) and simulation (iverilog) when the gate before them is open.
 They read the project and write only their report. A simulation runs code of the project, so it asks you first.
 
+Where one of these is missing, Vivado does its work. The newest one in the usual folders is used, such as
+`C:/Xilinx/Vivado`. `NAILONG_VIVADO` names another folder, or `off`. Its lint is what it says while it reads and
+elaborates the design (wrong widths, latches, signals nobody drives), which is less than verilator finds. The record of
+a report names the tool that made it. Building a simulation starts Webtalk, the usage report of Xilinx.
+
+A folder with `rtl/` or `tb/` and without `specifications/` follows no gates. The agent has the same tools there, as far
+as they are installed, and they write to `reports/`.
+
 A tool that is not on this computer becomes a job:
 
 1. Under *Gates*, *Pack the job*, then *Download the job*. The agent does this too when it needs the tool.
@@ -151,7 +159,19 @@ Simulation runs the tests listed in `tb/tests.yaml`:
       TEST-003: shown by the reference model
 
 `plusargs` and `seconds` are optional. A test prints `compared: N`, `differences: N` and, when it is content,
-`result: pass`. One that compared nothing has not passed. Waves of `$dumpfile` go to `reports/waves`.
+`result: pass`. One that compared nothing has not passed. What a failed
+test printed is shown to the agent, and all that the tools said is in `reports/simulation.log`. Waves of `$dumpfile` go to `reports/waves`.
+
+## A CPU as a task
+
+`tools/cpu_check/cpu.md` asks for a simple RV32I CPU. Copy it into an empty folder with `rtl/` and `tb/`, let the agent
+write the CPU and its own tests, and then check it with programs that the agent has not seen:
+
+    python -m tools.cpu_check FOLDER
+
+This compares every finished instruction and every store with a model, over each instruction at its edges and 200 random
+programs (`--random`, `--seed`). It answers a question that the agent's own tests cannot: whether a design that passes
+them is right.
 
 ## Gates
 
@@ -296,6 +316,7 @@ switch. The files are the ones the `nailong` command uses, so both agree.
 | Why a number failed | `tools/flow_agent/why.py`, `tools/flow_tools/swap.py`, `components/agent/WhyItFailed.tsx` |
 | What was built on a wrong change | `tools/flow_agent/contain.py`, `tools/flow_lessons/causes.py` |
 | Lint, elaboration, simulation and jobs | `tools/flow_tools` |
+| The RV32I task and its checker | `tools/cpu_check` |
 | Extensions: the page, trying, the gates around them, the record of versions | `tools/flow_agent/extensions.py`, `try_out.py`, `fence.py`, `versions.py`, `components/settings/ExtensionSettings.tsx` |
 | Map | `tools/flow_agent/design_map.py`, `components/map`, `lib/diagram` |
 | Preview of files | `components/preview`, `lib/preview` |

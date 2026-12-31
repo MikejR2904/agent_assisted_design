@@ -26,7 +26,7 @@ from pydantic import Field
 from tools.flow_gates.gates import Gates, Verdict, explain
 from tools.spec_gate.model import Test as SpecTest
 
-from . import runner, swap
+from . import runner, swap, vivado
 from .runner import NEEDS, ToolFailed, missing
 
 TOOLS = tuple(NEEDS)
@@ -80,7 +80,8 @@ def tests_of(root: Path) -> dict[str, Any]:
                 raise ValueError(f"{test.id}: there is no file {name} in tb/")
     if empty := [name for name, why in listed.not_simulated.items() if not why.strip()]:
         raise ValueError(f"not_simulated needs a reason for {empty}")
-    held = yaml.safe_load((root / "specifications/verification/tests.yaml").read_text("utf-8"))
+    specified = root / "specifications/verification/tests.yaml"
+    held = yaml.safe_load(specified.read_text("utf-8")) if specified.is_file() else []
     wanted = [SpecTest.model_validate(item).id for item in held or []]
     have = {test.id[:8] for test in listed.tests} | set(listed.not_simulated)
     return {
@@ -124,6 +125,10 @@ def run_here(gates: Gates, name: str) -> str:
     report = done["report"]
     _put(gates.root / report_of(gates, job["evidence"]), report.encode())
     shown = "".join(f"\nWaves: {(WAVES / wave).as_posix()}" for wave in done["waves"])
+    log_file = Path(report_of(gates, job["evidence"])).with_suffix(".log")
+    _put(gates.root / log_file, done["log"].encode())
+    if name == "run_simulation" and (printed := runner.told_by_tests(done["log"])):
+        shown += f"\n{printed}\nEverything the tools said: {log_file.as_posix()}"
     return report + shown
 
 
@@ -170,7 +175,7 @@ def pack(gates: Gates, name: str, about: dict[str, Any] | None = None) -> dict[s
     folder.mkdir(parents=True)
     with zipfile.ZipFile(folder / "job.zip", "w", zipfile.ZIP_DEFLATED) as packed:
         packed.writestr("job.json", json.dumps(job, indent=1))
-        packed.writestr("run.py", Path(runner.__file__).read_bytes())
+        _pack_programs(packed)
         for item in job["files"]:
             packed.writestr(item, (gates.root / item).read_bytes())
     told = {
@@ -186,6 +191,11 @@ def pack(gates: Gates, name: str, about: dict[str, Any] | None = None) -> dict[s
     return told
 
 
+def _pack_programs(packed: zipfile.ZipFile) -> None:
+    packed.writestr("run.py", Path(runner.__file__).read_bytes())
+    packed.writestr("vivado.py", Path(vivado.__file__).read_bytes())
+
+
 def pack_search(gates: Gates, job: dict[str, Any], about: dict[str, Any], held: Any) -> Any:
     """A job that finds which change made a number fail. ``held`` gives the bytes of a digest."""
 
@@ -194,7 +204,7 @@ def pack_search(gates: Gates, job: dict[str, Any], about: dict[str, Any], held: 
     folder.mkdir(parents=True)
     with zipfile.ZipFile(folder / "job.zip", "w", zipfile.ZIP_DEFLATED) as packed:
         packed.writestr("job.json", json.dumps({**job, "id": name}, indent=1))
-        packed.writestr("run.py", Path(runner.__file__).read_bytes())
+        _pack_programs(packed)
         packed.writestr("swap.py", Path(swap.__file__).read_bytes())
         for item, digest in job["files"].items():
             packed.writestr(item, held(digest))
@@ -318,18 +328,19 @@ def chip_tools(
         return run_here(gates, name)
 
     def run_lint() -> str:
-        """Check rtl/ with verilator and write reports/lint.rpt."""
+        """Check rtl/ with verilator, or Vivado, and write reports/lint.rpt."""
         return here_or_job("run_lint")
 
     def run_elaboration() -> str:
-        """Put the modules of rtl/ together with yosys, look for missing modules and latches, and
-        write reports/elaboration.rpt."""
+        """Put the modules of rtl/ together with yosys or Vivado, look for missing modules and
+        latches, and write reports/elaboration.rpt."""
         return here_or_job("run_elaboration")
 
     def run_simulation() -> str:
-        """Run the tests of tb/tests.yaml with iverilog and write reports/simulation.rpt. A test
-        prints "compared: N", "differences: N", "random programs: N" if it has any, and "result:
-        pass". One that compared nothing has not passed. Waves of $dumpfile are kept."""
+        """Run the tests of tb/tests.yaml with iverilog or Vivado and write
+        reports/simulation.rpt. A test prints "compared: N", "differences: N", "random programs: N"
+        if it has any, and "result: pass". One that compared nothing has not passed. Waves of
+        $dumpfile are kept."""
         return here_or_job("run_simulation")
 
     return [tool(item) for item in (run_lint, run_elaboration, run_simulation)]

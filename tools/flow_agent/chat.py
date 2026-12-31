@@ -39,7 +39,7 @@ from nailong_cli.turns import PromptRefused, run_turn, switch_agent
 
 from tools.flow_gates.signed import signing
 
-from .chip import add_skills, follow_the_flow, is_added
+from .chip import add_skills, follow_the_flow, is_added, put_on_the_bench
 from .copies import FILES, make, place, root_of
 from .events import Events, copy_events
 from .extensions import proposing
@@ -346,6 +346,8 @@ class Chat:
             parts.system_append = "\n\n".join(filter(None, told))
         parts.renderer = self._line
         for event in self.events.kept:
+            if event["type"] == "paid" and "copied" not in event:
+                parts.spending.add_cost(Decimal(event["usd"]))
             if event["type"] == "todos":
                 parts.todos.items = list(event["items"])
         add_skills(parts)
@@ -359,6 +361,8 @@ class Chat:
             )
             self._line.watch = gates.files
             self._line.is_added = lambda name: is_added(parts, name)
+        else:
+            put_on_the_bench(parts, self.project, self._may_simulate)
 
     def _drive(self, state: ReplState) -> None:
         room = history_room(state.config)
@@ -607,11 +611,13 @@ class Chat:
             return False
         description = "\n".join([text, *what])
         about = {"tool": tool, "subject": ", ".join(what), "description": description}
-        choice = self._wait_for("ask", choices=["once", "no"], **about)[0]
+        choice, note = self._wait_for("ask", choices=["once", "no"], **about)
         at = datetime.now(UTC).isoformat(timespec="seconds")
         where = self._step(ToolEvent(tool, {}, 0))
         told = {"kind": "answer", "tool": tool, "what": about["subject"], "choice": choice}
         signing(self.project)("answers", {**told, **where, "at": at})
+        if choice == "no" and note:
+            raise ValueError(f"the person did not allow this to run. They said: {note}")
         return choice == "once"
 
     def _question(self, question: str) -> str | None:

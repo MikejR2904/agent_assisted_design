@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 
@@ -294,3 +295,13 @@ def test_the_thinking_of_the_model_is_not_kept(start, project):
 def test_a_condition_without_an_agent_starts_none(start):
     with pytest.raises(ValueError, match="has no agent"):
         start(condition="manual")
+
+
+def test_what_a_chat_has_spent_counts_after_a_restart(start, project):
+    chats = project / ".nailong/chats"
+    chats.mkdir()
+    paid = [{"seq": 1, "type": "paid", "at": "2026-12-31T00:00:00+00:00", "usd": "0.12"}]
+    paid += [{**paid[0], "seq": 2, "copied": True}]
+    lines = "\n".join(json.dumps({**item, "unpriced": 0}) for item in paid)
+    (chats / "chat.jsonl").write_text(lines + "\n")
+    assert start(final("hi")).about()["spent"] == "0.12"

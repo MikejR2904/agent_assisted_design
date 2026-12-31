@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from tools.flow_tools import runner
+
 from .conftest import call, final, idle, wait_for
 
 HERE = Path(__file__).parents[3]
@@ -98,3 +100,44 @@ def test_the_lesson_tools_of_the_flow_do_not_clash_with_those_of_the_chat(start,
     chat, (end,) = results(start, call("chip_lesson_cases"))
     assert end["status"] == "succeeded"
     assert not any("is skipped" in str(event) for event in chat.events.kept)
+
+
+@pytest.fixture
+def bench(project, monkeypatch):
+    """A folder with Verilog and no gates, and stand-ins for the tools."""
+
+    for name, text in {
+        "rtl/a.sv": "module a; endmodule\n",
+        "tb/t.sv": "module t; endmodule\n",
+        "tb/tests.yaml": "tests:\n  - {id: TEST-001, top: t, files: [t.sv]}\n",
+    }.items():
+        (project / name).parent.mkdir(exist_ok=True)
+        (project / name).write_text(text)
+    monkeypatch.setattr(runner.shutil, "which", lambda name: name)
+    monkeypatch.setattr(
+        runner, "_start", lambda *_: (0, "compared: 3\ndifferences: 0\nresult: pass\n")
+    )
+    return project
+
+
+def test_a_folder_with_verilog_and_no_gates_has_the_tools_and_no_gate(start, bench):
+    chat, (lint, ran) = results(start, call("run_lint"), call("run_simulation"))
+    assert "errors: 0" in lint["output"]
+    assert "failed: 0" in ran["output"] and "not run: 0" in ran["output"]
+    assert (bench / "reports/simulation.rpt").is_file()
+    ask = wait_for(chat, "ask")
+    assert (ask["tool"], ask["subject"]) == ("run_simulation", "TEST-001: tb/t.sv")
+    assert "follows no gates" in chat.model.seen[0]
+
+
+def test_another_folder_has_no_tools_for_chips(start):
+    chat, _ = results(start)
+    assert "follows no gates" not in chat.model.seen[0] and "run_lint" not in chat.model.seen[0]
+
+
+def test_the_reason_for_a_no_reaches_the_agent(start, bench):
+    chat = start(call("run_simulation"), final("ok"))
+    chat.send("go")
+    chat.answer(wait_for(chat, "ask")["id"], "no", "list the real tests")
+    wait_for(chat, "turn_end")
+    assert "They said: list the real tests" in chat.model.seen[1]

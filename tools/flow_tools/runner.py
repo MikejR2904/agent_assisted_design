@@ -5,20 +5,28 @@ On this computer tools/flow_tools calls it. On another one, unpack a job there a
     python3 run.py
 
 It needs Python 3.9 or later and nothing else, and the tool itself: verilator for lint, yosys for
-elaboration, iverilog for simulation. It writes result-ID.zip, which the page takes back.
+elaboration, iverilog for simulation, or Vivado for all three. It writes result-ID.zip, which the
+page takes back.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
 import zipfile
 from pathlib import Path
+
+try:
+    from . import vivado
+except ImportError:
+    import vivado  # type: ignore[import-not-found,no-redef]
 
 NEEDS = {
     "run_lint": ["verilator"],
@@ -28,6 +36,8 @@ NEEDS = {
 VERSION = {"verilator": "--version", "yosys": "-V", "iverilog": "-V", "vvp": "-V"}
 SECONDS = 600
 LONGEST_LOG = 200_000
+MOST_LINES = 25
+LONGEST_TOLD = 8_000
 
 
 class ToolFailed(Exception):
@@ -35,6 +45,16 @@ class ToolFailed(Exception):
 
 
 def missing(tool: str) -> list[str]:
+    """What has to be installed first. Vivado can stand in for every one of these tools."""
+
+    return [] if with_vivado(tool) else _absent(tool)
+
+
+def with_vivado(tool: str) -> bool:
+    return bool(_absent(tool)) and vivado.home() is not None
+
+
+def _absent(tool: str) -> list[str]:
     return [name for name in NEEDS[tool] if shutil.which(name) is None]
 
 
@@ -56,16 +76,24 @@ def run(folder: Path, job: dict) -> dict:
 
 
 def versions(tool: str) -> dict:
+    if with_vivado(tool):
+        return vivado.versions(tool)
     return {name: _version(name) for name in NEEDS[tool]}
 
 
 def _lint(folder: Path, job: dict, log: list[str]) -> str:
-    code, text = _start(
-        ["verilator", "--lint-only", "-Wall", "-Irtl", *job["sources"]], folder, SECONDS, log
-    )
-    errors, warnings = read_lint(text)
-    if code and not errors and not warnings:
-        raise ToolFailed(f"verilator ended with {code}: {text[-1500:]}")
+    if with_vivado("run_lint"):
+        code, text = vivado.elaborate(folder, job["sources"], _start, SECONDS, log)
+        errors, warnings = vivado.read_lint(text)
+        if code and not vivado.about_the_design(errors):
+            raise ToolFailed(f"Vivado ended with {code}: {text[-1500:]}")
+    else:
+        code, text = _start(
+            ["verilator", "--lint-only", "-Wall", "-Irtl", *job["sources"]], folder, SECONDS, log
+        )
+        errors, warnings = read_lint(text)
+        if code and not errors and not warnings:
+            raise ToolFailed(f"verilator ended with {code}: {text[-1500:]}")
     lines = [f"  {line}" for line in [*errors, *warnings]]
     return "\n".join(
         [*lines, f"warnings: {len(warnings)}", f"errors: {len(errors)}", "lint finished", ""]
@@ -81,16 +109,22 @@ def read_lint(text: str) -> tuple[list[str], list[str]]:
 
 
 def _elaborate(folder: Path, job: dict, log: list[str]) -> str:
-    script = f"read_verilog -sv -Irtl {' '.join(job['sources'])}; hierarchy -check -auto-top; proc"
-    code, text = _start(["yosys", "-p", script], folder, SECONDS, log)
-    absent, latches = read_elaboration(text)
+    if by_vivado := with_vivado("run_elaboration"):
+        code, text = vivado.elaborate(folder, job["sources"], _start, SECONDS, log)
+        absent, latches = vivado.read_elaboration(text)
+    else:
+        sources = " ".join(job["sources"])
+        script = f"read_verilog -sv -Irtl {sources}; hierarchy -check -auto-top; proc"
+        code, text = _start(["yosys", "-p", script], folder, SECONDS, log)
+        absent, latches = read_elaboration(text)
+    name = "Vivado" if by_vivado else "yosys"
     if code and not absent:
-        raise ToolFailed(f"yosys ended with {code}: {text[-1500:]}")
+        raise ToolFailed(f"{name} ended with {code}: {text[-1500:]}")
     lines = [f"  not found: {name}" for name in absent]
     lines += [f"  {line}" for line in latches]
     if absent:
-        # yosys stops at the first one, so it never came to the latches.
-        lines += ["  yosys stopped there, so it did not look for latches"]
+        # Both stop at the first one, so they never came to the latches.
+        lines += [f"  {name} stopped there, so it did not look for latches"]
     else:
         lines += [f"latches: {len(latches)}"]
     return "\n".join([*lines, f"missing modules: {len(absent)}", "elaboration finished", ""])
@@ -130,14 +164,11 @@ def _simulate(folder: Path, job: dict, log: list[str]) -> str:
 
 def _one_test(folder: Path, job: dict, test: dict, log: list[str]) -> tuple[bool, str, dict]:
     log.append(f"=== {test['id']}")
-    built = folder / f"{test['id']}.vvp"
-    build = ["iverilog", "-g2012", "-Wall", "-Irtl", "-Itb", "-s", test["top"], "-o", str(built)]
-    code, text = _start([*build, *job["sources"], *test["files"]], folder, SECONDS, log)
+    code, text = compile_test(folder, test, [*job["sources"], *test["files"]], log)
     if code:
         return False, f"it does not compile: {_last(text)}", {}
     before = {path: path.stat().st_mtime_ns for path in folder.glob("*.vcd")}
-    options = [f"+{name}" for name in test["plusargs"]]
-    code, text = _start(["vvp", "-n", str(built), *options], folder, test["seconds"], log)
+    code, text = start_test(folder, test, log)
     for number, path in enumerate(sorted(folder.glob("*.vcd"))):
         if before.get(path) != path.stat().st_mtime_ns:
             name = test["id"] if number == 0 else f"{test['id']}-{path.stem}"
@@ -154,6 +185,40 @@ def _one_test(folder: Path, job: dict, test: dict, log: list[str]) -> tuple[bool
     return good, told, found
 
 
+def compile_test(folder: Path, test: dict, files: list[str], log: list[str]) -> tuple[int, str]:
+    if with_vivado("run_simulation"):
+        return vivado.build(folder, test["id"], test["top"], files, _start, SECONDS, log)
+    built = str(folder / f"{test['id']}.vvp")
+    build = ["iverilog", "-g2012", "-Wall", "-Irtl", "-Itb", "-s", test["top"], "-o", built]
+    return _start([*build, *files], folder, SECONDS, log)
+
+
+def start_test(folder: Path, test: dict, log: list[str]) -> tuple[int, str]:
+    if with_vivado("run_simulation"):
+        plusargs = test["plusargs"]
+        return vivado.simulate(folder, test["id"], plusargs, _start, test["seconds"], log)
+    options = [f"+{name}" for name in test["plusargs"]]
+    command = ["vvp", "-n", str(folder / f"{test['id']}.vvp"), *options]
+    return _start(command, folder, test["seconds"], log)
+
+
+def told_by_tests(log: str) -> str:
+    """What the tests printed that did not pass, for whoever has to correct them. It stays out of
+    the report, whose numbers a test could imitate."""
+
+    shown = []
+    for part in log.split("=== ")[1:]:
+        name, _, text = part.partition("\n")
+        text = vivado.said(text.rpartition("\n$ ")[2].partition("\n")[2])
+        found = read_test(text)
+        if found["passed"] and found.get("compared") and not found.get("differences"):
+            continue
+        lines = [line for line in text.splitlines() if line.strip()]
+        more = [f"... and {len(lines) - MOST_LINES} more lines"] if len(lines) > MOST_LINES else []
+        shown.append("\n".join([f"{name} printed:", *lines[:MOST_LINES], *more]))
+    return "\n".join(shown)[:LONGEST_TOLD]
+
+
 def read_test(text: str) -> dict:
     """What a test prints: ``compared: N``, ``differences: N``, ``random programs: N`` and, when it
     is content, ``result: pass``."""
@@ -167,23 +232,36 @@ def read_test(text: str) -> dict:
 
 def _start(command: list[str], folder: Path, seconds: int, log: list[str]) -> tuple[int, str]:
     log.append("$ " + " ".join(command))
+    command = [shutil.which(command[0]) or command[0], *command[1:]]
+    started = subprocess.Popen(
+        vivado.quoted(command) if command[0].endswith(".bat") else command,
+        cwd=folder,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        start_new_session=os.name != "nt",
+    )
     try:
-        done = subprocess.run(
-            [shutil.which(command[0]) or command[0], *command[1:]],
-            cwd=folder,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            stdin=subprocess.DEVNULL,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=seconds,
-        )
+        text = started.communicate(timeout=seconds)[0]
     except subprocess.TimeoutExpired:
+        _end(started)
         log.append(f"no end after {seconds} seconds")
         return 1, f"no end after {seconds} seconds"
-    log.append(done.stdout)
-    return done.returncode, done.stdout
+    log.append(text)
+    return started.returncode, text
+
+
+def _end(started: subprocess.Popen) -> None:
+    """Stop a tool and what it started itself: Vivado is a script that starts the real program."""
+
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(started.pid)], capture_output=True)
+    else:
+        os.killpg(started.pid, signal.SIGKILL)
+    started.communicate()
 
 
 def _last(text: str) -> str:

@@ -67,8 +67,8 @@ def installed(monkeypatch):
     answers = {}
 
     def start(command, folder, seconds, log):
-        log.append(" ".join(command))
         code, text = answers.get(command[0], (0, f"{command[0]} 1.0"))
+        log.extend(["$ " + " ".join(command), text])
         if command[0] == "vvp" and command[1] == "-n":
             (folder / "dump.vcd").write_text("$enddefinitions $end\n")
         return code, text
@@ -125,6 +125,17 @@ def test_a_test_passes_only_when_it_compared_something(gates, installed, code, s
     assert "Waves: reports/waves/TEST-001.vcd" in text
 
 
+def test_the_agent_sees_what_a_failed_test_printed_and_the_report_does_not(gates, installed):
+    wrong = "FAIL at 4: failed: 0\n" + PASS.replace("differences: 0", "differences: 1")
+    installed["vvp"] = (0, wrong)
+    text = work.run_here(gates, "run_simulation")
+    assert "TEST-001 printed:\nFAIL at 4" in text
+    assert "FAIL at 4" not in (gates.root / "reports/simulation.rpt").read_text()
+    assert "FAIL at 4" in (gates.root / "reports/simulation.log").read_text()
+    installed["vvp"] = (0, PASS)
+    assert "printed:" not in work.run_here(gates, "run_simulation")
+
+
 def test_the_limits_of_the_gate_read_these_reports(gates, installed):
     installed["vvp"] = (0, PASS)
     item = gates.flow.gate("G3-verification").evidence["simulation"]
@@ -140,12 +151,14 @@ def carried(gates, tmp_path, job, change=None):
     with zipfile.ZipFile(work.where_is(gates.root, job["id"])) as packed:
         packed.extractall(there)
     fake = (
-        "import runpy, sys, shutil, subprocess\n"
+        "import pathlib, runpy, sys, shutil, subprocess\n"
+        "sys.path.insert(0, str(pathlib.Path(sys.argv[1]).parent))\n"
         "shutil.which = lambda name: name\n"
-        "real = subprocess.run\n"
-        "def run(command, **about):\n"
-        "    return subprocess.CompletedProcess(command, 0, 'Verilator 5.0')\n"
-        "subprocess.run = run\n"
+        "class Popen:\n"
+        "    returncode = 0\n"
+        "    def __init__(self, command, **about): pass\n"
+        "    def communicate(self, timeout=None): return 'Verilator 5.0', None\n"
+        "subprocess.Popen = Popen\n"
         "runpy.run_path(sys.argv[1], run_name='__main__')\n"
     )
     done = subprocess.run(

@@ -20,7 +20,7 @@ from tools.flow_gates.gates import Gates, explain
 from tools.flow_gates.signed import signing
 from tools.flow_lessons.lessons import Lessons
 from tools.flow_skills.skills import read_skills
-from tools.flow_tools.work import TOOLS, chip_tools
+from tools.flow_tools.work import TOOLS, chip_tools, missing
 from tools.spec_studio.behaviours import Behaviours
 from tools.spec_studio.studio import Studio
 
@@ -52,6 +52,19 @@ and, for most of them, a person has signed. You cannot sign. The state when this
   only when their gate is open. Anything else it changes there is put back.
 - reports/, netlist/ and layout/ are written by the tools of the flow and never by hand. Say it
   plainly when a tool is not installed. Never give a number that no tool reported."""
+
+
+ON_THE_BENCH = """\
+This folder holds Verilog and follows no gates. The Verilog of the design belongs in rtl/, tests in
+tb/, and tb/tests.yaml lists the tests:
+
+    tests:
+      - {{id: TEST-001, top: tb_name, files: [tb_name.sv]}}
+
+{tools} work here. Each writes its report to reports/. A test prints "compared: N",
+"differences: N" and, when it is content, "result: pass", and ends with $finish. It should compare
+with numbers that do not come from the design itself. Never say that something works when no tool
+showed it."""
 
 
 def add_skills(parts: Parts, folder: Path = SKILLS) -> None:
@@ -94,6 +107,25 @@ def follow_the_flow(
     texts += [lesson.content for lesson in lessons.give(now)]
     parts.system_append = "\n\n".join([*filter(None, [parts.system_append]), *texts])
     return gates
+
+
+def put_on_the_bench(
+    parts: Parts, project: Path, may_simulate: Callable[[str, list[str]], bool]
+) -> list[str]:
+    """Lint, elaboration and simulation for a folder with Verilog and without gates, as far as the
+    tools are installed. Gives their names."""
+
+    is_verilog = any((project / name).is_dir() for name in ("rtl", "tb"))
+    here = [name for name in TOOLS if not missing(name)] if is_verilog else []
+    if here and parts.custom_tools is not None:
+        found = [
+            item for item in chip_tools(open_gates(project), may_simulate) if item.name in here
+        ]
+        parts.custom_tools.tools.extend(found)
+        parts.custom_tools.sources.update({name: "Verilog tools" for name in here})
+        text = ON_THE_BENCH.format(tools=", ".join(here))
+        parts.system_append = "\n\n".join(filter(None, [parts.system_append, text]))
+    return here
 
 
 class Guard:

@@ -149,3 +149,16 @@ def test_a_chat_from_before_the_record_was_linked_says_so(held, project):
 
     rewrite(project, "chat", older)
     assert trace(project, *GAPS)["made"]["step"]["record"]["state"] == "unlinked"
+
+
+def test_a_repeated_read_that_was_skipped_is_no_difference(start, project):
+    (project / "a.txt").write_text("x\n")
+    again = [call("read_file", path="a.txt"), call("read_file", path="a.txt")]
+    again[1]["call"]["id"] = "c-again"
+    chat = start(*again, final("read"))
+    chat.send("read it twice")
+    wait_for(chat, "turn_end")
+    idle(chat)
+    told = [e["text"] for e in chat.events.kept if e["type"] == "notice"]
+    assert any("skipped a repeated read_file" in text for text in told)
+    assert evidence(project, "chat")["state"] == "same"
