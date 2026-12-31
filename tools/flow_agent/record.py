@@ -84,6 +84,22 @@ class Record:
             self._runs[name] = self._read(name)
         return self._runs[name]
 
+    @property
+    def folder(self) -> Path:
+        return self._services.run_root
+
+    def events(self, name: str) -> list[dict[str, Any]]:
+        """Every signed event of a run, in order."""
+
+        held = self._services.telemetry.iter_events(name)
+        return [event.model_dump(mode="json") for event in held]
+
+    def entries(self, name: str) -> list[dict[str, Any]]:
+        """Every line of the transcript of a run: what the model answered and each tool gave."""
+
+        held = self._services.audit_logs.iter_entries(name)
+        return [entry.model_dump(mode="json") for entry in held]
+
     def _read(self, name: str) -> Run | None:
         events = list(self._services.telemetry.iter_events(name))
         if not events:

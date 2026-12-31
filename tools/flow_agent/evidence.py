@@ -72,7 +72,7 @@ def evidence(project: Path, chat: str) -> dict[str, Any]:
 def _of_chat(
     chat: str, events: Sequence[dict[str, Any]], copy: str | None, records: Records
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    turns = _turns(events, copy)
+    turns = turns_of(events, copy)
     ends = {event["call"]: event for event in events if event["type"] == "tool_end"}
     found, decisions = [], []
     seen: set[str] = set()
@@ -101,7 +101,7 @@ def _of_chat(
     return sorted(found, key=lambda run: run["at"], reverse=True), decisions
 
 
-def _turns(events: Sequence[dict[str, Any]], copy: str | None) -> list[dict[str, Any]]:
+def turns_of(events: Sequence[dict[str, Any]], copy: str | None) -> list[dict[str, Any]]:
     """The turns of a chat with the runs they name and the steps they show."""
 
     found: list[dict[str, Any]] = []
@@ -254,7 +254,13 @@ def _of_folder(project: Path, record: Record | None) -> dict[str, Any]:
 def _log(
     name: str, log: Any, signed: list[dict[str, Any]], record: Record | None
 ) -> dict[str, Any]:
-    about: dict[str, Any] = {"name": LOGS[name], "records": 0, "older": 0, "problems": []}
+    about: dict[str, Any] = {
+        "id": name,
+        "name": LOGS[name],
+        "records": 0,
+        "older": 0,
+        "problems": [],
+    }
     try:
         lines = log.read()
     except AgentSdkError as error:

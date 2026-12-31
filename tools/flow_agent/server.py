@@ -33,6 +33,7 @@ from .events import read_events
 from .evidence import evidence
 from .forks import forks, keep_fork, look_at
 from .learned import Learned
+from .log import folder_log, log, pack_log, request
 from .schedules import Schedules, keep_time
 from .search import search
 from .settings import Settings
@@ -229,10 +230,17 @@ def answer(chats: Chats, method: str, path: list[str], given: dict[str, Any]) ->
         case _, ["why", *rest]:
             return _of_why(chats, method, rest, given)
         case "GET", ["evidence"]:
-            asked = _text(given, "chat")
-            if not NAME.fullmatch(asked):
-                raise ValueError(f"{asked!r} cannot name a chat")
-            return evidence(Path(_text(given, "project")), asked)
+            return evidence(Path(_text(given, "project")), _chat(given))
+        case "GET", ["log"]:
+            return log(Path(_text(given, "project")), _chat(given), _text(given, "run"))
+        case "GET", ["log", "folder"]:
+            return folder_log(Path(_text(given, "project")), _text(given, "name"))
+        case "GET", ["log", "request"]:
+            asked = (_chat(given), _text(given, "run"), int(_text(given, "turn")))
+            return request(Path(_text(given, "project")), *asked)
+        case "POST", ["log", "pack"]:
+            pack_log(Path(_text(given, "project")), _chat(given), Path(_text(given, "file")))
+            return {"ok": True}
         case "GET", ["forks"]:
             return forks(Path(_text(given, "project")))
         case "GET", ["forks", name]:
@@ -251,6 +259,13 @@ def answer(chats: Chats, method: str, path: list[str], given: dict[str, Any]) ->
         case _, ["chats", name, *rest] if NAME.fullmatch(name):
             return _of_chat(chats, chats.get(name), method, rest, given)
     raise LookupError(f"there is no {method} /{'/'.join(path)}")
+
+
+def _chat(given: dict[str, Any]) -> str:
+    asked = _text(given, "chat")
+    if not NAME.fullmatch(asked):
+        raise ValueError(f"{asked!r} cannot name a chat")
+    return asked
 
 
 def _of_forks(chats: Chats, what: str, project: Path, given: dict[str, Any]) -> Any:

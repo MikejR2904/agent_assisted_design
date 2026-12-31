@@ -6,6 +6,9 @@ import type { Origin, StepRecord, TraceStep } from '@/lib/agentChat/types';
 export type OpenChat = (id: string, title: string) => void;
 
 export const when = (at: string): string => new Date(at).toLocaleString();
+const NAMES: Record<string, string> = { 'the person at the page': 'You', session: 'Your answer for the whole chat' };
+/** Who decided, as the start of a sentence. */
+export const who = (by: string): string => NAMES[by] ?? by.replace(/^./, (letter) => letter.toUpperCase());
 const ANSWERS: Record<string, string> = { once: 'You allowed it once', session: 'You allowed it for this chat', always: 'You allowed it always', no: 'You declined it' };
 
 export function Part({ title, about, children }: { title: string; about?: string; children: React.ReactNode }) {

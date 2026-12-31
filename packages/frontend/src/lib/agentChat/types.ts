@@ -265,10 +265,59 @@ export interface Evidence {
   copied: number;
   decisions: Array<{ at: string; by: string; person: boolean; yes: boolean; what: string; about: string; seq: number | null; signed: boolean }>;
   folder: {
-    logs: Array<{ name: string; records: number; older: number; problems: string[] }>;
+    logs: Array<{ id: string; name: string; records: number; older: number; problems: string[] }>;
     gone: string[];
   };
   assurance: { level: string | null; store: string; cannot_catch: string[] };
+}
+
+/** One event as it was recorded, from either of the two chains of a run or from a log of the folder. */
+export interface LogEvent {
+  chain: string;
+  n: number;
+  at: string;
+  type: string;
+  hash: string;
+  payload: string;
+}
+
+export interface LogCall {
+  tool: string;
+  at: string;
+  /** Without the time it waited for an answer. */
+  ms: number | null;
+  waited: number | null;
+  arguments: Record<string, unknown>;
+  status: string;
+  output: string;
+  error: string;
+  decisions: Array<{ at: string; answer: string; by: string; authority: string }>;
+  files: Array<{ path: string; digest: string }>;
+}
+
+export interface LogTurn {
+  turn: number;
+  at: string;
+  ms: number | null;
+  model: string;
+  usage: Record<string, unknown>;
+  /** Characters of reasoning that the model reported. The text is not shown. */
+  reasoning: number;
+  request: boolean;
+  failed: string[];
+  said: string;
+  calls: LogCall[];
+}
+
+export interface RunLog {
+  run: string;
+  asked: string;
+  at: string;
+  ended: string | null;
+  status: string;
+  reason: string;
+  turns: LogTurn[];
+  events: LogEvent[];
 }
 
 interface Change {

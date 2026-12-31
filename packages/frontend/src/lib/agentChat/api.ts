@@ -1,4 +1,4 @@
-import type { ChatState, Choice, Evidence, FileChange, Forks, Found, GateBoard, GateDecision, KeepPlan, LessonText, OpenChat, Trace, Why } from './types';
+import type { ChatState, Choice, Evidence, FileChange, Forks, Found, GateBoard, GateDecision, KeepPlan, LessonText, LogEvent, OpenChat, RunLog, Trace, Why } from './types';
 
 // A stream of events has to come straight from the backend: the page server would hold it back.
 export const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
@@ -66,6 +66,14 @@ export const agentChatApi = {
 
   evidence: (workspace: string, chat: string): Promise<Evidence> =>
     askEngine('GET', `/evidence?${new URLSearchParams({ workspace, chat })}`),
+  log: (workspace: string, chat: string, run: string): Promise<RunLog> =>
+    askEngine('GET', `/log?${new URLSearchParams({ workspace, chat, run })}`),
+  /** What the model was sent in one turn. */
+  logRequest: (workspace: string, chat: string, run: string, turn: number): Promise<{ request: unknown }> =>
+    askEngine('GET', `/log/request?${new URLSearchParams({ workspace, chat, run, turn: String(turn) })}`),
+  folderLog: (workspace: string, name: string): Promise<{ events: LogEvent[] }> =>
+    askEngine('GET', `/log/folder?${new URLSearchParams({ workspace, name })}`),
+  logFile: (workspace: string, chat: string): string => `${BACKEND_URL}/api/agent-chat/log/download?${new URLSearchParams({ workspace, chat })}`,
   why: (workspace: string, report: string, number: string): Promise<Why> =>
     askEngine('GET', `/why?${new URLSearchParams({ workspace, report, number })}`),
   /** Put changes back in a copy and run the tool again, here or as a job for another computer. */

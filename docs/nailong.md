@@ -55,6 +55,7 @@ Files, Git, Editor and Terminal show the folder of the open chat.
 | See where a number comes from | Click it under *Gates* or *Forks*. |
 | Find out why a number failed | *Why?* beside it under *Gates*. See [Why a number failed](#why-a-number-failed). |
 | Check that a chat was not changed afterwards | *Evidence* |
+| Read the log, or take it along | *Evidence*, then *Read the log* beside a message, or *Download the record* |
 | Look at waves | Open a `.vcd` file under *Files*. Click to read the values at a time. |
 | Let it work at set times | *Settings*, *Schedules* |
 | See what a gate needs | Click it above the chat, or open *Gates*. |
@@ -114,6 +115,15 @@ Such a report says *Look again* at its gate until the number is good or the chan
 *Evidence* compares the open chat with the signed record of the engine: every message, step and file. It names what
 was changed, added or left out, lists who allowed or decided what, and checks the logs of gates, lessons and causes
 line by line. It ends with what the check cannot catch.
+
+*Read the log* opens what was recorded for one message. *Turn by turn* shows each call of the model with its time and
+tokens, what it was sent, what each tool was given and gave back, who allowed it, and the files it wrote. *Every
+event* lists both chains line by line, with search. Long texts are shortened on the page and whole in the download.
+
+*Download the record* gives one zip file with a readable log, both chains, everything the model was sent and
+answered, every tool result, every version of a file it wrote, the logs of the gates, and the result of the check. Its
+`README.md` says what is where. Look before you share it: it holds your messages and the contents of files. Reasoning
+that a model reports is counted and not included.
 
 The record is in `.nailong/workspace`. The key that signs it, and the copies that are compared, are in
 `~/.nailong-agent-sdk`, outside the project. Set `NAILONG_ANCHOR_HOME` to keep them elsewhere, best where you cannot
@@ -218,6 +228,7 @@ happened at the gates is at the bottom. "Not connected yet" means that the agent
 | Forks with their own files, and choosing between them | `tools/flow_agent/copies.py`, `forks.py`, `components/agent/ForksPanel.tsx` |
 | Where a number comes from | `tools/flow_agent/trace.py`, `components/agent/TraceDrawer.tsx` |
 | The signed record, and comparing with it | `tools/flow_gates/signed.py`, `tools/flow_agent/record.py`, `evidence.py`, `components/agent/EvidencePanel.tsx` |
+| Reading and downloading the record | `tools/flow_agent/log.py`, `components/agent/LogDrawer.tsx` |
 | Why a number failed | `tools/flow_agent/why.py`, `tools/flow_tools/swap.py`, `components/agent/WhyItFailed.tsx` |
 | What was built on a wrong change | `tools/flow_agent/contain.py`, `tools/flow_lessons/causes.py` |
 | Lint, elaboration, simulation and jobs | `tools/flow_tools` |

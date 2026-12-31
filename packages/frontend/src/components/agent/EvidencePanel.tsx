@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
 import { clsx } from 'clsx';
 import { agentChatApi } from '@/lib/agentChat/api';
 import { toolName } from '@/lib/agentChat/gates';
 import type { Evidence, EvidenceRun } from '@/lib/agentChat/types';
 import { IconButton } from '@/components/shell/Shell';
-import { when } from './TraceParts';
+import { LogDrawer, type Logged } from './LogDrawer';
+import { when, who } from './TraceParts';
 
 const STATES: Record<Evidence['state'], [string, string]> = {
   same: ['This chat agrees with its signed record', 'Every message, step and file it shows is also what was signed when it happened.'],
@@ -26,6 +27,7 @@ const RUNS: Record<EvidenceRun['state'], string> = {
   open: 'No end yet',
 };
 const FEW = 6;
+const LINK = 'text-gray-400 underline decoration-surface-overlay underline-offset-2 hover:text-gray-100';
 
 interface EvidencePanelProps {
   workspace: string;
@@ -39,6 +41,7 @@ export function EvidencePanel({ workspace, chat, version }: EvidencePanelProps) 
   const [held, setHeld] = useState<{ of: string; evidence: Evidence } | null>(null);
   const [problem, setProblem] = useState('');
   const [again, setAgain] = useState(0);
+  const [logged, setLogged] = useState<Logged | null>(null);
   const of = `${workspace}/${chat}`;
   useEffect(() => {
     if (chat === null) return;
@@ -51,7 +54,7 @@ export function EvidencePanel({ workspace, chat, version }: EvidencePanelProps) 
   const look = useCallback(() => setAgain((count) => count + 1), []);
   const evidence = held?.of === of ? held.evidence : null;
 
-  if (!evidence) return <p className="p-8 text-center text-sm text-gray-500">{chat === null ? 'Open a chat to check its record.' : problem || 'Checking the record'}</p>;
+  if (!evidence || chat === null) return <p className="p-8 text-center text-sm text-gray-500">{chat === null ? 'Open a chat to check its record.' : problem || 'Checking the record'}</p>;
   const good = evidence.state === 'same' || evidence.state === 'empty';
   const [title, text] = STATES[evidence.state];
   const { logs, gone } = evidence.folder;
@@ -65,13 +68,18 @@ export function EvidencePanel({ workspace, chat, version }: EvidencePanelProps) 
             <p className="mt-1 text-gray-500">{text}</p>
             {evidence.copied > 0 && <p className="mt-1 text-gray-500">What came from the chat it was forked from is checked there.</p>}
           </div>
+          {evidence.runs.length > 0 && (
+            <a href={agentChatApi.logFile(workspace, chat)} download className="flex flex-shrink-0 items-center gap-2 rounded-lg border border-surface-overlay px-3 py-1.5 text-gray-200 hover:bg-surface-elevated">
+              <Download size={14} /> Download the record
+            </a>
+          )}
           <IconButton label="Check again" onClick={look}><RefreshCw size={15} /></IconButton>
         </div>
         {problem && <p role="alert" className="rounded-xl bg-error/10 px-4 py-2.5 text-error">{problem}</p>}
 
         {evidence.runs.length > 0 && (
           <Section title="What the agent did">
-            <Few items={evidence.runs} render={(run) => <Run key={run.run} run={run} />} />
+            <Few items={evidence.runs} render={(run) => <Run key={run.run} run={run} onRead={() => setLogged({ run: run.run, title: run.asked || 'Without a message' })} />} />
           </Section>
         )}
 
@@ -81,7 +89,7 @@ export function EvidencePanel({ workspace, chat, version }: EvidencePanelProps) 
             <div key={index} className="flex gap-3 border-b border-surface-overlay py-2 last:border-0">
               <time className="w-40 flex-shrink-0 text-gray-500">{when(item.at)}</time>
               <p className="min-w-0 flex-1 break-words text-gray-300">
-                {name(item.by)} <span className={item.yes ? 'text-success' : 'text-warning'}>{item.yes ? 'allowed' : 'declined'}</span> {toolName(item.what)}
+                {who(item.by)} <span className={item.yes ? 'text-success' : 'text-warning'}>{item.yes ? 'allowed' : 'declined'}</span> {toolName(item.what)}
                 {item.about && <span className="text-gray-500">: {item.about}</span>}
                 {!item.person && item.by !== 'session' && <span className="text-gray-500"> (a rule, not a person)</span>}
                 {!item.signed && <span className="text-error"> The signature does not hold.</span>}
@@ -94,7 +102,7 @@ export function EvidencePanel({ workspace, chat, version }: EvidencePanelProps) 
           {!bad && <p className="text-gray-300">Nothing is missing, and no line was changed.</p>}
           {logs.map((log) => (
             <div key={log.name}>
-              <p className="text-gray-400">{log.name.replace(/^./, (letter) => letter.toUpperCase())}: {log.records} {log.records === 1 ? 'line' : 'lines'}{log.older > 0 && `, ${log.older} of them from before lines were signed`}</p>
+              <p className="text-gray-400">{log.name.replace(/^./, (letter) => letter.toUpperCase())}: {log.records} {log.records === 1 ? 'line' : 'lines'}{log.older > 0 && `, ${log.older} of them from before lines were signed`}. <button onClick={() => setLogged({ log: log.id, title: log.name.replace(/^./, (letter) => letter.toUpperCase()) })} className={LINK}>Read</button></p>
               {log.problems.map((item) => <p key={item} className="mt-1 text-error">{item}.</p>)}
             </div>
           ))}
@@ -108,12 +116,10 @@ export function EvidencePanel({ workspace, chat, version }: EvidencePanelProps) 
           {evidence.assurance.store && <p className="text-gray-500">The key that signs, and the copies that are compared, are {evidence.assurance.level === 'local' ? 'on this computer, outside the project' : 'outside this computer'}.</p>}
         </Section>
       </div>
+      {logged && <LogDrawer workspace={workspace} chat={chat} logged={logged} onClose={() => setLogged(null)} />}
     </div>
   );
 }
-
-const NAMES: Record<string, string> = { 'the person at the page': 'You', session: 'Your answer for the whole chat' };
-const name = (by: string) => NAMES[by] ?? by.replace(/^./, (letter) => letter.toUpperCase());
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -134,13 +140,14 @@ function Few<T>({ items, render }: { items: T[]; render: (item: T, index: number
   );
 }
 
-function Run({ run }: { run: EvidenceRun }) {
+function Run({ run, onRead }: { run: EvidenceRun; onRead: () => void }) {
   const bad = run.state !== 'same' && run.state !== 'open';
   return (
     <div className="border-b border-surface-overlay py-2 last:border-0">
       <div className="flex gap-3">
         <time className="w-40 flex-shrink-0 text-gray-500">{run.at ? when(run.at) : 'unknown'}</time>
         <p className="min-w-0 flex-1 truncate text-gray-300" title={run.asked}>{run.asked || 'Without a message'}</p>
+        {run.state !== 'missing' && <button onClick={onRead} className={clsx('flex-shrink-0', LINK)}>Read the log</button>}
         <span className="flex-shrink-0 text-gray-500">{run.steps} {run.steps === 1 ? 'step' : 'steps'}</span>
         <span className={clsx('w-28 flex-shrink-0 text-right', bad ? 'text-error' : run.state === 'same' ? 'text-success' : 'text-gray-500')}>{RUNS[run.state]}</span>
       </div>

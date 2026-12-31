@@ -102,6 +102,38 @@ export function agentChatRouter(engine = new AgentChatEngine()): Router {
     await pass(res, 'GET', `/evidence?${asked}`);
   }));
 
+  // GET /api/agent-chat/log[/request|/folder]?workspace=&chat=&run=&turn=&name= — what the signed record holds.
+  router.get(['/log', '/log/:part(request|folder)'], handled(async (req, res) => {
+    const asked = new URLSearchParams({ project: madeWorkspaceDir(req.query.workspace) });
+    for (const key of ['chat', 'run', 'turn', 'name']) {
+      if (typeof req.query[key] === 'string') asked.set(key, req.query[key]);
+    }
+    await pass(res, 'GET', `/log${req.params.part ? `/${req.params.part}` : ''}?${asked}`);
+  }));
+
+  // GET /api/agent-chat/log/download?workspace=&chat= — all of it as a zip file.
+  router.get('/log/download', handled(async (req, res) => {
+    const file = path.join(os.tmpdir(), `nailong-log-${randomUUID()}.zip`);
+    const { url, token } = await engine.address();
+    const chat = String(req.query.chat ?? '');
+    try {
+      const made = await fetch(`${url}/log/pack`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project: madeWorkspaceDir(req.query.workspace), chat, file }),
+      });
+      if (!made.ok) {
+        res.status(made.status).json(await made.json());
+        return;
+      }
+      await new Promise<void>((done, failed) => {
+        res.download(file, `record-${chat.slice(0, 8)}.zip`, (err) => (err ? failed(err) : done()));
+      });
+    } finally {
+      fs.rmSync(file, { force: true });
+    }
+  }));
+
   // GET /api/agent-chat/why?workspace=&report=&number= — why a number failed, as far as it is known.
   router.get('/why', handled(async (req, res) => {
     const asked = new URLSearchParams({

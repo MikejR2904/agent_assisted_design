@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -75,8 +76,14 @@ export function Drawer({ title, width, onClose, children }: {
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  // On the window, because nothing in the page has to be focused.
+  useEffect(() => {
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [onClose]);
   return (
-    <div className="fixed inset-0 z-40 flex" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+    <div className="fixed inset-0 z-40 flex">
       <div className="flex-1 bg-black/30" onClick={onClose} />
       <div role="dialog" aria-label={title} className="flex max-w-full flex-col border-l border-surface-overlay bg-surface shadow-2xl" style={{ width }}>
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
