@@ -18,11 +18,13 @@ from tools.flow_lessons.lessons import Lessons
 from .copies import CHATS, root_of
 from .events import read_events
 from .record import Record, Records, Run, asked_apart, records_of
+from .versions import log_of
 
 LOGS = {
     "gates": "the log of the gates",
     "lessons": "the log of lessons",
     "causes": "the log of causes",
+    "extensions": "the log of tools, hooks and servers",
 }
 OF_THE_FLOW = [
     "A file that a person saved in the editor, or that another program changed. It is noted, and "
@@ -240,11 +242,12 @@ def _at_the_gates(project: Path) -> list[dict[str, Any]]:
 def _of_folder(project: Path, record: Record | None) -> dict[str, Any]:
     """Whether the logs of the flow say what was signed, and whether runs are missing."""
 
-    if not (project / "specifications").is_dir():
-        return {"logs": [], "gone": record.gone() if record else []}
-    gates = open_gates(project)
     signed = record.flow() if record else []
-    logs = [("gates", gates.log), ("lessons", Lessons(gates).log), ("causes", Causes(gates).log)]
+    logs = [("extensions", log_of(project))]
+    if (project / "specifications").is_dir():
+        gates = open_gates(project)
+        logs += [("gates", gates.log), ("lessons", Lessons(gates).log)]
+        logs += [("causes", Causes(gates).log)]
     return {
         "logs": [_log(name, log, signed, record) for name, log in logs if log.exists()],
         "gone": record.gone() if record else [],

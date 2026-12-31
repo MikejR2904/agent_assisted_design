@@ -77,6 +77,12 @@ export function agentChatRouter(engine = new AgentChatEngine()): Router {
     await pass(res, 'GET', `/gates?project=${project}`);
   }));
 
+  // GET /api/agent-chat/map?workspace= — the design as its specification describes it.
+  router.get('/map', handled(async (req, res) => {
+    const project = encodeURIComponent(madeWorkspaceDir(req.query.workspace));
+    await pass(res, 'GET', `/map?project=${project}`);
+  }));
+
   // POST /api/agent-chat/gates/decide or /key { workspace, … } — a person signs, or gets a key to.
   router.post('/gates/:what(decide|key)', handled(async (req, res) => {
     const { workspace, ...given } = req.body as Record<string, unknown>;

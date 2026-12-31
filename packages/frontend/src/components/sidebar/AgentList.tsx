@@ -38,26 +38,25 @@ export function AgentList({ onManageClick }: AgentListProps) {
       {/* Section header */}
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-surface-overlay">
         <div className="flex items-center gap-1.5 text-xs text-gray-500">
-          <Brain size={12} className="text-accent" />
           Agents
           {activeAgents.length > 0 && (
-            <span className="ml-1 px-1.5 py-0 rounded-full bg-accent/20 text-accent text-[11px] font-bold">
+            <span className="ml-1 px-1.5 py-0 rounded-full bg-surface-elevated text-gray-300 text-xs">
               {activeAgents.length}
             </span>
           )}
         </div>
         <button
           onClick={onManageClick}
-          className="text-[11px] text-gray-600 hover:text-accent transition-colors"
+          className="text-xs text-gray-600 hover:text-accent transition-colors"
         >
-          Manage →
+          Manage
         </button>
       </div>
 
       {/* Agent rows */}
       <div className="py-1">
         {agents.length === 0 ? (
-          <p className="text-[11px] text-gray-600 px-3 py-2">No agents configured</p>
+          <p className="text-xs text-gray-600 px-3 py-2">No agents configured</p>
         ) : (
           agents.map((agent) => {
             const status = STATUS_CONFIG[agent.status];
@@ -72,7 +71,7 @@ export function AgentList({ onManageClick }: AgentListProps) {
                 {/* Name + role */}
                 <div className="flex-1 min-w-0">
                   <p className="text-xs text-gray-300 truncate">{agent.name}</p>
-                  <p className="text-[11px] text-gray-600 truncate">{agent.roleDescription}</p>
+                  <p className="text-xs text-gray-600 truncate">{agent.roleDescription}</p>
                 </div>
 
                 {/* Permission icon */}

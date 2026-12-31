@@ -7,6 +7,7 @@ documents:
   - {id: functional-requirements, title: Functional requirements, format: yaml, path: functional/requirements.yaml, category: functional}
   - {id: architectural-requirements, title: Architectural requirements, format: yaml, path: architectural/requirements.yaml, category: architectural}
   - {id: block-diagram, title: Block diagram, format: mermaid, path: architectural/block-diagram.mmd, category: architectural}
+  - {id: components, title: What each block is for, format: yaml, path: architectural/components.yaml, category: architectural}
   - {id: capacity, title: Capacity and bandwidth for each block shape, format: csv, path: architectural/capacity.csv, category: architectural}
   - {id: architectural-notes, title: Why the architecture is as it is, format: md, path: architectural/notes.md, category: architectural}
   - {id: interface-requirements, title: Interface requirements, format: yaml, path: interface/requirements.yaml, category: interface}

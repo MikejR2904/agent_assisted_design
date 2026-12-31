@@ -135,7 +135,7 @@ export function Composer({ chat, state, text, onText, onSend, onStop, onSettings
   return (
     <div className="relative">
       {found.length > 0 && (
-        <ul role="listbox" aria-label="Suggestions" className="absolute bottom-full left-0 right-0 z-20 mb-1.5 max-h-64 overflow-y-auto rounded-xl border border-surface-overlay bg-surface-card p-1.5 shadow-xl">
+        <ul role="listbox" aria-label="Suggestions" className="absolute bottom-full left-0 right-0 z-20 mb-1.5 max-h-64 overflow-y-auto rounded-xl border border-surface-overlay bg-surface-card p-1.5 shadow-float">
           {found.map((item, index) => (
             <li
               key={item.value}
@@ -155,7 +155,7 @@ export function Composer({ chat, state, text, onText, onSend, onStop, onSettings
       <AttachmentBar attachments={attached} onRemove={(id) => setAttached((prev) => prev.filter((a) => a.id !== id))} />
       <div
         onClick={(e) => { if (e.target instanceof HTMLDivElement) box.current?.focus(); }}
-        className="cursor-text rounded-2xl border border-surface-overlay bg-surface-card shadow-card focus-within:border-gray-700"
+        className="cursor-text rounded-2xl border border-surface-overlay bg-surface-card focus-within:border-gray-700"
       >
         <textarea
           ref={box}

@@ -122,7 +122,7 @@ function Shown({ waves }: { waves: Waves }) {
               {ticks.map((time) => (
                 <g key={time} className="text-gray-500">
                   <line x1={at(time)} x2={at(time)} y1={ROW - 6} y2="100%" className="stroke-surface-overlay" />
-                  <text x={at(time) + 3} y={ROW - 12} className="fill-current text-[11px]">{time.toLocaleString()}</text>
+                  <text x={at(time) + 3} y={ROW - 12} className="fill-current text-xs">{time.toLocaleString()}</text>
                 </g>
               ))}
               {rows.map((signal, index) => (
@@ -184,7 +184,7 @@ function Track({ signal, from, to, width, radix }: { signal: Signal; from: numbe
           <g key={index}>
             <rect x={piece.x1} y={TOP} width={Math.max(size - 1, 0.5)} height={LOW - TOP} rx={3} className={clsx('stroke-sky-300', unknown ? 'fill-error/20' : 'fill-sky-300/10')} strokeWidth={0.8} />
             {fits > 0 && (
-              <text x={piece.x1 + 4} y={LOW - 5} className="fill-gray-200 font-mono text-[11px]">
+              <text x={piece.x1 + 4} y={LOW - 5} className="fill-gray-200 font-mono text-xs">
                 {text.length <= fits ? text : fits > 1 ? `${text.slice(0, fits - 1)}…` : ''}
               </text>
             )}

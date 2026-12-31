@@ -1,4 +1,4 @@
-import type { ChatState, Choice, Evidence, FileChange, Forks, Found, GateBoard, GateDecision, KeepPlan, LessonText, LogEvent, OpenChat, RunLog, Trace, Why } from './types';
+import type { ChatState, Choice, DesignMap, Evidence, FileChange, Forks, Found, GateBoard, GateDecision, KeepPlan, LessonText, LogEvent, OpenChat, RunLog, Trace, Why } from './types';
 
 // A stream of events has to come straight from the backend: the page server would hold it back.
 export const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
@@ -57,6 +57,8 @@ export const agentChatApi = {
 
   gates: (workspace: string): Promise<GateBoard> =>
     askEngine('GET', `/gates?workspace=${encodeURIComponent(workspace)}`),
+  map: (workspace: string): Promise<DesignMap | { here: false }> =>
+    askEngine('GET', `/map?workspace=${encodeURIComponent(workspace)}`),
   decideGate: (workspace: string, decision: GateDecision): Promise<GateBoard> =>
     askEngine('POST', '/gates/decide', { workspace, ...decision }),
   gateKey: (workspace: string, role: string, passphrase: string): Promise<GateBoard> =>

@@ -26,11 +26,17 @@ from .copies import CHATS, root_of
 from .events import read_events
 from .evidence import evidence, turns_of
 from .record import WRITES, Call, Record, Run, records_of
+from .versions import LOG
 
 LONGEST = 20_000
 LONGEST_EVENT = 4_000
 HASHES = {"hash", "previous_hash"}
-FLOW = {"gates": "log", "lessons": "lessons", "causes": "causes"}
+FLOW = {
+    "gates": ".gates/log.jsonl",
+    "lessons": ".gates/lessons.jsonl",
+    "causes": ".gates/causes.jsonl",
+    "extensions": LOG.as_posix(),
+}
 ABOUT = """# The record of a chat
 
 Made by Nailong on {at}.
@@ -82,7 +88,7 @@ def folder_log(project: Path, name: str) -> dict[str, Any]:
 
     if name not in FLOW:
         raise ValueError(f"there is no log {name!r}, only {', '.join(FLOW)}")
-    lines = ChainedLog(project / f".gates/{FLOW[name]}.jsonl", f"The log of {name}").read()
+    lines = ChainedLog(project / FLOW[name], f"The log of {name}").read()
     return {
         "events": [
             _short(
@@ -314,8 +320,8 @@ def pack_log(project: Path, chat: str, file: Path) -> None:
         plain = project / CHATS / f"{chat}.jsonl"
         if plain.is_file():
             packed.write(plain, "chat.jsonl")
-        for name, stem in FLOW.items():
-            path = project / f".gates/{stem}.jsonl"
+        for name, place in FLOW.items():
+            path = project / place
             if path.is_file():
                 packed.write(path, f"flow/{name}.jsonl")
         for number, (record, run) in enumerate(runs, 1):

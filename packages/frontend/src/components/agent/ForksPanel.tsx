@@ -125,7 +125,7 @@ function Comparison({ folders, nameOf, onNumber }: {
           <button onClick={() => setAll(!all)} className={QUIET}>{all ? 'Only what differs' : 'Every number'}</button>
         )}
       </div>
-      <div className="mt-3 overflow-x-auto rounded-xl border border-surface-overlay bg-surface-card">
+      <div className="mt-3 overflow-x-auto border-y border-surface-overlay">
         <table className="w-full">
           <thead>
             <tr>
@@ -180,7 +180,7 @@ function Choice({ folder, name, state }: { folder: ForkFolder; name: string; sta
   const look = () => void state.look((workspace) => agentChatApi.planKeep(workspace, copy)).then((found) => setPlan(found ?? null));
   const changed = folder.changed ?? [];
   return (
-    <section className="rounded-xl border border-surface-overlay bg-surface-card px-4 py-3">
+    <section className="border-t border-surface-overlay py-3">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-[14rem] flex-1">
           <h3 className="text-gray-100">{name}</h3>

@@ -3,6 +3,7 @@
 import { X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { IconButton } from '@/components/shell/Shell';
+import { ExtensionSettings } from './ExtensionSettings';
 import { GeneralSettings } from './GeneralSettings';
 import { GitSettings } from './GitSettings';
 import { HelperSettings } from './HelperSettings';
@@ -17,6 +18,7 @@ const SECTIONS = {
   general: 'General',
   models: 'Models',
   agents: 'Agents',
+  extensions: 'Extensions',
   permissions: 'Permissions',
   memory: 'Memory',
   learning: 'Learning',
@@ -34,10 +36,12 @@ interface SettingsPageProps {
   onClassicAgents: () => void;
   onClassicProviders: () => void;
   onOpenChat: (id: string, title: string) => void;
+  /** Put words into the message field of the chat, for the person to send. */
+  onAsk: (text: string) => void;
 }
 
 /** Everything that can be set, in one place, over the rest of the page. */
-export function SettingsPage({ section, workspace, onSection, onClose, onClassicAgents, onClassicProviders, onOpenChat }: SettingsPageProps) {
+export function SettingsPage({ section, workspace, onSection, onClose, onClassicAgents, onClassicProviders, onOpenChat, onAsk }: SettingsPageProps) {
   return (
     <div role="dialog" aria-label="Settings" className="flex h-full min-w-0 flex-1 flex-col bg-surface sm:flex-row" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
       <nav aria-label="Settings" className="flex flex-shrink-0 gap-1 overflow-x-auto p-3 sm:w-44 sm:flex-col sm:pt-14">
@@ -58,6 +62,7 @@ export function SettingsPage({ section, workspace, onSection, onClose, onClassic
           {section === 'general' && <GeneralSettings onClassicAgents={onClassicAgents} onClassicProviders={onClassicProviders} />}
           {section === 'models' && <ModelSettings workspace={workspace} />}
           {section === 'agents' && <HelperSettings workspace={workspace} />}
+          {section === 'extensions' && <ExtensionSettings workspace={workspace} onAsk={onAsk} onSection={onSection} />}
           {section === 'permissions' && <WorkSettings workspace={workspace} />}
           {section === 'memory' && <MemorySettings workspace={workspace} />}
           {section === 'learning' && <LearningSettings workspace={workspace} />}

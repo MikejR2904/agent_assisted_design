@@ -48,7 +48,7 @@ const SELECTABLE_TYPES: ProviderType[] = ['openai-compatible', 'anthropic', 'gem
 
 const COST_TIER_META: Record<CostTier, { label: string; classes: string }> = {
   free: { label: 'Free', classes: 'bg-success/15 text-success border-success/30' },
-  low: { label: 'Low', classes: 'bg-accent/15 text-accent border-accent/30' },
+  low: { label: 'Low', classes: 'bg-surface-elevated text-gray-300 border-surface-overlay' },
   medium: { label: 'Medium', classes: 'bg-warning/15 text-warning border-warning/30' },
   high: { label: 'High', classes: 'bg-error/15 text-error border-error/30' },
   premium: { label: 'Premium', classes: 'bg-error/15 text-error border-error/30' },
@@ -232,7 +232,7 @@ export function ProviderManager() {
         </div>
         <button
           onClick={openCreate}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-accent/20 hover:bg-accent/30 text-accent border border-accent/30 rounded text-xs font-medium transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-gray-200 border border-surface-overlay hover:bg-surface-elevated rounded text-xs font-medium transition-colors"
         >
           <Plus size={12} />
           Add Provider
@@ -253,7 +253,7 @@ export function ProviderManager() {
         ) : (
           <table className="w-full text-xs border-collapse">
             <thead className="sticky top-0 bg-surface-overlay">
-              <tr className="text-gray-500 text-[11px]">
+              <tr className="text-gray-500 text-xs">
                 <th className="text-left px-4 py-2">Provider</th>
                 <th className="text-left px-4 py-2">Type</th>
                 <th className="text-left px-4 py-2">Cost Tier</th>
@@ -275,16 +275,16 @@ export function ProviderManager() {
                       <p className="text-gray-200 font-medium flex items-center gap-1.5">
                         {row.name}
                         {isDefault && (
-                          <span className="text-[11px] px-1.5 py-0.5 rounded border border-surface-overlay text-gray-500">
+                          <span className="text-xs px-1.5 py-0.5 rounded border border-surface-overlay text-gray-500">
                             Built-in
                           </span>
                         )}
                       </p>
-                      <p className="text-gray-600 text-[11px]">{row.id}</p>
+                      <p className="text-gray-600 text-xs">{row.id}</p>
                     </td>
                     <td className="px-4 py-2.5 text-gray-400">{row.type}</td>
                     <td className="px-4 py-2.5">
-                      <span className={clsx('w-fit px-2 py-0.5 rounded border text-[11px]', COST_TIER_META[row.costTier].classes)}>
+                      <span className={clsx('w-fit px-2 py-0.5 rounded border text-xs', COST_TIER_META[row.costTier].classes)}>
                         {COST_TIER_META[row.costTier].label}
                       </span>
                     </td>
@@ -325,13 +325,13 @@ export function ProviderManager() {
                             <div className="flex items-center gap-1">
                               <button
                                 onClick={() => handleDelete(row.id)}
-                                className="text-error hover:text-error/80 text-[11px] font-medium"
+                                className="text-error hover:text-error/80 text-xs font-medium"
                               >
                                 Confirm
                               </button>
                               <button
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="text-gray-500 hover:text-gray-100 text-[11px]"
+                                className="text-gray-500 hover:text-gray-100 text-xs"
                               >
                                 Cancel
                               </button>
@@ -358,8 +358,8 @@ export function ProviderManager() {
 
       {/* Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-          <div className="bg-surface-raised border border-surface-overlay rounded-xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+          <div className="bg-surface-raised border border-surface-overlay rounded-xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-float">
             <div className="flex items-center justify-between px-6 py-4 border-b border-surface-overlay sticky top-0 bg-surface-raised">
               <div className="flex items-center gap-2">
                 <Plug size={15} className="text-accent" />

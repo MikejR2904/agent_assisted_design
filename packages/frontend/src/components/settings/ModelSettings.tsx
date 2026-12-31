@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/hooks/useSettings';
 import { priceOf, settingsApi, splitModel, type AgentSettings, type Offer, type Preset, type Service } from '@/lib/agentChat/settings';
-import { CARD, FIELD, Group, MAIN, Page, PLAIN, QUIET, Row } from './controls';
+import { CARD, FIELD, FORM, Group, MAIN, Page, PLAIN, QUIET, Row } from './controls';
 import { ModelChoice } from './ModelChoice';
 
 const KEYS: Record<Service['key'], string> = {
@@ -185,7 +185,7 @@ function ServiceForm({ presets, onSave, onCancel }: { presets: Preset[]; onSave:
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); void onSave({ name, provider: chosen.provider, base_url: address, allow_insecure_http: open }); }}
-      className={`space-y-3 ${CARD}`}
+      className={`space-y-3 ${FORM}`}
     >
       <p className="text-gray-500">Any server that speaks the OpenAI protocol, such as vLLM on a computer of the lab.</p>
       <div className="flex flex-wrap gap-2">

@@ -22,7 +22,7 @@ export function SideMenu({ condition, onCondition, entries }: SideMenuProps) {
       {open && (
         <>
           <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
-          <div className="absolute bottom-full left-2 right-2 z-30 mb-1 rounded-xl border border-surface-overlay bg-surface-card p-1.5 text-sm shadow-xl">
+          <div className="absolute bottom-full left-2 right-2 z-30 mb-1 rounded-xl border border-surface-overlay bg-surface-card p-1.5 text-sm shadow-float">
             {entries.map((entry) => (
               <button key={entry.label} onClick={run(entry.onClick)} className="block w-full rounded-lg px-2.5 py-1.5 text-left text-gray-300 hover:bg-surface-elevated">
                 {entry.label}

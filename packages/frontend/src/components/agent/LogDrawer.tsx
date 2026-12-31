@@ -79,7 +79,7 @@ function Call({ call }: { call: LogCall }) {
   const about = String(call.arguments.path ?? call.arguments.command ?? '');
   const bad = call.status !== 'succeeded';
   return (
-    <details className="mt-2 rounded-xl border border-surface-overlay bg-surface-card px-4 py-2.5">
+    <details className="mt-2 border-t border-surface-overlay py-2.5">
       <summary className="cursor-pointer text-gray-200">
         {toolName(call.tool)} {about && <span className="break-all font-mono text-xs text-gray-400">{about}</span>}
         <span className={clsx('ml-2', bad ? 'text-error' : 'text-gray-500')}>{[call.status, seconds(call.ms)].filter(Boolean).join(', ')}</span>

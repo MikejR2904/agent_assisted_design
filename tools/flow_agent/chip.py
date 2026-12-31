@@ -24,15 +24,14 @@ from tools.flow_tools.work import TOOLS, chip_tools
 from tools.spec_studio.behaviours import Behaviours
 from tools.spec_studio.studio import Studio
 
+from .fence import MADE_BY_THE_FLOW, OPENED_BY, Fence, folder_of
 from .timeline import touched
 
 SKILLS = Path(__file__).parents[2] / "skills"
-OPENED_BY = {"rtl": "write_rtl", "tb": "write_testbench", "constraints": "write_constraints"}
 OWN_TOOLS = {
     "specifications": "write_specification or change_specification",
     "model": "write_model or change_model",
 }
-MADE_BY_TOOLS = {"reports", "netlist", "layout", ".gates"}
 WRITERS = {"write_specification", "change_specification", "write_model", "change_model"}
 RUNNERS = {"check_specification", "run_model", *TOOLS}
 
@@ -49,6 +48,8 @@ and, for most of them, a person has signed. You cannot sign. The state when this
 - run_lint and run_elaboration check rtl/, and run_simulation runs the tests of tb/tests.yaml. When
   a tool is not installed here, they make a job for another computer instead of a report.
 - A choice the person has not made is an open decision with a default. Never call it settled.
+- A tool that a person added, or one of an MCP server, writes only to the folders it names, and
+  only when their gate is open. Anything else it changes there is put back.
 - reports/, netlist/ and layout/ are written by the tools of the flow and never by hand. Say it
   plainly when a tool is not installed. Never give a number that no tool reported."""
 
@@ -58,7 +59,7 @@ def add_skills(parts: Parts, folder: Path = SKILLS) -> None:
 
     known = {item.name for item in parts.skills}
     for skill in read_skills(folder):
-        if skill.name not in known:
+        if skill.name not in known and skill.name not in parts.config.skills_off:
             draft = skill.status != "approved"
             parts.skills.append(dataclasses.replace(skill.definition, manual_only=draft))
 
@@ -75,7 +76,7 @@ def follow_the_flow(
 
     gates = open_gates(project, step=step, sign=signing(project))
     lessons = Lessons(gates)
-    guard = Guard(gates, parts)
+    guard = Guard(gates, parts, project)
     made = [_asking(item) for item in Studio(project, gates, may_run).tools()]
     made += chip_tools(
         gates, may_simulate, lambda name: step(ToolEvent(name, {}, 0)) if step else {}
@@ -84,6 +85,7 @@ def follow_the_flow(
     if parts.custom_tools is not None:
         parts.custom_tools.tools.extend(found)
         parts.custom_tools.sources.update({item.name: "chip flow" for item in found})
+    parts.around_tools = guard.around
     parts.hooks_before.append(guard.before)
     parts.hooks_after.append(guard.after)
     verdicts = gates.verdicts()
@@ -95,19 +97,37 @@ def follow_the_flow(
 
 
 class Guard:
-    def __init__(self, gates: Gates, parts: Parts) -> None:
+    def __init__(self, gates: Gates, parts: Parts, project: Path) -> None:
         self._gates = gates
+        self._parts = parts
         self._checkpoints = parts.checkpoints
+        self._fence = Fence(project, self._writes_of, self._refused)
+
+    def around(self, item: Any) -> Any:
+        return (
+            self._fence.around(item)
+            if not hasattr(item, "name") or self._is_added(item.name)
+            else item
+        )
 
     def before(self, event: ToolEvent) -> str | None:
+        if self._is_added(event.tool):
+            if refused := self._fence.shut(event.tool):
+                return refused
+            self._checkpoints.before_tool(ToolEvent("run_command", {}, 0))
+            return None
+        if event.tool in RUNNERS or event.tool.startswith("chip_"):
+            self._fence.others_write(MADE_BY_THE_FLOW)
         if event.tool in WRITERS | RUNNERS or self._is_of_the_flow(event.tool):
             if refused := self._gates.before_tool(event):
                 return refused
             self._keep_for_undo(event)
+            self._fence.others_write(folder_of(path) for path in touched(event))
             return None
         for path in touched(event):
-            if refused := self._about(path, event):
+            if refused := self._about(path):
                 return refused
+        self._fence.others_write(folder_of(path) for path in touched(event))
         return None
 
     def after(self, event: ToolEvent) -> None:
@@ -119,13 +139,29 @@ class Guard:
 
         return self._gates.flow.gate_for(name) not in {None, "unknown"} or name in RUNNERS
 
-    def _about(self, path: str, event: ToolEvent) -> str | None:
-        folder = next((part for part in Path(path).parts if part not in {".", "/"}), "").lower()
+    def _is_added(self, name: str) -> bool:
+        """Whether a person added the tool, or an MCP server gave it."""
+
+        return is_added(self._parts, name)
+
+    def _writes_of(self, name: str) -> tuple[str, ...] | None:
+        if name.startswith("mcp__"):
+            server = name.removeprefix("mcp__").partition("__")[0]
+            named = self._parts.config.mcp_servers.get(server, {}).get("writes")
+            return None if named is None else tuple(named)
+        custom = self._parts.custom_tools
+        return None if custom is None else custom.writes.get(name)
+
+    def _refused(self, tool: str, folder: str) -> str | None:
+        return self._gates.before_tool(ToolEvent(tool, {"path": folder}, 0))
+
+    def _about(self, path: str) -> str | None:
+        folder = folder_of(path)
         if ".." in Path(path).parts or Path(path).is_absolute():
             return f"{path}: give the path inside the project, without .. in it"
         if folder in OWN_TOOLS:
             return f"{path}: change {folder}/ with {OWN_TOOLS[folder]}"
-        if folder in MADE_BY_TOOLS:
+        if folder in MADE_BY_THE_FLOW:
             return f"{path}: {folder}/ is written by the tools of the flow and not by hand"
         if folder in OPENED_BY:
             return self._gates.before_tool(ToolEvent(OPENED_BY[folder], {"path": path}, 0))
@@ -136,6 +172,14 @@ class Guard:
             self._checkpoints.before_tool(ToolEvent("write_file", {"path": path}, 0))
         if event.tool in RUNNERS:
             self._checkpoints.before_tool(ToolEvent("run_command", {}, 0))
+
+
+def is_added(parts: Parts, name: str) -> bool:
+    if name.startswith("mcp__"):
+        return True
+    custom = parts.custom_tools
+    source = "" if custom is None else custom.sources.get(name, "")
+    return source.startswith(("user: ", "project: "))
 
 
 def _asking(item: Any) -> Any:

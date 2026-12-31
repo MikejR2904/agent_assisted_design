@@ -29,8 +29,10 @@ from .agents import remove as remove_agent
 from .board import board, decide, let_sign
 from .chat import CHATS, NAME, Chat
 from .copies import chat_files, place, remove, root_of, take_back
+from .design_map import design_map
 from .events import read_events
 from .evidence import evidence
+from .extensions import Extensions
 from .forks import forks, keep_fork, look_at
 from .learned import Learned
 from .log import folder_log, log, pack_log, request
@@ -43,6 +45,19 @@ from .usage import usage
 
 LARGEST_REQUEST = 12 * 1024 * 1024
 MOST_FILES = 30
+EXTEND = {
+    "save-tool",
+    "switch-tool",
+    "remove-tool",
+    "save-hook",
+    "remove-hook",
+    "add-server",
+    "change-server",
+    "remove-server",
+    "switch-skill",
+    "add-skill",
+    "add-pack",
+}
 MOST_LOOKED_AT = 50_000
 
 
@@ -217,6 +232,8 @@ def answer(chats: Chats, method: str, path: list[str], given: dict[str, Any]) ->
             return chats.open(*asked).about()
         case "GET", ["gates"]:
             return board(Path(_text(given, "project")))
+        case "GET", ["map"]:
+            return design_map(Path(_text(given, "project")))
         case "POST", ["gates", "decide"]:
             with chats.at_rest(folder := Path(_text(given, "project"))):
                 return decide(folder, given)
@@ -339,6 +356,12 @@ def _of_settings(chats: Chats, method: str, rest: list[str], given: dict[str, An
             return {"models": settings.offers(_text(given, "name"))}
         case "GET", ["agents"]:
             return _helpers(settings, project)
+        case "GET", ["extensions"]:
+            return Extensions(project, settings).shown()
+        case "POST", ["try-tool" | "try-hook" | "try-server" as what]:
+            return getattr(Extensions(project, settings), what.replace("-", "_"))(given)
+        case "POST", [what] if what in EXTEND:
+            getattr(Extensions(project, settings), what.replace("-", "_"))(given)
         case "GET", ["memory"]:
             return learned().memory(settings.instruction_files(project))
         case "GET", ["learning"]:

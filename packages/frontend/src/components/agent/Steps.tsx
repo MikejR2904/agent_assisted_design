@@ -141,7 +141,7 @@ export function AskCard({ item, onAnswer }: {
     );
   }
   return (
-    <div className="my-4 rounded-2xl border border-surface-overlay bg-surface-card p-4 shadow-card" role="group" aria-label="Permission">
+    <div className="my-4 rounded-2xl border border-surface-overlay bg-surface-card p-4" role="group" aria-label="Permission">
       <p className="flex items-center gap-2 text-base text-gray-100">
         <span className="h-2 w-2 flex-shrink-0 rounded-full bg-accent" /> May Nailong {ASKED[ask.tool] ?? `use ${named(ask.tool)}`}?
       </p>
@@ -181,7 +181,7 @@ export function QuestionCard({ item, onReply }: {
   const [text, setText] = useState('');
   const { question, answer } = item;
   return (
-    <div className="my-4 rounded-2xl border border-surface-overlay bg-surface-card p-4 shadow-card" role="group" aria-label="Question">
+    <div className="my-4 rounded-2xl border border-surface-overlay bg-surface-card p-4" role="group" aria-label="Question">
       <p className="flex items-start gap-2 text-base text-gray-100">
         <CircleHelp size={16} className="mt-1 flex-shrink-0 text-accent" />
         <span className="whitespace-pre-wrap">{question.text}</span>

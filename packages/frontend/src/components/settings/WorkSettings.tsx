@@ -26,7 +26,7 @@ export function WorkSettings({ workspace }: { workspace: string }) {
         <>
           <Group title="Limits">
             <Row label="Most steps in one turn"><NumberField label="Most steps in one turn" value={number('max_steps')} min={1} onSave={(value) => save('max_steps', value)} /></Row>
-            <Row label="Most money for one chat, in dollars" about="Counted from when the chat was opened, for models with a known price">
+            <Row label="Most money for one chat, in dollars" about="Counted from when the chat was opened, by what the service charged or else by the price list. A turn that reaches it stops.">
               <NumberField label="Most money for one chat" value={number('max_budget_usd')} min={0.01} step={0.01} empty="no limit" onSave={(value) => save('max_budget_usd', value)} />
             </Row>
           </Group>

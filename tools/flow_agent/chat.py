@@ -39,10 +39,13 @@ from nailong_cli.turns import PromptRefused, run_turn, switch_agent
 
 from tools.flow_gates.signed import signing
 
-from .chip import add_skills, follow_the_flow
+from .chip import add_skills, follow_the_flow, is_added
 from .copies import FILES, make, place, root_of
 from .events import Events, copy_events
+from .extensions import proposing
+from .settings import Settings
 from .timeline import Timeline, difference
+from .versions import Versions
 
 CHATS = Path(".nailong/chats")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,63}")
@@ -346,11 +349,16 @@ class Chat:
             if event["type"] == "todos":
                 parts.todos.items = list(event["items"])
         add_skills(parts)
+        Versions(self.project).in_use(self.name, parts.custom_tools, parts.config)
+        if parts.custom_tools is not None:
+            settings = Settings(self._run_with["home"], self._run_with["environ"])
+            parts.custom_tools.tools.append(proposing(self.project, settings))
         if (self.project / "specifications").is_dir():
             gates = follow_the_flow(
                 parts, self.project, self._may_run, self._may_simulate, self._step
             )
             self._line.watch = gates.files
+            self._line.is_added = lambda name: is_added(parts, name)
 
     def _drive(self, state: ReplState) -> None:
         room = history_room(state.config)

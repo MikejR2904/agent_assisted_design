@@ -6,7 +6,10 @@ export const FIELD = 'rounded-lg border border-surface-overlay bg-surface-card p
 export const PLAIN = 'rounded-lg border border-surface-overlay bg-surface-card px-3.5 py-1.5 text-sm text-gray-200 hover:bg-surface-elevated disabled:opacity-50';
 export const MAIN = 'rounded-lg bg-accent px-3.5 py-1.5 text-sm text-on-accent hover:bg-accent-hover disabled:opacity-50';
 export const QUIET = 'text-sm text-gray-500 hover:text-gray-100 disabled:opacity-50';
-export const CARD = 'rounded-xl border border-surface-overlay bg-surface-card px-4 py-3 text-sm';
+/** One thing in a list. */
+export const CARD = 'border-t border-surface-overlay pt-3 text-sm';
+/** A form that was opened to add something. */
+export const FORM = 'rounded-xl bg-surface-raised p-4 text-sm';
 
 /** One page of the settings: what it is about, what went wrong, and what is in it. */
 export function Page({ title, about, problem = '', loading = false, children }: {
@@ -21,7 +24,7 @@ export function Page({ title, about, problem = '', loading = false, children }: 
       <h1 className="font-serif text-2xl text-gray-100">{title}</h1>
       <p className="mt-1 text-sm text-gray-500">{about}</p>
       {problem && <p role="alert" className="mt-4 whitespace-pre-wrap break-words rounded-xl bg-error/10 px-4 py-2.5 text-sm text-error">{problem}</p>}
-      {loading && !problem ? <p className="mt-6 text-sm text-gray-500">Looking</p> : <div className="mt-6 space-y-8">{children}</div>}
+      {loading && !problem ? <p className="mt-6 text-sm text-gray-500">Looking</p> : <div className="mt-8 space-y-10">{children}</div>}
     </>
   );
 }
@@ -30,7 +33,7 @@ export function Group({ title, about, action, children }: { title: string; about
   return (
     <section>
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-base text-gray-100">{title}</h2>
+        <h2 className="text-base font-semibold text-gray-100">{title}</h2>
         {action}
       </div>
       {about && <p className="mt-0.5 text-sm text-gray-500">{about}</p>}
@@ -61,7 +64,7 @@ export function Switch({ label, about, on, onChange }: { label: string; about?: 
         onClick={() => onChange(!on)}
         className={`relative h-5 w-9 flex-shrink-0 rounded-full transition-colors ${on ? 'bg-accent' : 'bg-surface-overlay'}`}
       >
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
       </button>
     </Row>
   );

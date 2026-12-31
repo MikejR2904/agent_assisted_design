@@ -41,8 +41,8 @@ export function ChatSearch({ workspaces, nameOf, onOpen, onClose }: {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-[12vh]" onClick={onClose}>
-      <div role="dialog" aria-label="Search all chats" className="w-full max-w-2xl overflow-hidden rounded-xl border border-surface-overlay bg-surface-card shadow-2xl" onClick={(e) => e.stopPropagation()} onKeyDown={onKey}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-4 pt-[12vh]" onClick={onClose}>
+      <div role="dialog" aria-label="Search all chats" className="w-full max-w-2xl overflow-hidden rounded-xl border border-surface-overlay bg-surface-card shadow-float" onClick={(e) => e.stopPropagation()} onKeyDown={onKey}>
         <div className="flex items-center gap-3 border-b border-surface-overlay px-4 py-3">
           <Search size={16} className="flex-shrink-0 text-gray-500" />
           <input autoFocus value={asked} onChange={(e) => setAsked(e.target.value)} aria-label="Search all chats" placeholder="Search what was said in every chat" className="flex-1 bg-transparent text-base text-gray-100 placeholder:text-gray-600 focus:outline-none" />

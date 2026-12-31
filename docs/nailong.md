@@ -167,6 +167,40 @@ happened at the gates is at the bottom. "Not connected yet" means that the agent
 - `python -m tools.flow_gates` does the same in a terminal.
 - In a folder without `specifications/` the page shows the gates as a plan, and none of them holds.
 
+## Looking at files
+
+The editor shows Markdown, tables (CSV, TSV), diagrams (`.mmd`, and `mermaid` blocks in Markdown), pictures and PDF
+files as they are meant to look. Three buttons above the file choose text, both side by side, or the preview, which
+follows what you type before it is saved. A link in a document opens the file it names. A picture from the web is shown
+as a link, because fetching it would tell its server what you read. Of the diagrams of Mermaid, only flowcharts are
+drawn. Any other is shown as text.
+
+## Map
+
+*Map* draws the design from its specification. Nothing in it is drawn by hand, so it changes with the files.
+
+| View | What | Drawn from |
+| --- | --- | --- |
+| Blocks | How the parts work together. A click shows what a block has to do, the open decisions behind it, its files and its neighbours | every `.mmd` file in the manifest, `architectural/components.yaml` |
+| Chip flow | Which gate opens which tool, and which report which gate needs, with their state now | the gates |
+| Order of work | Which stage waits for which, with its tests and decisions | `verification/order-of-work.csv` |
+| What rests on what | What one requirement, number or decision needs, and all that has to be looked at again when it changes | `depends_on`, `decided_by`, `assumes`, `tests` and the names of numbers |
+
+`components.yaml` gives each block of the diagram its requirements and the patterns of its files. An entry with
+`source: proposed` was not checked by a person yet, and the map says so. The checker of the specification reports a
+block that names a requirement that does not exist. *Order of work* shows the plan: nobody records yet which stage is
+finished.
+
+## How it looks
+
+Rules for anyone who adds a page. They stand in `tailwind.config.js`, `components/shell/Shell.tsx` and `components/settings/controls.tsx`.
+
+- Lists and tables are rows with a thin line between them. A box is for something to fill in or something that floats.
+- Yellow marks where you are and the one main button. It is not a decoration.
+- An icon stands alone as a button, or shows a state. It does not stand in front of a title.
+- No text is smaller than 13 pixels. Titles of pages use the serif letters, titles inside a page are bold.
+- Only what floats over the page has a shadow.
+
 ## Settings
 
 *Menu*, *Settings*. What you change counts from the next message of each chat.
@@ -176,6 +210,7 @@ happened at the gates is at the bottom. "Not connected yet" means that the agent
 | General | Colours, the editor, the agents and keys of the classic chat | this browser |
 | Models | Services with their keys, and which model does the chats, the small tasks and the replacing | `~/.config/nailong/config.toml` |
 | Agents | Agents the chat can hand work to, each with its own model and rights | see below |
+| Extensions | What comes with Nailong, and your own tools, hooks, MCP servers and skills | see *Extensions* |
 | Permissions | Most steps, most money, the web, what is always allowed | `~/.config/nailong/config.toml`, `permissions.toml` |
 | Memory | Rules in every request, findings to accept, notes, wiki, instruction files | `.nailong/` of the folder, pinned rules also in your own |
 | Learning | Lessons to accept or take back, the errors behind them, skills | `.nailong/lessons`, `.gates/lessons.jsonl` |
@@ -194,9 +229,36 @@ happened at the gates is at the bottom. "Not connected yet" means that the agent
 - **Schedules** run only while Nailong runs. A time that was missed is made up for once. Nobody is there to answer, so
   whatever needs you is declined. A run ends at its limit of money or after 30 minutes. A model without a known price
   is held only by the time. The gates count as in every chat.
+- **The most money for a chat** counts what the service says it charged, and the price list where it says nothing. A
+  turn that reaches it stops after that model call, which is still paid for.
 - **Suggesting code while you type** is off until you switch it on, because it asks a model at every pause.
 - A folder can have settings of its own in `.nailong/config.toml`. They come first, and *Models* says so. They cannot
   send your key to another address unless you trust the folder with `nailong --trust-project`.
+
+## Extensions
+
+*Settings*, *Extensions* shows what comes with Nailong and what you added. The gates and the signed record have no
+switch. The files are the ones the `nailong` command uses, so both agree.
+
+| What | How it is added | Kept in |
+| --- | --- | --- |
+| Tool | Write the Python function, or let the agent write it with `propose_tool` | `.nailong/tools`, `~/.config/nailong/tools` |
+| Hook | Choose the moment, the tools, the command, and whether a failure stops the action | `[[hooks]]` in `config.toml` |
+| MCP server | Give the command or the address, start it once, tick the tools it may offer | `~/.config/nailong/mcp.json` |
+| Skill | Write when to use it and its steps | `.nailong/skills` |
+
+- **A tool waits for you.** The page reads the file without running it. *Try it once* runs it in a copy of the folder,
+  in a process of its own and without your keys. Switching on holds for exactly the text you read. When the file
+  changes, it is off again. The agent cannot switch on a tool it wrote.
+- **A tool says where it writes**, with `WRITES = ["docs"]` in its file. A server has the same field on the page.
+  `PROJECT` in the file is the folder of the project.
+- **The gates hold for them.** In a chip project, `rtl/`, `tb/`, `constraints/` and `model/` must be named and open.
+  `specifications/`, `reports/`, `netlist/`, `layout/` and `.gates/` belong to the flow. After each call, a change that
+  was not allowed is put back and the call fails. Files over 32 MB are noticed and cannot be put back.
+- **Each version is on record.** `.nailong/extensions/log.jsonl` says what was switched on or off and what each chat
+  started with. It is signed, *Evidence* checks it, and the download holds it. The code of each version of a tool is in
+  `.nailong/extensions/held`. Values of variables and headers of a server are left out, as they can be keys.
+- A server that does not start is left out of the chat, and the chat says so.
 
 ## Limits
 
@@ -215,6 +277,8 @@ happened at the gates is at the bottom. "Not connected yet" means that the agent
 - A fork with its own files takes as much space as the folder without its git history. What was said before the fork
   is counted once under *Usage*, and only the first chat can put its files back.
 - Going back restores files the agent edited with its tools, not what a command changed.
+- A hook is your own command and is not held by the gates. Neither is what an added tool or a server writes after its
+  call has ended, or outside the project.
 - *Never* for commit and push stops the git command of the agent, not a script that calls git.
 - Tokens are counted only for models with a known price.
 
@@ -232,6 +296,9 @@ happened at the gates is at the bottom. "Not connected yet" means that the agent
 | Why a number failed | `tools/flow_agent/why.py`, `tools/flow_tools/swap.py`, `components/agent/WhyItFailed.tsx` |
 | What was built on a wrong change | `tools/flow_agent/contain.py`, `tools/flow_lessons/causes.py` |
 | Lint, elaboration, simulation and jobs | `tools/flow_tools` |
+| Extensions: the page, trying, the gates around them, the record of versions | `tools/flow_agent/extensions.py`, `try_out.py`, `fence.py`, `versions.py`, `components/settings/ExtensionSettings.tsx` |
+| Map | `tools/flow_agent/design_map.py`, `components/map`, `lib/diagram` |
+| Preview of files | `components/preview`, `lib/preview` |
 | Search and schedules | `tools/flow_agent/search.py`, `schedules.py`, `components/ChatSearch.tsx` |
 | Waves | `packages/frontend/src/lib/wave`, `components/wave` |
 | Settings | `tools/flow_agent/settings.py`, `agents.py`, `learned.py`, `usage.py`, `components/settings` |

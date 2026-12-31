@@ -51,7 +51,7 @@ const ALL_TOOLS: AgentTool[] = [
 
 const COST_TIER_META: Record<CostTier, { label: string; classes: string }> = {
   free: { label: 'Free', classes: 'bg-success/15 text-success border-success/30' },
-  low: { label: 'Low', classes: 'bg-accent/15 text-accent border-accent/30' },
+  low: { label: 'Low', classes: 'bg-surface-elevated text-gray-300 border-surface-overlay' },
   medium: { label: 'Medium', classes: 'bg-warning/15 text-warning border-warning/30' },
   high: { label: 'High', classes: 'bg-error/15 text-error border-error/30' },
   premium: { label: 'Premium', classes: 'bg-error/15 text-error border-error/30' },
@@ -192,13 +192,12 @@ export function AgentManager() {
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-surface-overlay">
         <div className="flex items-center gap-2">
-          <Brain size={15} className="text-accent" />
           <span className="text-sm text-gray-300">Registered agents</span>
           <span className="text-xs text-gray-600">({agents.length})</span>
         </div>
         <button
           onClick={openCreate}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-accent/20 hover:bg-accent/30 text-accent border border-accent/30 rounded text-xs font-medium transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-gray-200 border border-surface-overlay hover:bg-surface-elevated rounded text-xs font-medium transition-colors"
         >
           <Plus size={12} />
           Add Agent
@@ -213,14 +212,13 @@ export function AgentManager() {
           </div>
         ) : agents.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-32 gap-2 opacity-50">
-            <Brain size={24} className="text-gray-600" />
             <p className="text-xs text-gray-500">No agents configured.</p>
             <p className="text-xs text-gray-600">Click "Add Agent" to create one.</p>
           </div>
         ) : (
           <table className="w-full text-xs border-collapse">
             <thead className="sticky top-0 bg-surface-overlay">
-              <tr className="text-gray-500 text-[11px]">
+              <tr className="text-gray-500 text-xs">
                 <th className="text-left px-4 py-2">Name / Role</th>
                 <th className="text-left px-4 py-2">Model</th>
                 <th className="text-left px-4 py-2">API Key</th>
@@ -241,9 +239,9 @@ export function AgentManager() {
                   >
                     <td className="px-4 py-2.5">
                       <p className="text-gray-200 font-medium">{agent.name}</p>
-                      <p className="text-gray-500 text-[11px] truncate max-w-[160px]">{agent.roleDescription}</p>
+                      <p className="text-gray-500 text-xs truncate max-w-[160px]">{agent.roleDescription}</p>
                     </td>
-                    <td className="px-4 py-2.5 text-gray-400 text-[11px] max-w-[120px] truncate" title={agent.baseModel}>
+                    <td className="px-4 py-2.5 text-gray-400 text-xs max-w-[120px] truncate" title={agent.baseModel}>
                       {findModel(agent.baseModel)?.providerName
                         ? `${findModel(agent.baseModel)!.providerName}: ${agent.baseModel}`
                         : agent.baseModel}
@@ -260,7 +258,7 @@ export function AgentManager() {
                       )}
                     </td>
                     <td className="px-4 py-2.5">
-                      <span className={clsx('flex items-center gap-1 w-fit px-2 py-0.5 rounded border text-[11px]', perm.classes)}>
+                      <span className={clsx('flex items-center gap-1 w-fit px-2 py-0.5 rounded border text-xs', perm.classes)}>
                         {perm.icon}
                         {perm.label}
                       </span>
@@ -285,13 +283,13 @@ export function AgentManager() {
                           <div className="flex items-center gap-1">
                             <button
                               onClick={() => handleDelete(agent.id)}
-                              className="text-error hover:text-error/80 text-[11px] font-medium"
+                              className="text-error hover:text-error/80 text-xs font-medium"
                             >
                               Confirm
                             </button>
                             <button
                               onClick={() => setConfirmDeleteId(null)}
-                              className="text-gray-500 hover:text-gray-100 text-[11px]"
+                              className="text-gray-500 hover:text-gray-100 text-xs"
                             >
                               Cancel
                             </button>
@@ -317,12 +315,11 @@ export function AgentManager() {
 
       {/* Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-          <div className="bg-surface-raised border border-surface-overlay rounded-xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+          <div className="bg-surface-raised border border-surface-overlay rounded-xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-float">
             {/* Modal header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-surface-overlay sticky top-0 bg-surface-raised">
               <div className="flex items-center gap-2">
-                <Brain size={15} className="text-accent" />
                 <h3 className="text-sm text-gray-200">
                   {editingId ? 'Edit Agent' : 'New Agent'}
                 </h3>
@@ -389,11 +386,11 @@ export function AgentManager() {
                 </div>
                 {form.baseModel && findModel(form.baseModel) && (
                   <div className="flex items-center gap-1.5 mt-1.5">
-                    <span className={clsx('inline-flex items-center w-fit px-2 py-0.5 rounded border text-[11px]',
+                    <span className={clsx('inline-flex items-center w-fit px-2 py-0.5 rounded border text-xs',
                       COST_TIER_META[findModel(form.baseModel)!.costTier].classes)}>
                       {COST_TIER_META[findModel(form.baseModel)!.costTier].label}
                     </span>
-                    <span className={clsx('inline-flex items-center w-fit px-2 py-0.5 rounded border text-[11px]',
+                    <span className={clsx('inline-flex items-center w-fit px-2 py-0.5 rounded border text-xs',
                       AVAILABILITY_META[findModel(form.baseModel)!.available ? 'available' : 'unavailable'].classes)}>
                       {AVAILABILITY_META[findModel(form.baseModel)!.available ? 'available' : 'unavailable'].label}
                     </span>
@@ -457,7 +454,7 @@ export function AgentManager() {
                         className={clsx(
                           'flex items-center gap-2 px-3 py-1.5 rounded border cursor-pointer text-xs transition-colors',
                           checked
-                            ? 'bg-accent/10 border-accent/40 text-accent'
+                            ? 'bg-surface-elevated border-gray-700 text-gray-100'
                             : 'border-surface-overlay text-gray-500 hover:border-gray-500 hover:text-gray-300',
                         )}
                       >

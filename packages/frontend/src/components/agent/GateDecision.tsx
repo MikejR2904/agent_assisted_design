@@ -50,7 +50,7 @@ export function GateDecision({ gate, change }: { gate: FlowGate; change: Gates['
     );
   }
   return (
-    <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="space-y-3 rounded-xl border border-surface-overlay bg-surface-raised p-4 text-sm">
+    <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="space-y-3 rounded-xl bg-surface-raised p-4 text-sm">
       <p className="text-gray-100">{what === 'back' ? 'Why does it go back?' : gate.asks}</p>
       {what === 'approve' && missed.map((number) => (
         <label key={number.name} className="block text-gray-400">

@@ -43,7 +43,7 @@ export function GateStepper() {
               title={`${gate.label}\n${gate.description}${isApproved ? '\n\n✓ Approved' : ''}`}
               className={clsx(
                 'flex items-center gap-2 px-3 py-1.5 rounded text-xs transition-all',
-                isActive && 'bg-accent/20 text-accent border border-accent',
+                isActive && 'border border-gray-700 text-gray-100',
                 isCompleted && !isActive && 'text-success cursor-default',
                 isPending && 'text-gray-500 cursor-not-allowed opacity-50',
                 !isActive && !isCompleted && !isPending && 'hover:text-gray-100 text-gray-400',
@@ -58,7 +58,7 @@ export function GateStepper() {
                 <Circle size={14} />
               )}
               <span>{gate.id}</span>
-              <span className="hidden lg:inline text-gray-400">— {gate.label}</span>
+              <span className="hidden lg:inline text-gray-400">{gate.label}</span>
               {isApproved && (
                 <ShieldCheck size={12} className="text-success" />
               )}
@@ -68,7 +68,7 @@ export function GateStepper() {
               <button
                 onClick={() => handleApprove(gate.id as Gate)}
                 title={`Approve ${gate.id} — required before physical EDA tools (OpenROAD/OpenSTA) can run at G3`}
-                className="ml-1.5 flex items-center gap-1 px-2 py-1 rounded text-[11px] border border-success/30 bg-success/10 text-success hover:bg-success/20 transition-colors"
+                className="ml-1.5 flex items-center gap-1 px-2 py-1 rounded text-xs border border-success/30 bg-success/10 text-success hover:bg-success/20 transition-colors"
               >
                 <ShieldCheck size={11} />
                 Approve

@@ -62,7 +62,7 @@ export function EvidencePanel({ workspace, chat, version }: EvidencePanelProps) 
   const bad = logs.some((log) => log.problems.length > 0) || gone.length > 0;
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-8 px-4 pb-12 pt-4 text-sm">
+      <div className="mx-auto max-w-3xl space-y-10 px-4 pb-12 pt-4 text-sm">
         <div className="flex items-start gap-3">
           <div className="flex-1">
             <h1 className={clsx('font-serif text-2xl', good ? 'text-gray-100' : 'text-error')}>{title}</h1>
@@ -125,7 +125,7 @@ export function EvidencePanel({ workspace, chat, version }: EvidencePanelProps) 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="text-base text-gray-100">{title}</h2>
+      <h2 className="text-base font-semibold text-gray-100">{title}</h2>
       <div className="mt-2 space-y-2">{children}</div>
     </section>
   );

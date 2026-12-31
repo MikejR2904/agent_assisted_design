@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle, XCircle, Edit3, Clock, Terminal, Brain } from 'lucide-react';
+import { CheckCircle, XCircle, Edit3, Clock, Terminal } from 'lucide-react';
 import type { ToolRequest } from '@agent_design/shared/types';
 import { useAgentStore } from '../../lib/stores/agentStore';
 import { useTelemetryStore } from '../../lib/stores/telemetryStore';
@@ -46,11 +46,10 @@ export function ApprovalCard({ request }: ApprovalCardProps) {
     : null;
 
   return (
-    <div className="my-3 border border-accent/30 rounded-lg bg-accent/5 overflow-hidden">
+    <div className="my-3 border border-surface-overlay rounded-lg bg-surface-card overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-accent/10 border-b border-accent/20">
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-surface-overlay">
         <div className="flex items-center gap-2">
-          <Brain size={14} className="text-accent" />
           <span className="text-sm text-accent">
             {agent?.name ?? 'Agent'}
           </span>

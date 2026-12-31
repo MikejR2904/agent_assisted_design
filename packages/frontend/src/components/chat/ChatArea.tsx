@@ -8,6 +8,7 @@ import { useSessionStore } from '@/lib/stores/sessionStore';
 import { useProjectStore } from '@/lib/stores/projectStore';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import { useAgentStore } from '../../lib/stores/agentStore';
+import { Nailong } from '@/components/shell/Shell';
 import { MessageBubble } from './MessageBubble';
 import { ApprovalCard } from './ApprovalCard';
 import { AttachmentBar, AttachmentButton } from './AttachmentBar';
@@ -29,7 +30,7 @@ function ApiKeyErrorBanner({ message, onDismiss }: { message: string; onDismiss:
           {!expanded && (
             <button
               onClick={() => setExpanded(true)}
-              className="text-[11px] text-error/60 hover:text-error mt-0.5 transition-colors"
+              className="text-xs text-error/60 hover:text-error mt-0.5 transition-colors"
             >
               Show fix →
             </button>
@@ -43,18 +44,18 @@ function ApiKeyErrorBanner({ message, onDismiss }: { message: string; onDismiss:
       {/* Expanded fix steps */}
       {expanded && details && (
         <div className="px-3 pb-3 border-t border-error/20 mt-0.5 pt-2.5">
-          <pre className="text-[11px] text-error/80 whitespace-pre-wrap leading-relaxed">
+          <pre className="text-xs text-error/80 whitespace-pre-wrap leading-relaxed">
             {details}
           </pre>
           <div className="mt-2.5 flex items-center gap-2">
             <KeyRound size={11} className="text-error/60" />
-            <span className="text-[11px] text-error/60">
+            <span className="text-xs text-error/60">
               Free-tier options: Groq Llama 3, Gemini 1.5 Flash, or Ollama (local)
             </span>
           </div>
           <button
             onClick={() => setExpanded(false)}
-            className="mt-2 text-[11px] text-error/50 hover:text-error/80"
+            className="mt-2 text-xs text-error/50 hover:text-error/80"
           >
             Collapse ↑
           </button>
@@ -69,7 +70,7 @@ function ConnectionBar({ message }: { message: string }) {
   return (
     <div className="flex items-center gap-2 px-4 py-1.5 bg-warning/10 border-b border-warning/20">
       <div className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse" />
-      <span className="text-[11px] text-warning">{message}</span>
+      <span className="text-xs text-warning">{message}</span>
     </div>
   );
 }
@@ -178,9 +179,9 @@ export function ChatArea() {
       {connectionError && <ConnectionBar message={connectionError} />}
       {/* Project memory banner */}
       {projectHasMemory && (
-        <div className="flex items-center gap-2 px-4 py-1.5 bg-accent/5 border-b border-accent/10 flex-shrink-0">
+        <div className="flex items-center gap-2 px-4 py-1.5 border-b border-surface-overlay flex-shrink-0">
           <div className="w-1.5 h-1.5 rounded-full bg-accent" />
-          <span className="text-[11px] text-accent/70">
+          <span className="text-xs text-accent/70">
             Project memory active: <span className="text-accent">{project.name}</span>
           </span>
         </div>
@@ -192,7 +193,7 @@ export function ChatArea() {
             <button
               onClick={handleExport}
               title="Export session as Markdown"
-              className="flex items-center gap-1 text-[11px] text-gray-500 hover:text-accent transition-colors"
+              className="flex items-center gap-1 text-xs text-gray-500 hover:text-accent transition-colors"
             >
               <Download size={11} />
               Export
@@ -210,21 +211,13 @@ export function ChatArea() {
         */}
         {!isMounted ? (
           <div className="flex flex-col items-center justify-center h-full text-center opacity-50">
-            <div className="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center mb-3">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-accent">
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-              </svg>
-            </div>
+            <div className="mb-3"><Nailong size={40} /></div>
             <p className="text-sm text-gray-400">Nailong</p>
             <p className="text-xs text-gray-600 mt-1">Initialize a workspace to begin</p>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center opacity-50">
-            <div className="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center mb-3">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-accent">
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-              </svg>
-            </div>
+            <div className="mb-3"><Nailong size={40} /></div>
             <p className="text-sm text-gray-400">Nailong</p>
             <p className="text-xs text-gray-600 mt-1">Initialize a workspace to begin</p>
           </div>

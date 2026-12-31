@@ -108,6 +108,8 @@ export interface GateReport {
   name: string;
   file: string;
   tool: string;
+  /** Patterns of the files it is made from. */
+  made_from: string[];
   /** Whether the agent of a chat can run this tool. */
   in_chat: boolean;
   /** Programs it needs that are not installed on this computer. */
@@ -402,4 +404,48 @@ export interface Found {
   at: string;
   workspace: string;
   places: Array<{ seq: number; who: 'you' | 'agent'; text: string }>;
+}
+
+/** The design as its specification describes it (tools/flow_agent/design_map.py). */
+export interface DesignMap {
+  here: true;
+  name: string;
+  version: string;
+  diagrams: Array<{ path: string; title: string; text: string }>;
+  blocks: DesignBlock[];
+  items: Record<string, DesignItem>;
+  /** For every item, the items it needs. */
+  rests_on: Record<string, string[]>;
+  stages: DesignStage[];
+}
+
+export interface DesignBlock {
+  /** Its name in the diagram. */
+  id: string;
+  does: string;
+  requirements: string[];
+  files: string[];
+  found: string[];
+  source: string;
+}
+
+export interface DesignItem {
+  kind: 'value' | 'requirement' | 'decision' | 'assumption' | 'test';
+  text: string;
+  more?: string;
+  source?: string;
+  state?: string;
+  stage?: string;
+  tests?: string[];
+  path: string;
+}
+
+export interface DesignStage {
+  id: string;
+  title: string;
+  result: string;
+  go_on: string;
+  after: string[];
+  tests: string[];
+  decisions: string[];
 }

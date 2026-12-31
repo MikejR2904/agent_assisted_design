@@ -170,6 +170,7 @@ def _untraceable(spec: Specification) -> Iterator[Gap]:
     known = {*spec.requirements, *spec.values, *spec.decisions, *spec.assumptions}
     links = spec.leans_on() | {rule.id: names_in(rule.holds) for rule in spec.rules}
     links |= {item.id: item.by for item in spec.questions}
+    links |= {f"block {item.id}": item.requirements for item in spec.components}
     known_there = known | set(spec.tests) | {tree.document_id for tree in spec.documents}
     for name, below in links.items():
         for missing in sorted(set(below) - (known_there if name not in spec.leans_on() else known)):

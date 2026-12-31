@@ -1,0 +1,45 @@
+# What each block of block-diagram.mmd is for. The id is the name of the block in the diagram.
+# "proposed" as source means that nobody has checked the entry yet.
+- id: TensorC
+  does: Splits a matrix product into tiles and writes the program.
+  requirements: [REQ-FUNC-006, REQ-FUNC-007, REQ-FUNC-008, REQ-FUNC-009, REQ-FUNC-010, REQ-FUNC-011, REQ-FUNC-012, REQ-FUNC-013]
+  files: ["tensorc/**/*"]
+  source: proposed
+- id: Core
+  does: Runs the program and hands tile instructions over.
+  requirements: [REQ-ARCH-004]
+  files: ["rtl/cva6/**/*"]
+  source: proposed
+- id: Queues
+  does: Take instructions from the core, check them, and hold them until they may start.
+  requirements: [REQ-FUNC-003, REQ-FUNC-004, REQ-ARCH-014, REQ-IFACE-001, REQ-IFACE-002, REQ-IFACE-003, REQ-IFACE-004, REQ-IFACE-005, REQ-IFACE-006]
+  files: ["rtl/**/*queue*", "rtl/**/*cvxif*"]
+  source: proposed
+- id: Scoreboard
+  does: Decides when an operation may start.
+  requirements: [REQ-ARCH-010, REQ-ARCH-011, REQ-ARCH-012, REQ-ARCH-013, REQ-FUNC-005, REQ-FUNC-014]
+  files: ["rtl/**/*scoreboard*"]
+  source: proposed
+- id: DMA
+  does: Moves tiles between memory and the scratchpad.
+  requirements: [REQ-ARCH-008, REQ-ARCH-009, REQ-IFACE-007, REQ-IFACE-008]
+  files: ["rtl/**/*dma*"]
+  source: proposed
+- id: Array
+  does: Multiplies and adds.
+  requirements: [REQ-ARCH-001, REQ-ARCH-002, REQ-ARCH-003, REQ-FUNC-001, REQ-FUNC-002]
+  files: ["rtl/**/*array*"]
+  source: proposed
+- id: Cache
+  does: Holds the data of the core, and must never give an old value.
+  requirements: [REQ-ARCH-015, REQ-ARCH-016]
+  source: proposed
+- id: Bus
+  does: Connects the core and the DMA engine to memory.
+  requirements: [REQ-IFACE-008]
+  source: proposed
+- id: Scratchpad
+  does: Holds the tiles the array works on, and those that are being moved.
+  requirements: [REQ-ARCH-005, REQ-ARCH-006, REQ-ARCH-007]
+  files: ["rtl/**/*scratchpad*"]
+  source: proposed

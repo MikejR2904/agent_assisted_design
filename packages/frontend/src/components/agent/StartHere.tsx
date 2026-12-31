@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Cpu, Folder, FolderPlus, History } from 'lucide-react';
 import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
 import { EXPERIMENTAL_CONDITIONS } from '@agent_design/shared/constants';
@@ -52,30 +51,30 @@ export function StartHere({ onTask }: { onTask: (text: string) => void }) {
   };
 
   const places = [
-    { key: REPOSITORY, icon: Cpu, name: 'The chip design', about: 'The specification, model and gates in this repository' },
-    { key: activeCondition as string, icon: Folder, name: 'An empty workspace', about: `The folder of the condition ${EXPERIMENTAL_CONDITIONS[activeCondition].label}` },
-    ...projects.map((project) => ({ key: `project:${project.id}`, icon: Folder, name: project.name, about: project.workspaceDir })),
+    { key: REPOSITORY, name: 'The chip design', about: 'The specification, model and gates in this repository' },
+    { key: activeCondition as string, name: 'An empty workspace', about: `The folder of the condition ${EXPERIMENTAL_CONDITIONS[activeCondition].label}` },
+    ...projects.map((project) => ({ key: `project:${project.id}`, name: project.name, about: project.workspaceDir })),
   ];
   const earlier = saved.filter((chat) => !sessions.some((session) => session.id === chat.id)).slice(0, 5);
 
   return (
     <div className="mt-5 text-sm">
-      <div className="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Where to work">
-        {places.map(({ key, icon: Icon, name, about }) => (
+      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5 px-1" role="group" aria-label="Where to work">
+        <span className="text-gray-500">Work in</span>
+        {places.map(({ key, name, about }) => (
           <button
             key={key}
             onClick={() => setWorkspace(key)}
             aria-pressed={workspace === key}
             title={about}
-            className={clsx('flex max-w-[14rem] items-center gap-1.5 rounded-full border px-3 py-1', workspace === key ? 'border-gray-700 bg-surface-card text-gray-100' : 'border-surface-overlay text-gray-500 hover:bg-surface-elevated hover:text-gray-200')}
+            className={clsx('max-w-[14rem] truncate border-b-2', workspace === key ? 'border-accent text-gray-100' : 'border-transparent text-gray-500 hover:text-gray-200')}
           >
-            <Icon size={13} className={clsx('flex-shrink-0', workspace === key && 'text-accent')} />
-            <span className="truncate">{name}</span>
+            {name}
           </button>
         ))}
         {folder === null ? (
-          <button onClick={() => setFolder('')} className="flex items-center gap-1.5 rounded-full border border-dashed border-surface-overlay px-3 py-1 text-gray-500 hover:bg-surface-elevated hover:text-gray-200">
-            <FolderPlus size={13} /> Open another folder
+          <button onClick={() => setFolder('')} className="text-gray-500 underline decoration-surface-overlay underline-offset-4 hover:text-gray-200">
+            Open another folder
           </button>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); void openFolder(); }} className="flex w-full items-center gap-2 rounded-xl border border-gray-700 bg-surface-card p-1.5">
@@ -93,19 +92,18 @@ export function StartHere({ onTask }: { onTask: (text: string) => void }) {
         )}
       </div>
 
-      <div className="mt-8 divide-y divide-surface-overlay">
+      <div className="mt-10">
         {TASKS[workspace === REPOSITORY ? 'chip' : 'other'].map((task) => (
-          <button key={task} onClick={() => onTask(task)} className="block w-full px-2 py-2.5 text-left text-gray-400 hover:text-gray-100">{task}</button>
+          <button key={task} onClick={() => onTask(task)} className="block w-full px-1 py-1.5 text-left text-gray-400 hover:text-gray-100">{task}</button>
         ))}
       </div>
 
       {earlier.length > 0 && (
         <>
-          <h2 className="mt-8 px-2 text-gray-500">Earlier chats in this folder</h2>
+          <h2 className="mt-8 px-1 text-gray-500">Earlier chats in this folder</h2>
           <div className="mt-2 space-y-1">
             {earlier.map((chat) => (
-              <button key={chat.id} onClick={() => openSaved(chat.id, chat.title, workspace)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-gray-400 hover:bg-surface-elevated hover:text-gray-200">
-                <History size={12} className="flex-shrink-0" />
+              <button key={chat.id} onClick={() => openSaved(chat.id, chat.title, workspace)} className="flex w-full items-center gap-2 px-1 py-1.5 text-left text-gray-400 hover:text-gray-100">
                 <span className="truncate">{chat.title}</span>
                 <span className="ml-auto flex-shrink-0 text-xs text-gray-600">{new Date(chat.at).toLocaleString()}</span>
               </button>

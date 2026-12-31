@@ -240,6 +240,28 @@ class Settings:
             raise ValueError("this is not allowed any more")
         store.remove(project, store.rules(project).index((tool, match)) + 1)
 
+    # What a person added: hooks, MCP servers and skills that are off.
+
+    def hooks(self) -> list[dict[str, Any]]:
+        return [dict(hook) for hook in self._data().get("hooks", []) if isinstance(hook, dict)]
+
+    def keep_hooks(self, project: Path, hooks: list[dict[str, Any]]) -> None:
+        self._change(project, hooks=hooks)
+
+    def table(self, name: str) -> dict[str, dict[str, Any]]:
+        return dict(self._data().get(name, {}))
+
+    def keep_table(
+        self, project: Path, name: tuple[str, str], table: dict[str, Any] | None
+    ) -> None:
+        self._change(project, tables={name: table})
+
+    def config_list(self, name: str) -> list[str]:
+        return list(self._data().get(name, []))
+
+    def keep_list(self, project: Path, name: str, items: list[str]) -> None:
+        self._change(project, values={name: items or None})
+
     # The file.
 
     def _data(self) -> dict[str, Any]:

@@ -19,6 +19,11 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
 });
 
+const SHOWN_AS_IT_IS: Record<string, string> = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.bmp': 'image/bmp', '.svg': 'image/svg+xml', '.pdf': 'application/pdf',
+};
+
 // Large or private to a tool. An opened repository would otherwise list thousands of files.
 const HIDDEN = new Set([
   '.git', '.nailong', 'node_modules', '.next', 'dist', '.venv', '__pycache__', '.gates', '.pytest_cache', '.ruff_cache',
@@ -116,6 +121,25 @@ export function filesRouter(): Router {
       const fileService = new FileService(conditionDir);
       const content = await fileService.readFile(filePath);
       res.json({ content, path: filePath });
+    } catch (err) {
+      res.status(404).json({ error: (err as Error).message });
+    }
+  });
+
+  // GET /api/files/raw?path=...&condition=... — a picture or a PDF as it is, for the preview.
+  router.get('/raw', async (req, res) => {
+    try {
+      const file = String(req.query.path ?? '');
+      const type = SHOWN_AS_IT_IS[path.extname(file).toLowerCase()];
+      if (!type) {
+        res.status(415).json({ error: `${file}: only pictures and PDF files are shown as they are` });
+        return;
+      }
+      const content = await fs.readFile(new FileService(workspaceDir(req.query.condition)).resolve(file));
+      res.set({ 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' });
+      // An SVG file can hold a script. Opened on its own it must not run as this page.
+      if (type !== 'application/pdf') res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+      res.send(content);
     } catch (err) {
       res.status(404).json({ error: (err as Error).message });
     }

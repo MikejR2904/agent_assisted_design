@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 interface AIExplainModalProps {
   explanation: string | null;
@@ -10,14 +10,13 @@ interface AIExplainModalProps {
 
 export function AIExplainModal({ explanation, isLoading, onClose }: AIExplainModalProps) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={onClose}>
       <div
-        className="w-full max-w-lg bg-surface-elevated border border-surface-overlay rounded-lg shadow-2xl overflow-hidden"
+        className="w-full max-w-lg bg-surface-elevated border border-surface-overlay rounded-lg shadow-float overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-surface-overlay">
           <span className="flex items-center gap-1.5 text-xs text-gray-300">
-            <Sparkles size={12} className="text-accent" />
             AI Explanation
           </span>
           <button onClick={onClose} className="text-gray-600 hover:text-gray-100 transition-colors text-xs">

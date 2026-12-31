@@ -135,7 +135,61 @@ export interface Schedule {
   runs: Array<{ at: string; chat: string; state: string }>;
 }
 
+export type Place = 'here' | 'everywhere';
+
+export interface AddedTool {
+  name: string;
+  place: Place;
+  file: string;
+  /** New and changed ones wait for the person, like the ones that are off. */
+  state: 'on' | 'off' | 'new' | 'changed';
+  digest: string;
+  code: string;
+  tools: Array<{ name: string; about: string; arguments: Array<{ name: string; type: string }> }>;
+  /** The folders it says it writes to, or null when it does not say. */
+  writes: string[] | null;
+  problem: string;
+}
+
+export interface Hook {
+  number: number;
+  event: string;
+  command: string;
+  tool?: string;
+  matcher?: string;
+  on_failure?: 'block' | 'warn';
+  timeout_seconds?: number;
+  enabled?: boolean;
+}
+
+export interface Server {
+  name: string;
+  line: string;
+  writes: string[] | null;
+  allow_tools: string[];
+  variables: string[];
+  on: boolean;
+  file: string;
+}
+
+export interface Extensions {
+  problem: string;
+  chip: boolean;
+  file: string;
+  tools: AddedTool[];
+  hooks: Hook[];
+  events: string[];
+  servers: Server[];
+  skills: Array<{ name: string; about: string; from: string; status: string; on: boolean }>;
+  packs: Array<{ name: string; pages: number; there: number }>;
+  work: AgentSettings['work'];
+}
+
+/** What a try changed in the copy. ``fits`` is false where the gates would put it back. */
+export type Tried = Array<{ path: string; how: string; fits: boolean }>;
+
 export interface SettingsParts {
+  extensions: Extensions;
   schedules: { schedules: Schedule[]; modes: string[]; minutes: number };
   models: AgentSettings;
   work: AgentSettings;
@@ -155,6 +209,12 @@ export const settingsApi = {
     )).models,
   change: (what: string, workspace: string, given: object): Promise<void> =>
     askEngine('POST', `/settings/${what}`, { ...given, workspace }),
+  tryTool: (workspace: string, given: object): Promise<{ status: string; output: string; files: Tried }> =>
+    askEngine('POST', '/settings/try-tool', { ...given, workspace }),
+  tryHook: (workspace: string, given: object): Promise<{ ran: boolean; blocks: boolean; output: string; files: Tried }> =>
+    askEngine('POST', '/settings/try-hook', { ...given, workspace }),
+  tryServer: async (workspace: string, name: string): Promise<Array<{ name: string; description: string }>> =>
+    (await askEngine<{ tools: Array<{ name: string; description: string }> }>('POST', '/settings/try-server', { name, workspace })).tools,
 };
 
 /** The service of SERVICE:MODEL and the rest. Names of models can hold a colon too. */

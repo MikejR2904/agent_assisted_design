@@ -48,9 +48,9 @@ export function DiffViewerModal({ condition, path, onClose }: DiffViewerModalPro
   const isLoading = original === null || modified === null;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30" onClick={onClose}>
       <div
-        className="w-[85vw] h-[80vh] flex flex-col bg-surface-raised border border-surface-overlay rounded-lg shadow-2xl overflow-hidden"
+        className="w-[85vw] h-[80vh] flex flex-col bg-surface-raised border border-surface-overlay rounded-lg shadow-float overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-surface-overlay flex-shrink-0">

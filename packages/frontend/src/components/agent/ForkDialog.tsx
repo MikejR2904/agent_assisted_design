@@ -11,8 +11,8 @@ export function ForkDialog({ before, onFork, onClose }: {
   const [working, setWorking] = useState(false);
   const fork = (ownFiles: boolean) => { setWorking(true); void onFork(ownFiles).then(onClose); };
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-      <div role="dialog" aria-label="Fork this chat" className="w-full max-w-md rounded-xl border border-surface-overlay bg-surface-raised p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+      <div role="dialog" aria-label="Fork this chat" className="w-full max-w-md rounded-xl border border-surface-overlay bg-surface-raised p-5 shadow-float" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-serif text-xl text-gray-100">{before ? 'Fork from before this message' : 'Fork this chat'}</h2>
         <p className="mt-1 text-sm text-gray-500">The conversation is copied. This chat stays as it is.</p>
         <div className="mt-4 space-y-2 text-sm">

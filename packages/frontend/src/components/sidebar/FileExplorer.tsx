@@ -459,7 +459,7 @@ export function FileExplorer({ onFileSelect, selectedPath, onTerminalToggle }: F
         <>
           <div className="fixed inset-0 z-40" onClick={() => setContextMenu(null)} onContextMenu={(e) => { e.preventDefault(); setContextMenu(null); }} />
           <div
-            className="fixed z-50 bg-surface-elevated border border-surface-overlay rounded shadow-xl py-1 min-w-[140px]"
+            className="fixed z-50 bg-surface-elevated border border-surface-overlay rounded shadow-float py-1 min-w-[140px]"
             style={{ left: contextMenu.x, top: contextMenu.y }}
           >
             {contextMenu.entry.path !== '' && !contextMenu.entry.locked && (
@@ -566,7 +566,7 @@ function FileNode({
   onToggle, onSelect, onDelete, onMove, onContextMenu, onRenameSubmit, onRenameCancel,
 }: FileNodeProps) {
   const isOpen = expanded.has(entry.path);
-  const isSelected = entry.path === selectedPath;
+  const isSelected = entry.path.replace(/\\/g, '/') === selectedPath;
   const isRenaming = renamingPath === entry.path;
   const [isDropTarget, setIsDropTarget] = useState(false);
   const [renameValue, setRenameValue] = useState(entry.name);
@@ -645,7 +645,7 @@ function FileNode({
           }}
           className={clsx(
             'w-full flex items-center gap-1.5 px-2 py-1 text-left hover:bg-surface-overlay transition-colors group',
-            isSelected && 'bg-accent/10 text-accent',
+            isSelected && 'bg-surface-elevated text-gray-100',
             !isSelected && 'text-gray-400',
             isDropTarget && 'ring-1 ring-inset ring-accent/60 bg-accent/5',
           )}
@@ -654,22 +654,18 @@ function FileNode({
           {entry.type === 'directory' ? (
             <>
               {isOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-              <Folder size={13} className={clsx(isOpen ? 'text-accent' : 'text-gray-500')} />
+              <Folder size={13} className="text-gray-500" />
             </>
           ) : (
             <>
               <span className="w-3" />
               {entry.locked
-                ? <Lock size={12} className="text-warning" />
-                : <File size={12} className={isSelected ? 'text-accent' : fileIconColor(entry.name)} />
+                ? <Lock size={12} className="text-warning" aria-label="Locked" />
+                : <File size={12} className={fileIconColor(entry.name)} />
               }
             </>
           )}
           <span className="text-xs truncate">{entry.name}</span>
-          {entry.locked && (
-            <span className="ml-auto text-xs text-warning opacity-60">🔒</span>
-          )}
-
           {/* Delete button – visible on hover */}
           {canModify && (
             <button

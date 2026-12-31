@@ -26,11 +26,11 @@ export function RewindDialog({ chat, turn, onRewind, onClose }: RewindDialogProp
   const touched = plan ? plan.restore.length + plan.remove.length : 0;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30"
       onClick={onClose}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
     >
-      <div role="dialog" aria-label="Go back" className="w-full max-w-md rounded-xl border border-surface-overlay bg-surface-raised p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-label="Go back" className="w-full max-w-md rounded-xl border border-surface-overlay bg-surface-raised p-5 shadow-float" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-sm text-gray-200">Go back to before this message</h2>
         {error && <p className="mt-2 text-sm text-error">{error}</p>}
         {!plan && !error && <p className="mt-2 text-sm text-gray-500">Looking at what changed since then.</p>}

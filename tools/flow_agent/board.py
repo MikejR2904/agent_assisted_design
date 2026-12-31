@@ -155,6 +155,7 @@ def _report(
     return {
         "name": name,
         "file": item.report,
+        "made_from": item.made_from,
         "tool": item.tool,
         "in_chat": item.tool in RUNNERS,
         "not_here": missing(item.tool) if item.tool in NEEDS else [],

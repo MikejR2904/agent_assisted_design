@@ -228,7 +228,7 @@ export function TerminalPanel({ sessionId, workspace, onClose }: TerminalPanelPr
         <>
           <div className="fixed inset-0 z-40" onClick={() => setContextMenu(null)} />
           <div
-            className="fixed z-50 bg-surface-elevated border border-surface-overlay rounded shadow-xl py-1 min-w-[120px]"
+            className="fixed z-50 bg-surface-elevated border border-surface-overlay rounded shadow-float py-1 min-w-[120px]"
             style={{ left: contextMenu.x, top: contextMenu.y }}
           >
             <button

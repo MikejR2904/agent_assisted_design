@@ -55,7 +55,7 @@ export function GatesPanel({ gates, shown, onShow, onAsk, onOpenFile, onChipDesi
 
         <ChipNumbers board={board} onNumber={onNumber} />
 
-        <ol className="mt-6">
+        <ol className="mt-8 border-t border-surface-overlay">
           {board.gates.map((gate, index) => (
             <Step
               key={gate.id}
@@ -85,16 +85,18 @@ function ChipNumbers({ board, onNumber }: { board: GateBoard; onNumber: GatesPan
   if (numbers.length === 0) return null;
   return (
     <section className="mt-6">
-      <h2 className="text-sm text-gray-500">Area, timing and power</h2>
-      <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-        {numbers.map((number) => (
-          <div key={number.name}>
-            <dt className="text-xs text-gray-500">{number.name.replace(/^./, (letter) => letter.toUpperCase())}</dt>
-            <dd className={clsx('text-base', tone(number))}><Value number={number} report={number.report} inForce={board.in_force} onNumber={onNumber} /></dd>
-            <dd className="text-xs text-gray-500">{limitOf(number)}</dd>
-          </div>
-        ))}
-      </dl>
+      <h2 className="text-base font-semibold text-gray-100">Area, timing and power</h2>
+      <table className="mt-1 w-full text-sm">
+        <tbody>
+          {numbers.map((number) => (
+            <tr key={number.name} className="border-b border-surface-overlay">
+              <td className="py-1.5 pl-0 text-gray-300">{number.name.replace(/^./, (letter) => letter.toUpperCase())}</td>
+              <td className={clsx('px-2 py-1.5 text-right', tone(number))}><Value number={number} report={number.report} inForce={board.in_force} onNumber={onNumber} /></td>
+              <td className="w-28 py-1.5 pr-0 sm:w-40 text-right text-gray-500">{limitOf(number)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       {board.note && <p className="mt-3 text-xs text-gray-500">{board.note}</p>}
     </section>
   );
@@ -134,26 +136,24 @@ interface StepProps {
 }
 
 function Step({ gate, number, board, now, open, onToggle, change, onAsk, onOpenFile, onNumber, workspace }: StepProps) {
-  const last = number === board.gates.length;
   const alert = gate.state === 'needs a person' || gate.state === 'sent back';
   const missing = gate.reports.filter((report) => report.state !== 'good');
   return (
-    <li className="relative pb-3 pl-10">
-      {!last && <span className={clsx('absolute bottom-0 left-3 top-8 w-px', gate.open ? 'bg-success/50' : 'bg-surface-overlay')} />}
-      <span className="absolute left-0 top-1.5"><GateMark gate={gate} number={number} now={now} /></span>
-      <button onClick={() => onToggle(!open)} aria-expanded={open} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-surface-raised">
+    <li className="relative border-b border-surface-overlay pl-6">
+      <span className="absolute left-0 top-[0.95rem]"><GateMark gate={gate} number={number} now={now} /></span>
+      <button onClick={() => onToggle(!open)} aria-expanded={open} className="group flex w-full items-center gap-3 py-3 text-left">
         <span className="min-w-0 flex-1">
-          <span className="text-base text-gray-100">{gateName(gate)}</span>
+          <span className="text-base text-gray-100 group-hover:underline group-hover:underline-offset-4">{gateName(gate)}</span>
           <span className="block text-sm text-gray-500">Goal: {gate.title.replace(/^./, (letter) => letter.toLowerCase())}</span>
         </span>
         <span className={clsx('text-sm', gate.open ? 'text-success' : alert ? 'text-warning' : 'text-gray-500')}>{stateOf(gate, board.gates)}</span>
         {open ? <ChevronDown size={15} className="text-gray-500" /> : <ChevronRight size={15} className="text-gray-500" />}
       </button>
       {open && (
-        <div className="space-y-4 px-2 pb-4 pt-2">
+        <div className="space-y-5 pb-6">
           {gate.state === 'sent back' && <p className="rounded-xl bg-warning/10 px-4 py-2.5 text-sm text-gray-200">Sent back: {gate.why}</p>}
           {gate.state === 'needs a person' && gate.why && <p className="text-sm text-warning">Signed before, but {gate.why}.</p>}
-          <p className="font-serif text-base italic text-gray-300">{gate.asks}</p>
+          <p className="text-sm text-gray-300">{gate.asks}</p>
           {gate.reports.map((report) => (
             <Report
               key={report.name}
@@ -206,9 +206,9 @@ function Report({ report, board, waits, change, onOpenFile, onNumber, workspace 
   const inForce = board.in_force;
   const made = report.state !== 'missing' && report.state !== 'planned';
   return (
-    <div className="overflow-hidden rounded-xl border border-surface-overlay bg-surface-card text-sm">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
-        <span className="text-gray-100">{report.name.replace(/^./, (letter) => letter.toUpperCase())}</span>
+    <div className="text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+        <span className="font-semibold text-gray-100">{report.name.replace(/^./, (letter) => letter.toUpperCase())}</span>
         <span className="text-gray-500" title={report.in_chat ? undefined : 'The agent of a chat cannot run this tool yet.'}>
           {toolName(report.tool)}{inForce && !report.in_chat && ', not connected yet'}
         </span>
@@ -217,8 +217,8 @@ function Report({ report, board, waits, change, onOpenFile, onNumber, workspace 
         </span>
         {made && <button onClick={() => onOpenFile(report.file)} className="text-gray-500 hover:text-gray-100">View</button>}
       </div>
-      {made && report.text && <p className="px-4 pb-2.5 text-gray-400">{report.text}</p>}
-      {report.doubt && <p className="px-4 pb-2.5 text-warning">Look again: {report.doubt}.</p>}
+      {made && report.text && <p className="pb-2 text-gray-400">{report.text}</p>}
+      {report.doubt && <p className="pb-2 text-warning">Look again: {report.doubt}.</p>}
       {inForce && report.not_here.length > 0 && !waits && report.state !== 'good' && (
         <Elsewhere report={report} job={board.jobs.find((job) => job.tool === report.tool && job.fits)} change={change} workspace={workspace} />
       )}
@@ -226,9 +226,9 @@ function Report({ report, board, waits, change, onOpenFile, onNumber, workspace 
         <tbody>
           {report.numbers.map((number) => (
             <tr key={number.name} className="border-b border-surface-overlay last:border-0">
-              <td className="px-4 py-1.5 text-gray-400">{number.name}{number.waived && <span className="text-warning"> (exception)</span>}</td>
+              <td className="py-1.5 pl-0 text-gray-400">{number.name}{number.waived && <span className="text-warning"> (exception)</span>}</td>
               <td className={clsx('px-2 py-1.5 text-right', tone(number))}><Value number={number} report={report.name} inForce={inForce} onNumber={onNumber} /></td>
-              <td className="px-4 py-1.5 text-right text-gray-500" title={`From: ${number.source}`}>{limitOf(number)}</td>
+              <td className="w-28 py-1.5 pr-0 sm:w-40 text-right text-gray-500" title={`From: ${number.source}`}>{limitOf(number)}</td>
             </tr>
           ))}
         </tbody>
@@ -244,7 +244,7 @@ function Elsewhere({ report, job, change, workspace }: { report: GateReport; job
   const run = async (work: (workspace: string) => Promise<GateBoard>) => { setWorking(true); await change(work); setWorking(false); };
   const button = 'rounded-lg border border-surface-overlay px-3 py-1 text-gray-200 hover:bg-surface-elevated disabled:opacity-50';
   return (
-    <div className="border-t border-surface-overlay px-4 py-3 text-gray-400">
+    <div className="border-t border-surface-overlay py-3 text-gray-400">
       <p>
         {report.not_here.join(' and ')} {report.not_here.length === 1 ? 'is' : 'are'} not installed on this computer.{' '}
         {job ? <>Unpack job {job.id} on one that has it, run <code className="text-gray-200">python3 run.py</code> there, and bring result-{job.id}.zip back. You answer for where the result comes from.</>
@@ -281,7 +281,7 @@ function History({ board }: { board: GateBoard }) {
   useEffect(() => { setAll(false); }, [board]);
   return (
     <section className="mt-6">
-      <h2 className="text-sm text-gray-500">What happened at the gates</h2>
+      <h2 className="text-base font-semibold text-gray-100">What happened at the gates</h2>
       <ul className="mt-2 space-y-1 text-sm">
         {board.history.slice(0, all ? undefined : 6).map((item, index) => (
           <li key={index} className="flex gap-3">

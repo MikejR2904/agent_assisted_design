@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import {
-  FolderOpen, Plus, ChevronRight, ChevronDown,
+  Plus, ChevronRight, ChevronDown,
   Trash2, Edit2, Check, X, Settings, GitFork,
 } from 'lucide-react';
 import { useProjectStore } from '@/lib/stores/projectStore';
@@ -42,48 +42,47 @@ function NewProjectModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="bg-surface-raised border border-surface-overlay rounded-xl w-full max-w-sm shadow-2xl">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-surface-overlay">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+      <div className="bg-surface-raised border border-surface-overlay rounded-xl w-full max-w-sm shadow-float">
+        <div className="flex items-center justify-between px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <FolderOpen size={14} className="text-accent" />
-            <span className="text-sm text-gray-200">New Project</span>
+            <span className="font-serif text-xl text-gray-100">New project</span>
           </div>
           <button onClick={onClose} className="text-gray-600 hover:text-gray-100"><X size={14} /></button>
         </div>
         <div className="px-5 py-4 space-y-3">
           <div>
-            <label className="block text-[11px] text-gray-500 mb-1.5">Name *</label>
+            <label className="block text-sm text-gray-400 mb-1.5">Name *</label>
             <input
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
               placeholder="e.g. Tensor PE Design"
-              className="w-full bg-surface border border-surface-overlay text-gray-200 text-xs px-3 py-2 rounded focus:outline-none focus:border-accent/60 placeholder:text-gray-700"
+              className="w-full bg-surface border border-surface-overlay text-gray-200 text-sm px-3 py-1.5 rounded-lg focus:outline-none focus:border-accent/60 placeholder:text-gray-700"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-gray-500 mb-1.5">Description</label>
+            <label className="block text-sm text-gray-400 mb-1.5">Description</label>
             <textarea
               value={desc}
               onChange={(e) => setDesc(e.target.value)}
               placeholder="Optional: goals, constraints, design notes…"
               rows={2}
-              className="w-full bg-surface border border-surface-overlay text-gray-200 text-xs px-3 py-2 rounded focus:outline-none focus:border-accent/60 placeholder:text-gray-700 resize-none"
+              className="w-full bg-surface border border-surface-overlay text-gray-200 text-sm px-3 py-1.5 rounded-lg focus:outline-none focus:border-accent/60 placeholder:text-gray-700 resize-none"
             />
           </div>
         </div>
-        <div className="flex justify-end gap-2 px-5 py-3 border-t border-surface-overlay">
-          <button onClick={onClose} className="px-3 py-1.5 text-xs text-gray-500 hover:text-gray-100 border border-surface-overlay rounded transition-colors">
+        <div className="flex justify-end gap-2 px-5 py-3">
+          <button onClick={onClose} className="px-3.5 py-1.5 text-sm text-gray-500 hover:text-gray-100 border border-surface-overlay rounded-lg transition-colors">
             Cancel
           </button>
           <button
             onClick={handleCreate}
             disabled={!name.trim()}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-accent hover:bg-accent-hover text-on-accent rounded disabled:opacity-40 transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 text-sm bg-accent hover:bg-accent-hover text-on-accent rounded-lg disabled:opacity-40 transition-colors"
           >
-            <Plus size={12} /> Create
+            Create
           </button>
         </div>
       </div>
@@ -105,12 +104,11 @@ function ProjectSettings({ project, onClose }: { project: Project; onClose: () =
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="bg-surface-raised border border-surface-overlay rounded-xl w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-surface-overlay sticky top-0 bg-surface-raised">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+      <div className="bg-surface-raised border border-surface-overlay rounded-xl w-full max-w-md shadow-float max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between px-5 py-3.5 sticky top-0 bg-surface-raised">
           <div className="flex items-center gap-2">
-            <Settings size={13} className="text-accent" />
-            <span className="text-sm text-gray-200">Project Settings</span>
+            <span className="font-serif text-xl text-gray-100">Project settings</span>
           </div>
           <button onClick={onClose}><X size={14} className="text-gray-600 hover:text-gray-100" /></button>
         </div>
@@ -119,7 +117,7 @@ function ProjectSettings({ project, onClose }: { project: Project; onClose: () =
           {/* Color dot */}
           <div className="flex items-center gap-2">
             <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ background: project.color }} />
-            <span className="text-[11px] text-gray-600">Project color (auto-assigned)</span>
+            <span className="text-xs text-gray-600">Project color (auto-assigned)</span>
           </div>
 
           <Field label="Name">
@@ -130,7 +128,7 @@ function ProjectSettings({ project, onClose }: { project: Project; onClose: () =
             <textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={2} className={clsx(inputCls, 'resize-none')} />
           </Field>
 
-          <Field label="Default Condition">
+          <Field label="Condition of new chats">
             <select value={condition} onChange={(e) => setCondition(e.target.value as ExperimentalCondition)} className={clsx(inputCls, 'appearance-none')}>
               {Object.values(EXPERIMENTAL_CONDITIONS).map((c) => (
                 <option key={c.id} value={c.id}>{c.label}</option>
@@ -138,10 +136,10 @@ function ProjectSettings({ project, onClose }: { project: Project; onClose: () =
             </select>
           </Field>
 
-          <Field label="Scoped Agents">
+          <Field label="Agents">
             <div className="space-y-1.5">
               {agents.length === 0
-                ? <p className="text-[11px] text-gray-600">No agents configured</p>
+                ? <p className="text-xs text-gray-600">No agents configured</p>
                 : agents.map((agent) => {
                     const isLinked = project.agentIds.includes(agent.id);
                     return (
@@ -157,10 +155,10 @@ function ProjectSettings({ project, onClose }: { project: Project; onClose: () =
                               : addAgentToProject(project.id, agent.id)
                           }
                         >
-                          {isLinked && <Check size={10} className="text-gray-100" />}
+                          {isLinked && <Check size={13} className="text-gray-100" />}
                         </div>
-                        <span className="text-[11px] text-gray-400">{agent.name}</span>
-                        <span className="text-[11px] text-gray-600 truncate">{agent.roleDescription}</span>
+                        <span className="text-xs text-gray-400">{agent.name}</span>
+                        <span className="text-xs text-gray-600 truncate">{agent.roleDescription}</span>
                       </label>
                     );
                   })}
@@ -168,9 +166,9 @@ function ProjectSettings({ project, onClose }: { project: Project; onClose: () =
           </Field>
         </div>
 
-        <div className="flex justify-end gap-2 px-5 py-3 border-t border-surface-overlay">
-          <button onClick={onClose} className="px-3 py-1.5 text-xs text-gray-500 border border-surface-overlay rounded hover:text-gray-100">Cancel</button>
-          <button onClick={save} className="px-3 py-1.5 text-xs bg-accent hover:bg-accent-hover text-on-accent rounded">Save</button>
+        <div className="flex justify-end gap-2 px-5 py-3">
+          <button onClick={onClose} className="px-3.5 py-1.5 text-sm text-gray-500 border border-surface-overlay rounded-lg hover:text-gray-100">Cancel</button>
+          <button onClick={save} className="px-3.5 py-1.5 text-sm bg-accent hover:bg-accent-hover text-on-accent rounded-lg">Save</button>
         </div>
       </div>
     </div>
@@ -218,10 +216,10 @@ function SessionRow({
               autoFocus value={val}
               onChange={(e) => setVal(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false); }}
-              className="flex-1 min-w-0 bg-surface border border-accent/40 rounded px-1.5 py-0.5 text-[11px] text-gray-100 focus:outline-none"
+              className="flex-1 min-w-0 bg-surface border border-accent/40 rounded px-1.5 py-0.5 text-xs text-gray-100 focus:outline-none"
             />
-            <button onClick={commit}><Check size={10} className="text-success" /></button>
-            <button onClick={() => setEditing(false)}><X size={10} className="text-gray-500" /></button>
+            <button onClick={commit}><Check size={13} className="text-success" /></button>
+            <button onClick={() => setEditing(false)}><X size={13} className="text-gray-500" /></button>
           </div>
         ) : (
           <>
@@ -239,10 +237,10 @@ function SessionRow({
       )}
       {!editing && (
         <div className="absolute right-1.5 top-1/2 -translate-y-1/2 hidden group-hover:flex items-center gap-0.5 rounded pl-1" onClick={(e) => e.stopPropagation()}>
-          <button onClick={() => { setVal(session.title); setEditing(true); }} className="p-1 text-gray-600 hover:text-gray-300"><Edit2 size={10} /></button>
+          <button onClick={() => { setVal(session.title); setEditing(true); }} className="p-1 text-gray-600 hover:text-gray-300"><Edit2 size={13} /></button>
           {confirmDel
-            ? <><button onClick={onDelete} className="text-[11px] text-error px-1">del?</button><button onClick={() => setConfirmDel(false)}><X size={9} className="text-gray-600" /></button></>
-            : <button onClick={() => setConfirmDel(true)} className="p-1 text-gray-600 hover:text-error"><Trash2 size={10} /></button>
+            ? <><button onClick={onDelete} className="text-xs text-error px-1">Delete?</button><button onClick={() => setConfirmDel(false)}><X size={12} className="text-gray-600" /></button></>
+            : <button onClick={() => setConfirmDel(true)} className="p-1 text-gray-600 hover:text-error"><Trash2 size={13} /></button>
           }
         </div>
       )}
@@ -285,14 +283,14 @@ function ProjectGroup({ project }: { project: Project }) {
         {/* Actions — appear on hover */}
         <div className="hidden group-hover:flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
           <button onClick={handleNewSession} className="p-1 text-gray-600 hover:text-accent" title="New session in project">
-            <Plus size={11} />
+            <Plus size={13} />
           </button>
           <button onClick={() => setShowSettings(true)} className="p-1 text-gray-600 hover:text-gray-300" title="Project settings">
-            <Settings size={11} />
+            <Settings size={13} />
           </button>
           {confirmDel
-            ? <><button onClick={() => deleteProject(project.id)} className="text-[11px] text-error px-1">del?</button><button onClick={() => setConfirmDel(false)}><X size={9} className="text-gray-600" /></button></>
-            : <button onClick={() => setConfirmDel(true)} className="p-1 text-gray-600 hover:text-error"><Trash2 size={11} /></button>
+            ? <><button onClick={() => deleteProject(project.id)} className="text-xs text-error px-1">Delete?</button><button onClick={() => setConfirmDel(false)}><X size={12} className="text-gray-600" /></button></>
+            : <button onClick={() => setConfirmDel(true)} className="p-1 text-gray-600 hover:text-error"><Trash2 size={13} /></button>
           }
         </div>
       </div>
@@ -381,12 +379,12 @@ export function ProjectSidebar() {
 }
 
 // Helpers
-const inputCls = 'w-full bg-surface border border-surface-overlay text-gray-200 text-xs px-3 py-2 rounded focus:outline-none focus:border-accent/60 placeholder:text-gray-600';
+const inputCls = 'w-full bg-surface border border-surface-overlay text-gray-200 text-sm px-3 py-1.5 rounded-lg focus:outline-none focus:border-accent/60 placeholder:text-gray-600';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <label className="block text-[11px] text-gray-500">{label}</label>
+      <label className="block text-sm text-gray-400">{label}</label>
       {children}
     </div>
   );

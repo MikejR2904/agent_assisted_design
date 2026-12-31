@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Search, Zap } from 'lucide-react';
+import { Search } from 'lucide-react';
 
 export interface Command {
   id: string;
@@ -77,9 +77,9 @@ export function CommandPaletteModal({ commands, onClose }: CommandPaletteModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] bg-black/50" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] bg-black/30" onClick={onClose}>
       <div
-        className="w-full max-w-lg bg-surface-elevated border border-surface-overlay rounded-lg shadow-2xl overflow-hidden"
+        className="w-full max-w-lg bg-surface-elevated border border-surface-overlay rounded-lg shadow-float overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 px-3 py-2.5 border-b border-surface-overlay">
@@ -103,12 +103,11 @@ export function CommandPaletteModal({ commands, onClose }: CommandPaletteModalPr
                 onClick={() => runCommand(cmd)}
                 onMouseEnter={() => setSelectedIndex(i)}
                 className={`w-full flex items-center gap-2 text-left px-3 py-1.5 text-xs transition-colors ${
-                  i === selectedIndex ? 'bg-accent/10 text-accent' : 'text-gray-400 hover:bg-surface-overlay'
+                  i === selectedIndex ? 'bg-surface-elevated text-gray-100' : 'text-gray-400 hover:bg-surface-overlay'
                 }`}
               >
-                <Zap size={12} className="flex-shrink-0 text-gray-600" />
                 <span className="truncate">{cmd.label}</span>
-                {cmd.category && <span className="ml-auto text-[11px] text-gray-600 flex-shrink-0">{cmd.category}</span>}
+                {cmd.category && <span className="ml-auto text-xs text-gray-600 flex-shrink-0">{cmd.category}</span>}
               </button>
             ))
           )}

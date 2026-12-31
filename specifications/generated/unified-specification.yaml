@@ -29,6 +29,10 @@ documents:
   category: architectural
   path: architectural/block-diagram.mmd
   sha256: 22dcd04fccbfe13e8fca81b8dfc5093cda50d35d3f93074ee630bb264662f9ce
+- id: components
+  category: architectural
+  path: architectural/components.yaml
+  sha256: 5b85555927b76325d62cad7d3f1ec897b2b424c6617c441c35f75af113eed309
 - id: capacity
   category: architectural
   path: architectural/capacity.csv

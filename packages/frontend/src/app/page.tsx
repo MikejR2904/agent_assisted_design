@@ -38,7 +38,9 @@ import { ProjectSidebar } from '@/components/sidebar/ProjectSidebar';
 import { AgentList } from '@/components/sidebar/AgentList';
 import { AgentManager } from '@/components/AgentManager';
 import { ProviderManager } from '@/components/ProviderManager';
-import { MonacoEditor } from '@/components/editor/MonacoEditor';
+import { FileView } from '@/components/preview/FileView';
+import { MapPanel } from '@/components/map/MapPanel';
+import { isNoText } from '@/lib/preview/files';
 import { FileSearchModal } from '@/components/FileSearchModal';
 import { CommandPaletteModal } from '@/components/CommandPaletteModal';
 import { StatusBar } from '@/components/StatusBar';
@@ -57,7 +59,7 @@ import { EXPERIMENTAL_CONDITIONS } from '@agent_design/shared/constants';
 import { clsx } from 'clsx';
 
 // Layout tab type
-type CenterTab = 'chat' | 'gates' | 'forks' | 'changes' | 'evidence' | 'editor' | 'classic';
+type CenterTab = 'chat' | 'gates' | 'map' | 'forks' | 'changes' | 'evidence' | 'editor' | 'classic';
 type SidebarTab = 'files' | 'agents' | 'projects' | 'git';
 type RightTab = 'telemetry' | 'memory';
 
@@ -268,9 +270,11 @@ export default function NailongPage() {
   };
   const everywhere = [REPOSITORY, ...CONDITIONS.map((c) => c.id as string), ...projects.map((item) => `project:${item.id}`)];
 
-  const handleFileSelect = async (path: string, where = workspace) => {
+  const handleFileSelect = async (chosen: string, where = workspace) => {
+    // The file list of Windows and a link in a document write the same path differently.
+    const path = chosen.replace(/\\/g, '/');
     const id = `${where}|${path}`;
-    const setActiveId = (chosen: string) => setActiveByWorkspace((prev) => ({ ...prev, [where]: chosen }));
+    const setActiveId = (open: string) => setActiveByWorkspace((prev) => ({ ...prev, [where]: open }));
     setCenterTab('editor');
     const alreadyOpen = openFiles.some((f) => f.id === id);
     if (alreadyOpen) {
@@ -284,6 +288,8 @@ export default function NailongPage() {
       if (path === 'architecture.toml' || path === 'gates.json') {
         const result = await filesApi.readConfig(path);
         entry = { id, workspace: where, path, content: result.content, locked: result.locked };
+      } else if (isNoText(path)) {
+        entry = { id, workspace: where, path, content: '', locked: true };
       } else {
         const result = await filesApi.read(path, where);
         entry = { id, workspace: where, path, content: result.content, locked: false };
@@ -353,15 +359,15 @@ export default function NailongPage() {
           </div>
           <div className="px-2">
             <button onClick={newChat} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-gray-200 hover:bg-surface-elevated">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-on-accent"><Plus size={14} /></span>
+              <Plus size={16} className="text-gray-500" />
               New chat
             </button>
             <button onClick={() => setShowChatSearch(true)} title="Ctrl+Shift+F" className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-gray-200 hover:bg-surface-elevated">
-              <span className="flex h-6 w-6 items-center justify-center text-gray-500"><Search size={15} /></span>
+              <Search size={16} className="text-gray-500" />
               Search chats
             </button>
           </div>
-          <div className="px-3 pb-2 pt-3">
+          <div className="px-4 pb-2 pt-3">
             <Tabs<SidebarTab>
               wide
               shown={sidebarTab}
@@ -415,6 +421,7 @@ export default function NailongPage() {
           onClassicAgents={() => setShowAgentManager(true)}
           onClassicProviders={() => setShowProviderManager(true)}
           onOpenChat={(id, title) => openChat(id, title, workspace)}
+          onAsk={(text) => { setDrafts((prev) => ({ ...prev, [draftKey]: text })); setSettings(null); setCenterTab('chat'); }}
         />
       )}
       <div className={clsx('min-w-0 flex-1 flex-col', settings ? 'hidden' : 'flex')}>
@@ -434,6 +441,7 @@ export default function NailongPage() {
             tabs={[
               { name: 'chat', label: 'Chat' },
               { name: 'gates', label: 'Gates' },
+              { name: 'map', label: 'Map' },
               ...(hasForks || centerTab === 'forks' ? [{ name: 'forks' as const, label: 'Forks' }] : []),
               { name: 'changes', label: 'Changes' },
               { name: 'evidence', label: 'Evidence' },
@@ -457,8 +465,8 @@ export default function NailongPage() {
                   key={f.id}
                   onClick={() => setActiveId(f.id)}
                   className={clsx(
-                    'flex items-center gap-1.5 px-3 py-1.5 text-[11px] border-r border-surface-overlay transition-colors flex-shrink-0',
-                    f.id === activeId ? 'bg-surface text-accent' : 'text-gray-500 hover:text-gray-300',
+                    'flex items-center gap-1.5 px-3 py-1.5 text-xs border-r border-surface-overlay transition-colors flex-shrink-0',
+                    f.id === activeId ? 'bg-surface text-gray-100' : 'text-gray-500 hover:text-gray-300',
                   )}
                 >
                   {f.locked && <Lock size={10} className="text-warning flex-shrink-0" />}
@@ -503,6 +511,15 @@ export default function NailongPage() {
                 onNumber={(report, number) => setAsked({ workspace, report, number })}
                 workspace={workspace}
               />
+            ) : centerTab === 'map' ? (
+              <MapPanel
+                workspace={workspace}
+                version={done}
+                board={gates.board}
+                onOpenFile={(path) => void handleFileSelect(path)}
+                onGate={(gate) => { setShownGate(gate); setCenterTab('gates'); }}
+                onAsk={(text) => { setDrafts((prev) => ({ ...prev, [draftKey]: text })); setCenterTab('chat'); }}
+              />
             ) : centerTab === 'forks' ? (
               <ForksPanel
                 state={forks}
@@ -536,11 +553,12 @@ export default function NailongPage() {
                   )}
                   {openFiles.map((f) => (
                       <div key={f.id} className={clsx('h-full', f.id === activeId && f.workspace === workspace ? 'block' : 'hidden')}>
-                        {/\.vcd$/i.test(f.path) ? <Waveform content={f.content} /> : <MonacoEditor
-                          filePath={f.path}
+                        {/\.vcd$/i.test(f.path) ? <Waveform content={f.content} /> : <FileView
+                          path={f.path}
                           workspace={f.workspace}
                           version={f.workspace === workspace ? chat.view.filesVersion + outside : 0}
-                          initialContent={f.content}
+                          content={f.content}
+                          onOpenFile={(path) => void handleFileSelect(path, f.workspace)}
                           readOnly={f.locked}
                           onDirtyChange={(d) => setDirtyByPath((prev) => (prev[f.id] === d ? prev : { ...prev, [f.id]: d }))}
                           onMetaChange={(meta) => setEolByPath((prev) => (prev[f.id] === meta.eol ? prev : { ...prev, [f.id]: meta.eol }))}
@@ -585,9 +603,9 @@ export default function NailongPage() {
       )}
 
       {showTerminal && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/50">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/30">
           <div
-            className="dark relative overflow-hidden rounded-xl bg-surface-raised text-gray-100 shadow-2xl"
+            className="dark relative overflow-hidden rounded-xl bg-surface-raised text-gray-100 shadow-float"
             style={{
               width: terminalSize?.width ?? '75vw',
               height: terminalSize?.height ?? '75vh',
@@ -656,6 +674,7 @@ export default function NailongPage() {
             { id: 'toggle-left', label: 'Toggle Left Sidebar', category: 'View', action: () => setLeftCollapsed(!leftCollapsed) },
             { id: 'toggle-right', label: 'Toggle Right Panel', category: 'View', action: () => setRightCollapsed(!rightCollapsed) },
             { id: 'tab-chat', label: 'Switch to Chat', category: 'Navigate', action: () => setCenterTab('chat') },
+            { id: 'tab-map', label: 'Switch to Map', category: 'Navigate', action: () => setCenterTab('map') },
             { id: 'tab-forks', label: 'Switch to Forks', category: 'Navigate', action: () => setCenterTab('forks') },
             { id: 'search-chats', label: 'Search All Chats', category: 'Navigate', action: () => setShowChatSearch(true) },
             { id: 'tab-changes', label: 'Switch to Changes', category: 'Navigate', action: () => setCenterTab('changes') },

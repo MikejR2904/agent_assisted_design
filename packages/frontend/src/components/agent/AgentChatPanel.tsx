@@ -1,8 +1,6 @@
 'use client';
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { AlertTriangle, CheckCircle2, Circle, CircleDot, Download, GitFork, History, Loader2, Redo2, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import type { AgentChat } from '@/hooks/useAgentChat';
@@ -10,6 +8,7 @@ import { agentChatApi } from '@/lib/agentChat/api';
 import type { TimelineItem, Todo } from '@/lib/agentChat/types';
 import { asMarkdown } from '@/lib/agentChat/view';
 import { Nailong } from '@/components/shell/Shell';
+import { MarkdownText } from '@/components/preview/MarkdownText';
 import { Composer } from './Composer';
 import { ForkDialog } from './ForkDialog';
 import { RewindDialog } from './RewindDialog';
@@ -280,7 +279,7 @@ function Item({ item, live, canGoBack, onBack, onFork, onOpenFile, attempt }: It
 const Markdown = memo(function Markdown({ text }: { text: string }) {
   return (
     <div className="chat-text my-4 text-gray-100">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+      <MarkdownText text={text} />
     </div>
   );
 });

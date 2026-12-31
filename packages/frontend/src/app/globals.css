@@ -119,3 +119,7 @@ input:focus-visible {
 .chat-text th, .chat-text td { border-bottom: 1px solid rgb(var(--line)); padding: 0.4rem 0.9rem 0.4rem 0; text-align: left; vertical-align: top; }
 .chat-text th { font-weight: 600; }
 .chat-text blockquote { border-left: 3px solid rgb(var(--line)); padding-left: 0.9rem; color: rgb(var(--ink-3)); }
+.chat-text h4 { font-weight: 600; }
+.chat-text hr { border-color: rgb(var(--line)); }
+.chat-text img { max-width: 100%; border-radius: 8px; }
+.chat-text .diagram { overflow-x: auto; border-radius: 10px; border: 1px solid rgb(var(--line)); padding: 0.85rem 1rem; }

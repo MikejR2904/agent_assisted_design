@@ -21,6 +21,7 @@ from nailong_agent_sdk.specifications.preprocessing import SpecificationPreproce
 from pydantic import Field, model_validator
 
 PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9_.]*)\}")
+COMPONENTS = "architectural/components.yaml"
 Number = int | float
 OPERATIONS: Mapping[type, Callable[[Any, Any], Any]] = {
     ast.Add: operator.add,
@@ -112,6 +113,16 @@ class Test(StrictModel):
     stage: str
 
 
+class Component(StrictModel):
+    """One block of the block diagram. ``id`` is its name there, ``files`` are patterns."""
+
+    id: str
+    does: str
+    requirements: list[str] = Field(default_factory=list)
+    files: list[str] = Field(default_factory=list)
+    source: str = Field(min_length=1)
+
+
 class Question(StrictModel):
     """One thing a specification has to answer, and how this one does."""
 
@@ -143,6 +154,7 @@ class Specification:
     tests: dict[str, Test]
     questions: list[Question]
     documents: list[DocumentTree]
+    components: list[Component] = field(default_factory=list)
     numbers: dict[str, Number] = field(default_factory=dict)
     unreadable: dict[str, str] = field(default_factory=dict)
 
@@ -283,6 +295,9 @@ def read(root: Path) -> Specification:
         tests=listed("verification/tests.yaml", Test),
         questions=list(listed("coverage.yaml", Question).values()),
         documents=reader.process_manifest(reader.load_manifest()),
+        components=list(listed(COMPONENTS, Component).values())
+        if (root / COMPONENTS).exists()
+        else [],
         numbers=numbers,
         unreadable=unreadable,
     )

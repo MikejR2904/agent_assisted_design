@@ -21,7 +21,7 @@ export function Field({
         {required && <span className="text-error ml-1">*</span>}
       </label>
       {children}
-      {hint && <p className="text-[11px] text-gray-600">{hint}</p>}
+      {hint && <p className="text-xs text-gray-600">{hint}</p>}
     </div>
   );
 }

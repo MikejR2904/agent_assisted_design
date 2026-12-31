@@ -85,6 +85,10 @@ export const filesApi = {
   read: (path: string, condition: string): Promise<{ content: string; path: string }> =>
     request(`/files/content?path=${encodeURIComponent(path)}&condition=${encodeURIComponent(condition)}`),
 
+  /** A picture or a PDF file as it is. */
+  rawUrl: (path: string, condition: string): string =>
+    `/api/files/raw?path=${encodeURIComponent(path)}&condition=${encodeURIComponent(condition)}`,
+
   readSkill: (filename: string): Promise<{ content: string; path: string }> =>
     request(`/files/skills/${encodeURIComponent(filename)}`),
 

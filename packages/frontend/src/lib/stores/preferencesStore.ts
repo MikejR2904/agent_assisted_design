@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Theme } from '@/lib/theme';
 
+export type FileView = 'text' | 'both' | 'preview';
+
 interface PreferencesStore {
   theme: Theme;
 
@@ -12,6 +14,8 @@ interface PreferencesStore {
   minimap: boolean;
   autoSave: boolean;
   autoSaveDelayMs: number;
+  /** How a file is opened that can also be shown drawn. */
+  fileView: FileView;
   aiInlineCompletion: boolean;
   commitStyle: 'conventional' | 'plain';
 
@@ -30,6 +34,7 @@ interface PreferencesStore {
   setAutoSave: (v: boolean) => void;
   setAutoSaveDelayMs: (v: number) => void;
   setAiInlineCompletion: (v: boolean) => void;
+  setFileView: (v: FileView) => void;
   setCommitStyle: (v: 'conventional' | 'plain') => void;
   setLeftWidth: (v: number) => void;
   setRightWidth: (v: number) => void;
@@ -47,6 +52,7 @@ const DEFAULTS = {
   minimap: true,
   autoSave: false,
   autoSaveDelayMs: 1500,
+  fileView: 'preview' as FileView,
   // It asks the model at every pause in typing, which can cost money.
   aiInlineCompletion: false,
   commitStyle: 'conventional' as const,
@@ -69,6 +75,7 @@ export const usePreferencesStore = create<PreferencesStore>()(
       setMinimap: (v) => set({ minimap: v }),
       setAutoSave: (v) => set({ autoSave: v }),
       setAutoSaveDelayMs: (v) => set({ autoSaveDelayMs: v }),
+      setFileView: (v) => set({ fileView: v }),
       setAiInlineCompletion: (v) => set({ aiInlineCompletion: v }),
       setCommitStyle: (v) => set({ commitStyle: v }),
       setLeftWidth: (v) => set({ leftWidth: v }),

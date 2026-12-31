@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Brain, User, Info, Terminal, Lightbulb, ChevronDown, Pencil, Check, X } from 'lucide-react';
+import { User, Info, Terminal, Lightbulb, ChevronDown, Pencil, Check, X } from 'lucide-react';
 import type { ChatMessage } from '../../lib/stores/chatStore';
 import { useAgentStore } from '../../lib/stores/agentStore';
+import { Nailong } from '@/components/shell/Shell';
 import { clsx } from 'clsx';
 
 interface MessageBubbleProps {
@@ -29,13 +30,13 @@ function ChainOfThought({ message }: { message: ChatMessage }) {
         className="w-full flex items-center gap-1.5 px-2.5 py-1.5 text-left hover:bg-surface-elevated transition-colors"
       >
         <Lightbulb size={11} className="text-gray-500 flex-shrink-0" />
-        <span className="text-[11px] text-gray-500 flex-1">
+        <span className="text-xs text-gray-500 flex-1">
           Chain of Thought{autoExpanded && !message.content && ' — thinking…'}
         </span>
         <ChevronDown size={12} className={clsx('text-gray-600 transition-transform flex-shrink-0', expanded && 'rotate-180')} />
       </button>
       {expanded && (
-        <pre className="text-[11px] text-gray-500 whitespace-pre-wrap px-2.5 pb-2 max-h-64 overflow-y-auto">
+        <pre className="text-xs text-gray-500 whitespace-pre-wrap px-2.5 pb-2 max-h-64 overflow-y-auto">
           {message.reasoning}
         </pre>
       )}
@@ -79,11 +80,11 @@ export function MessageBubble({ message, onEdit }: MessageBubbleProps) {
       {/* Avatar */}
       <div className={clsx(
         'w-7 h-7 rounded flex items-center justify-center flex-shrink-0 mt-0.5',
-        isUser ? 'bg-surface-overlay' : 'bg-accent/20',
+        isUser && 'bg-surface-overlay',
       )}>
         {isUser
           ? <User size={14} className="text-gray-400" />
-          : <Brain size={14} className="text-accent" />
+          : <Nailong size={20} />
         }
       </div>
 
@@ -118,7 +119,7 @@ export function MessageBubble({ message, onEdit }: MessageBubbleProps) {
             <div className="flex items-center justify-end gap-2 mt-1.5">
               <button
                 onClick={() => { setEditValue(message.content); setIsEditing(false); }}
-                className="flex items-center gap-1 text-[11px] text-gray-500 hover:text-gray-300"
+                className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-300"
               >
                 <X size={11} /> Cancel
               </button>
@@ -128,7 +129,7 @@ export function MessageBubble({ message, onEdit }: MessageBubbleProps) {
                   if (trimmed && trimmed !== message.content) onEdit?.(message.id, trimmed);
                   setIsEditing(false);
                 }}
-                className="flex items-center gap-1 text-[11px] text-accent hover:text-accent-hover"
+                className="flex items-center gap-1 text-xs text-accent hover:text-accent-hover"
               >
                 <Check size={11} /> Save &amp; resend
               </button>
@@ -148,7 +149,7 @@ export function MessageBubble({ message, onEdit }: MessageBubbleProps) {
           <div className={clsx(
           'rounded-lg px-3 py-2.5 text-sm',
           isUser
-            ? 'bg-accent/20 text-gray-100'
+            ? 'bg-surface-bubble text-gray-100'
             : 'bg-surface-elevated text-gray-200',
         )}>
           {isUser ? (

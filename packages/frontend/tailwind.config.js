@@ -25,7 +25,7 @@ module.exports = {
           300: from('ink-2'),
           400: from('ink-3'),
           500: from('ink-4'),
-          600: from('ink-5'),
+          600: from('ink-4'),
           700: from('ink-6'),
         },
         accent: {
@@ -58,8 +58,13 @@ module.exports = {
         sans: ['"Source Sans 3"', 'system-ui', 'sans-serif'],
         serif: ['"Source Serif 4"', 'Georgia', 'serif'],
       },
+      // Small text is still text: nothing on the page is smaller than this.
+      fontSize: { xs: ['0.8125rem', '1.2rem'] },
+      // Fields and buttons, then boxes, then the message field.
+      borderRadius: { sm: '2px', DEFAULT: '3px', md: '4px', lg: '5px', xl: '7px', '2xl': '12px' },
+      // Only what floats over the page throws a shadow.
       boxShadow: {
-        card: '0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.05)',
+        float: '0 6px 24px rgb(0 0 0 / 0.14)',
       },
       animation: {
         'thinking': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',

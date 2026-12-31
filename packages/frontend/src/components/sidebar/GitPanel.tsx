@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Minus, Sparkles, GitCommit, RefreshCw, Eye, History } from 'lucide-react';
+import { Plus, Minus, RefreshCw, Eye } from 'lucide-react';
 import { gitApi, type GitFileStatus, type GitLogEntry } from '@/lib/api/client';
 import { usePreferencesStore } from '@/lib/stores/preferencesStore';
 import { useWorkspace } from '@/lib/workspace';
@@ -104,7 +104,7 @@ export function GitPanel() {
   return (
     <div className="flex flex-col h-full overflow-y-auto">
       <div className="flex items-center justify-between px-3 py-2 border-b border-surface-overlay">
-        <span className="text-xs text-gray-400">Source Control</span>
+        <span className="text-xs text-gray-400">Changes in git</span>
         <button onClick={refresh} title="Refresh" className="text-gray-600 hover:text-accent transition-colors">
           <RefreshCw size={12} className={clsx(isLoading && 'animate-spin')} />
         </button>
@@ -117,25 +117,24 @@ export function GitPanel() {
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Commit message…"
           rows={2}
-          className="w-full bg-surface-elevated text-gray-100 text-xs placeholder:text-gray-600 px-2 py-1.5 rounded border border-surface-overlay focus:outline-none focus:border-accent/50 resize-none"
+          className="w-full bg-surface-card text-gray-100 text-sm placeholder:text-gray-600 px-2 py-1.5 rounded border border-surface-overlay focus:outline-none focus:border-accent/50 resize-none"
         />
         <div className="flex items-center gap-1.5">
           <button
             onClick={handleGenerateMessage}
             disabled={isGenerating}
-            title="Generate with AI"
-            className="flex items-center gap-1 px-2 py-1 rounded text-[11px] text-accent bg-accent/10 hover:bg-accent/20 transition-colors disabled:opacity-40"
+            title="Let the model write the message"
+            className="flex items-center gap-1 px-2 py-1 rounded text-xs text-gray-200 border border-surface-overlay hover:bg-surface-elevated transition-colors disabled:opacity-40"
           >
-            {isGenerating ? <RefreshCw size={10} className="animate-spin" /> : <Sparkles size={10} />}
+            {isGenerating && <RefreshCw size={12} className="animate-spin" />}
             Generate
           </button>
           <button
             onClick={handleCommit}
             disabled={isCommitting || !message.trim() || staged.length === 0}
             title="Commit staged changes"
-            className="flex items-center gap-1 px-2 py-1 rounded text-[11px] text-on-accent bg-accent hover:bg-accent-hover transition-colors disabled:opacity-30 disabled:bg-surface-overlay ml-auto"
+            className="flex items-center gap-1 px-2 py-1 rounded text-xs text-on-accent bg-accent hover:bg-accent-hover transition-colors disabled:opacity-30 disabled:bg-surface-overlay ml-auto"
           >
-            <GitCommit size={10} />
             Commit ({staged.length})
           </button>
         </div>
@@ -144,9 +143,9 @@ export function GitPanel() {
       {/* Staged */}
       {staged.length > 0 && (
         <div className="px-3 py-2 border-b border-surface-overlay">
-          <p className="text-[11px] text-gray-500 mb-1.5">Staged ({staged.length})</p>
+          <p className="text-xs text-gray-500 mb-1.5">Staged ({staged.length})</p>
           {staged.map((e) => (
-            <FileRow key={e.path} entry={e} onToggle={() => handleUnstage(e.path)} onView={() => setDiffPath(e.path)} toggleIcon={<Minus size={11} />} toggleTitle="Unstage" />
+            <FileRow key={e.path} entry={e} onToggle={() => handleUnstage(e.path)} onView={() => setDiffPath(e.path)} toggleIcon={<Minus size={13} />} toggleTitle="Unstage" />
           ))}
         </div>
       )}
@@ -154,35 +153,35 @@ export function GitPanel() {
       {/* Changes */}
       <div className="px-3 py-2 border-b border-surface-overlay">
         <div className="flex items-center justify-between mb-1.5">
-          <p className="text-[11px] text-gray-500">Changes ({unstaged.length})</p>
+          <p className="text-xs text-gray-500">Changes ({unstaged.length})</p>
           {unstaged.length > 0 && (
-            <button onClick={handleStageAll} className="text-[11px] text-accent hover:text-accent-hover">
+            <button onClick={handleStageAll} className="text-xs text-gray-500 hover:text-gray-100">
               Stage all
             </button>
           )}
         </div>
         {isLoading ? (
-          <p className="text-[11px] text-gray-600">Loading…</p>
+          <p className="text-xs text-gray-600">Loading…</p>
         ) : unstaged.length === 0 ? (
-          <p className="text-[11px] text-gray-600">No changes</p>
+          <p className="text-xs text-gray-600">No changes</p>
         ) : (
           unstaged.map((e) => (
-            <FileRow key={e.path} entry={e} onToggle={() => handleStage(e.path)} onView={() => setDiffPath(e.path)} toggleIcon={<Plus size={11} />} toggleTitle="Stage" />
+            <FileRow key={e.path} entry={e} onToggle={() => handleStage(e.path)} onView={() => setDiffPath(e.path)} toggleIcon={<Plus size={13} />} toggleTitle="Stage" />
           ))
         )}
       </div>
 
       {/* History */}
       <div className="px-3 py-2">
-        <p className="text-[11px] text-gray-500 mb-1.5 flex items-center gap-1">
-          <History size={10} /> History
+        <p className="text-xs text-gray-500 mb-1.5 flex items-center gap-1">
+          History
         </p>
         {log.length === 0 ? (
-          <p className="text-[11px] text-gray-600">No commits yet</p>
+          <p className="text-xs text-gray-600">No commits yet</p>
         ) : (
           <div className="space-y-1.5">
             {log.slice(0, 20).map((c) => (
-              <div key={c.hash} className="text-[11px]">
+              <div key={c.hash} className="text-xs">
                 <p className="text-gray-300 truncate">{c.message}</p>
                 <p className="text-gray-600">{c.hash} · {c.author} · {new Date(c.date).toLocaleDateString()}</p>
               </div>
@@ -212,7 +211,7 @@ function FileRow({
       <span className={clsx('w-1.5 h-1.5 rounded-full flex-shrink-0', STATUS_DOT[entry.status])} title={entry.status} />
       <span className="text-xs text-gray-400 truncate flex-1">{entry.path}</span>
       <button onClick={onView} title="View diff" className="opacity-0 group-hover:opacity-100 text-gray-500 hover:text-accent transition-opacity">
-        <Eye size={11} />
+        <Eye size={13} />
       </button>
       <button onClick={onToggle} title={toggleTitle} className="opacity-0 group-hover:opacity-100 text-gray-500 hover:text-accent transition-opacity">
         {toggleIcon}

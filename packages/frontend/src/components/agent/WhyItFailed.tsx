@@ -175,7 +175,7 @@ function Reached({ reached, onOpenChat }: { reached: NonNullable<Found['reached'
   const others = reached.reports.filter((report) => report.now || !report.passed);
   const nothing = !others.length && !reached.decisions.length && !reached.forks.length && !reached.lessons.length && !reached.chats.length;
   return (
-    <div className="space-y-1 rounded-xl border border-surface-overlay bg-surface-card px-4 py-3 text-gray-400">
+    <div className="space-y-1 border-l-2 border-surface-overlay pl-4 text-gray-400">
       <p className="text-gray-200">What was built on it</p>
       <p>{reached.repaired ? `The number was good again on ${when(reached.repaired)}.` : reached.still ? 'The change is still in the files.' : 'The change is not in the files any more. Run the tool again to confirm it.'}</p>
       {nothing && <p>Nothing else on record used it.</p>}
@@ -201,7 +201,7 @@ function Draft({ draft, onLearn }: { draft: LessonText; onLearn: (by: string, te
   if (!open) return <button className={BUTTON} onClick={() => setOpen(true)}>Draft a lesson from this</button>;
   const field = 'mt-1 w-full rounded-lg border border-surface-overlay bg-surface px-3 py-2 text-gray-200';
   return (
-    <form className="space-y-3 rounded-xl border border-surface-overlay bg-surface-card px-4 py-3" onSubmit={(e) => { e.preventDefault(); setWorking(true); void onLearn(by, text).finally(() => setWorking(false)); }}>
+    <form className="space-y-3 rounded-xl bg-surface-raised p-4" onSubmit={(e) => { e.preventDefault(); setWorking(true); void onLearn(by, text).finally(() => setWorking(false)); }}>
       <p className="text-gray-400">The draft says only what the test showed. Correct it, above all what to do. The agent gets it when it works towards this gate.</p>
       {FIELDS.map(([name, label]) => (
         <label key={name} className="block text-gray-500">{label}

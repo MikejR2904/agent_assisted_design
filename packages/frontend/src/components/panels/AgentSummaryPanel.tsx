@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Brain, RefreshCw, ChevronDown, ChevronRight, Sparkles, CheckCircle,
+  RefreshCw, ChevronDown, ChevronRight, CheckCircle,
 } from 'lucide-react';
 import { useProjectStore } from '@/lib/stores/projectStore';
 import { useAgentStore } from '@/lib/stores/agentStore';
@@ -105,7 +105,6 @@ function AgentSummaryCard({ agentId, projectId, saved, onSaved }: {
         className="flex items-center gap-2 px-3 py-2.5 bg-surface-elevated cursor-pointer hover:bg-surface-overlay transition-colors"
         onClick={() => setExpanded(!expanded)}
       >
-        <Brain size={13} className={clsx(summary ? 'text-accent' : 'text-gray-600')} />
         <div className="flex-1 min-w-0">
           <p className="text-sm text-gray-300 truncate">{agent.name}</p>
           <p className="text-xs text-gray-600 truncate">{agent.roleDescription}</p>
@@ -146,12 +145,12 @@ function AgentSummaryCard({ agentId, projectId, saved, onSaved }: {
               'w-full flex items-center justify-center gap-2 py-2 rounded text-sm transition-colors',
               isGenerating
                 ? 'bg-surface-overlay text-gray-500'
-                : 'bg-accent/15 hover:bg-accent/25 text-accent border border-accent/30',
+                : 'text-gray-200 border border-surface-overlay hover:bg-surface-elevated',
             )}
           >
             {isGenerating
               ? <><RefreshCw size={12} className="animate-spin" /> Generating summary…</>
-              : <><Sparkles size={12} /> {summary ? 'Regenerate summary' : 'Generate summary'}</>
+              : (summary ? 'Regenerate summary' : 'Generate summary')
             }
           </button>
 
@@ -209,7 +208,6 @@ export function AgentSummaryPanel() {
   if (!project) {
     return (
       <div className="flex flex-col items-center justify-center h-32 gap-2 px-4 opacity-40">
-        <Brain size={20} className="text-gray-600" />
         <p className="text-xs text-gray-500 text-center">
           Select a project to view agent summaries
         </p>
@@ -226,7 +224,6 @@ export function AgentSummaryPanel() {
     <div className="flex flex-col h-full overflow-hidden">
       <div className="px-3 py-2.5 border-b border-surface-overlay flex-shrink-0">
         <div className="flex items-center gap-1.5">
-          <Brain size={12} className="text-accent" />
           <span className="text-xs text-gray-400">Agent Memory</span>
         </div>
         <p className="text-xs text-gray-600 mt-1">

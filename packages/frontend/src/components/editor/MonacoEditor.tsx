@@ -36,6 +36,10 @@ interface MonacoEditorProps {
   language?: string;
   readOnly?: boolean;
   onSave?: (content: string) => void;
+  /** Says the text whenever it changes, also when it is not saved yet. */
+  onText?: (text: string) => void;
+  /** More buttons for the bar above the text. */
+  actions?: React.ReactNode;
   /** Fires whenever the unsaved-changes state changes — lets the parent gate navigation/tab-close. */
   onDirtyChange?: (dirty: boolean) => void;
   /** Fires once on mount with the file's line-ending style, for the status bar. */
@@ -68,6 +72,8 @@ export function MonacoEditor({
   initialContent = '',
   readOnly = false,
   onSave,
+  onText,
+  actions,
   onDirtyChange,
   onMetaChange,
 }: MonacoEditorProps) {
@@ -90,6 +96,8 @@ export function MonacoEditor({
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
+
+  useEffect(() => { onText?.(content); }, [content, onText]);
 
   const handleChange = (value: string | undefined) => {
     if (readOnly) return;
@@ -276,7 +284,7 @@ export function MonacoEditor({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-gray-600 font-mono uppercase">{language}</span>
+          <span className="text-xs text-gray-600">{language}</span>
 
           <button
             onClick={toggleBlame}
@@ -304,12 +312,12 @@ export function MonacoEditor({
               onClick={handleSave}
               disabled={!isDirty || isSaving}
               className={clsx(
-                'flex items-center gap-1 px-2.5 py-1 rounded text-[10px] font-mono transition-colors',
+                'flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono transition-colors',
                 'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/40',
                 saveStatus === 'saved' && 'text-success',
                 saveStatus === 'error' && 'text-error',
                 isDirty && saveStatus === 'idle'
-                  ? 'bg-accent/20 text-accent hover:bg-accent/30'
+                  ? 'bg-surface-elevated text-gray-100'
                   : 'text-gray-600 cursor-default',
               )}
               title="Save (⌘S)"
@@ -321,6 +329,7 @@ export function MonacoEditor({
               {saveStatus === 'saved' ? 'Saved' : saveStatus === 'error' ? 'Error' : 'Save'}
             </button>
           )}
+          {actions && <span className="flex">{actions}</span>}
         </div>
       </div>
 
@@ -426,8 +435,8 @@ export function MonacoEditor({
       {readOnly && (
         <div className="flex items-center gap-1.5 px-3 py-1 bg-warning/10 border-t border-warning/20">
           <Lock size={10} className="text-warning" />
-          <span className="text-[10px] text-warning font-mono">
-            Read-only — this file is locked (Golden Config)
+          <span className="text-xs text-warning font-mono">
+            Read-only: this file is locked (Golden Config)
           </span>
         </div>
       )}

@@ -96,6 +96,7 @@ class Timeline:
         self._numbers: dict[str, int] = {}
         # The files whose origin matters, looked at around the tools in WATCHED.
         self.watch: Callable[[], list[str]] = list
+        self.is_added: Callable[[str], bool] = lambda name: False
         self._calls = 0
         self._thought = ""
         self._raw = ""
@@ -168,7 +169,8 @@ class Timeline:
         return self._numbers.get(_key(event))
 
     def _seen_by(self, event: ToolEvent) -> list[str]:
-        watched = self.watch() if event.tool in WATCHED else []
+        looks = event.tool in WATCHED or self.is_added(event.tool)
+        watched = self.watch() if looks else []
         return list(dict.fromkeys([*touched(event), *watched]))
 
     def after_tool(self, event: ToolEvent) -> None:

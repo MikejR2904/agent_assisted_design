@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { Loader2, Sparkles, Check, X } from 'lucide-react';
+import { Loader2, Check, X } from 'lucide-react';
 
 const DiffEditor = dynamic(
   () => import('@monaco-editor/react').then((m) => m.DiffEditor),
@@ -22,21 +22,20 @@ export function AISuggestionModal({
   title, original, modified, isLoading, language, onAccept, onClose,
 }: AISuggestionModalProps) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={onClose}>
       <div
-        className="w-[85vw] h-[75vh] flex flex-col bg-surface-raised border border-surface-overlay rounded-lg shadow-2xl overflow-hidden"
+        className="w-[85vw] h-[75vh] flex flex-col bg-surface-raised border border-surface-overlay rounded-lg shadow-float overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-surface-overlay flex-shrink-0">
           <span className="flex items-center gap-1.5 text-xs text-gray-300">
-            <Sparkles size={12} className="text-accent" />
             {title}
           </span>
           <div className="flex items-center gap-2">
             {!isLoading && modified !== null && (
               <button
                 onClick={onAccept}
-                className="flex items-center gap-1 px-2.5 py-1 rounded text-[11px] text-accent bg-accent/10 hover:bg-accent/20 transition-colors"
+                className="flex items-center gap-1 px-2.5 py-1 rounded text-xs text-gray-200 border border-surface-overlay hover:bg-surface-elevated transition-colors"
               >
                 <Check size={11} />
                 Accept
@@ -44,7 +43,7 @@ export function AISuggestionModal({
             )}
             <button
               onClick={onClose}
-              className="flex items-center gap-1 px-2.5 py-1 rounded text-[11px] text-gray-500 hover:text-gray-300 transition-colors"
+              className="flex items-center gap-1 px-2.5 py-1 rounded text-xs text-gray-500 hover:text-gray-300 transition-colors"
             >
               <X size={11} />
               {isLoading ? 'Cancel' : 'Reject'}

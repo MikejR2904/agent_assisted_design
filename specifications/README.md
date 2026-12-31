@@ -12,6 +12,7 @@ Draft 0.1.0 of Tensor-V. It is **not locked**: decisions in `assumptions/decisio
 | `design.yaml` | Name, version, and which categories an agent is shown at each stage |
 | `values.yaml` | Every number, once, with its source, and the rules that must hold between them |
 | `coverage.yaml` | The questions a specification has to answer, and where this one does |
+| `architectural/components.yaml` | What each block of the block diagram is for: its requirements and its files. The *Map* of Nailong shows it |
 | `functional/` `architectural/` `interface/` `ppa/` `pdk/` `verification/` `safety-security/` | One folder for each category of the framework document. `requirements.yaml` holds what must be true, the other files explain |
 | `assumptions/` | Open decisions, assumptions, and what in the proposal cannot stand |
 | `specification-manifest.yaml` | The list of files the SDK reads |
