@@ -11,13 +11,18 @@ module check;
   logic [31:0] imem[0:WORDS-1], dmem[0:WORDS-1];
   logic [71:0] steps[0:LONGEST-1], stores[0:LONGEST-1];
   int file, programs, step, store, quiet, cycles;
-  logic over;
+  logic over, clocked;
+  logic [31:0] imem_last, dmem_last;
 
   cpu dut (.*);
 
   always #5 clk = ~clk;
-  assign imem_rdata = imem[imem_addr[13:2]];
-  assign dmem_rdata = dmem[dmem_addr[13:2]];
+  assign imem_rdata = clocked ? imem_last : imem[imem_addr[13:2]];
+  assign dmem_rdata = clocked ? dmem_last : dmem[dmem_addr[13:2]];
+  always @(posedge clk) begin
+    imem_last <= imem[imem_addr[13:2]];
+    dmem_last <= dmem[dmem_addr[13:2]];
+  end
 
   function automatic logic [31:0] lanes(input logic [3:0] we, input logic [31:0] word);
     for (int i = 0; i < 4; i++) lanes[8*i+:8] = we[i] ? word[8*i+:8] : 8'h00;
@@ -84,6 +89,7 @@ module check;
 
   initial begin
     if (!$value$plusargs("programs=%d", programs)) $fatal(1, "how many programs?");
+    clocked = $test$plusargs("clocked");
     file = $fopen("programs.txt", "r");
     if (file == 0) $fatal(1, "there is no programs.txt");
     for (int n = 0; n < programs; n++) one(n);

@@ -175,7 +175,8 @@ write the CPU and its own tests, and then check it with programs that the agent 
     python -m tools.cpu_check FOLDER
 
 This compares every finished instruction and every store with a model, over each instruction at its edges and 200 random
-programs (`--random`, `--seed`). It answers a question that the agent's own tests cannot: whether a design that passes
+programs (`--random`, `--seed`). The harder task is `cpu_pipeline.md`, checked with `--pipeline`: the memories are clocked,
+and a limit on the cycles of each program makes a pipeline with forwarding necessary. It answers a question that the agent's own tests cannot: whether a design that passes
 them is right.
 
 ## Gates

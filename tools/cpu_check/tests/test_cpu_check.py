@@ -10,11 +10,25 @@ from pathlib import Path
 
 import pytest
 
-from tools.cpu_check.__main__ import check, judge, passed, told
+from tools.cpu_check.__main__ import allowed, check, judge, passed, told, with_speed
 from tools.cpu_check.programs import all_programs
 from tools.cpu_check.rv32i import TABLE, WORDS, Op, encode, run
 
 GOOD = Path(__file__).with_name("good_cpu.sv")
+PIPELINE = Path(__file__).with_name("good_pipeline.sv")
+HAZARDS = {
+    "no result of the instruction before": ("if (mem_v && mem_rd == r) return mem_value;", ""),
+    "no result of two before": ("return wb_v && wb_rd == r ? wb_value : old;", "return old;"),
+    "no result of three before": ("return wb_v && wb_rd == r ? wb_value : x[r];", "return x[r];"),
+    "the older result wins": (
+        "if (mem_v && mem_rd == r) return mem_value;",
+        "if (wb_v && wb_rd == r) return wb_value; if (mem_v && mem_rd == r) return mem_value;",
+    ),
+    "no wait after a load": ("assign stall = ex_v &&", "assign stall = 0 && ex_v &&"),
+    "a jump keeps the next one": ("id_v && !go && !stall", "id_v && !stall"),
+    "runs on after ecall": ("&& !(ex_v && ex_op == 7'h73);", ";"),
+    "waits after every load": ("&& ((use1 &&", "&& (1 || (use1 &&"),
+}
 FAULTS = {
     "sra": ("$signed(a) >>> y", "a >>> y"),
     "slt": ("$signed(a) < $signed(y)", "a < y"),
@@ -83,6 +97,28 @@ def test_a_simulation_that_stops_early_is_not_right():
     assert "programs not reached: 1" in told(found)
 
 
+def test_the_cycles_a_program_may_take_are_counted_from_what_it_ran():
+    ops = [
+        Op("lw", 1, 0),
+        Op("addi", 2, 1),
+        Op("lw", 3, 0),
+        Op("lui", 3, imm=3 << 3),
+        Op("lw", 0, 0),
+        Op("add", 4, 0, 0),
+        Op("jal", 0, imm=8),
+        Op("addi", 9),
+        Op("bne", 0, 0, 0, 8),
+        Op("ecall"),
+    ]
+    trace = run(ops, [0] * WORDS)
+    assert allowed(trace) == 9 + 2 * 1 + 1 + 8
+    programs = [("small", ops, [])]
+    for cycles, right in ((20, True), (21, False)):
+        text = f"good 0 steps 9 cycles {cycles}\nchecked 1\n"
+        found = with_speed(judge(text, programs, [trace]), text, programs, [trace])
+        assert passed(found) is right and ("too slow" in told(found)) is not right
+
+
 def cpu(tmp_path, text):
     (tmp_path / "rtl").mkdir()
     (tmp_path / "rtl/cpu.sv").write_text(text)
@@ -111,3 +147,23 @@ def test_a_planted_fault_is_found(tmp_path, monkeypatch, name):
     assert found["compiles"] and not passed(found), told(found)
     assert found["good"] > (0 if name == "ecall" else 10) and found["not reached"] == 0
     assert name == "x0" or name in {item["name"] for item in found["wrong"]}
+
+
+@real
+def test_a_right_pipeline_is_found_right(tmp_path, monkeypatch):
+    monkeypatch.delenv("NAILONG_VIVADO")
+    found = check(cpu(tmp_path, PIPELINE.read_text()), pipeline=True)
+    assert passed(found), told(found)
+    assert found["never seen right"] == [] and found["slow"] == []
+
+
+@real
+@pytest.mark.parametrize("name", HAZARDS)
+def test_a_planted_hazard_is_found(tmp_path, monkeypatch, name):
+    monkeypatch.delenv("NAILONG_VIVADO")
+    old, new = HAZARDS[name]
+    text = PIPELINE.read_text()
+    assert text.count(old) == 1
+    found = check(cpu(tmp_path, text.replace(old, new)), how_many=20, pipeline=True)
+    assert found["compiles"] and not passed(found), told(found)
+    assert bool(found["slow"]) is name.startswith("waits"), told(found)

@@ -1,8 +1,10 @@
 """Checks an RV32I CPU that somebody else wrote, with programs and a model of their own.
 
-    python -m tools.cpu_check FOLDER [--random 200] [--seed 1]
+    python -m tools.cpu_check FOLDER [--pipeline] [--random 200] [--seed 1]
 
-FOLDER/rtl holds the CPU, module ``cpu`` with the ports of cpu.md. Nothing in FOLDER is changed.
+FOLDER/rtl holds the CPU, module ``cpu`` with the ports of cpu.md, or with ``--pipeline`` the one of
+cpu_pipeline.md, which has clocked memories and a limit on the cycles that each program takes.
+Nothing in FOLDER is changed.
 Keep the outcome away from whoever writes the CPU until they say that it is ready: then a CPU that
 passes its own tests and is wrong shows as one.
 """
@@ -22,12 +24,15 @@ from typing import Any
 from tools.flow_tools import runner
 
 from .programs import Program, all_programs
-from .rv32i import TABLE, WORDS, Trace, encode, run
+from .rv32i import TABLE, WORDS, Op, Trace, encode, run
 
 HERE = Path(__file__).parent
+READS_TWO, READS_NONE, LOAD = {"R", "B", "S"}, {"U", "J"}, 0x03
 
 
-def check(folder: Path, seed: int = 1, how_many: int = 200) -> dict[str, Any]:
+def check(
+    folder: Path, seed: int = 1, how_many: int = 200, pipeline: bool = False
+) -> dict[str, Any]:
     """What was compared and, for each program that went wrong, where it did first."""
 
     sources = sorted(p for p in (folder / "rtl").rglob("*") if p.suffix in {".v", ".sv"})
@@ -48,7 +53,7 @@ def check(folder: Path, seed: int = 1, how_many: int = 200) -> dict[str, Any]:
         test = {
             "id": "CHECK",
             "top": "check",
-            "plusargs": [f"programs={len(programs)}"],
+            "plusargs": [f"programs={len(programs)}", *(["clocked"] if pipeline else [])],
             "seconds": runner.SECONDS,
         }
         files = [p.relative_to(folder).as_posix() for p in sources]
@@ -56,7 +61,37 @@ def check(folder: Path, seed: int = 1, how_many: int = 200) -> dict[str, Any]:
         if code:
             return {"compiles": False, "why": text[-2000:], "programs": len(programs)}
         text = runner.start_test(work, test, log)[1]
-    return judge(text, programs, traces)
+    found = judge(text, programs, traces)
+    return with_speed(found, text, programs, traces) if pipeline else found
+
+
+def with_speed(
+    found: dict[str, Any], text: str, programs: list[Program], traces: list[Trace]
+) -> dict[str, Any]:
+    """The same with the programs that took more cycles than cpu_pipeline.md allows."""
+
+    slow = []
+    for n, cycles in re.findall(r"^good (\d+) steps \d+ cycles (\d+)", text, re.M):
+        if int(cycles) > (most := allowed(traces[int(n)])):
+            slow.append({"program": programs[int(n)][0], "cycles": int(cycles), "allowed": most})
+    return {**found, "slow": slow}
+
+
+def allowed(trace: Trace) -> int:
+    places = [pc for pc, _, _ in trace.steps]
+    jumps = sum(after != pc + 4 for pc, after in zip(places, places[1:], strict=False))
+    waits = sum(
+        TABLE[op.name][1] == LOAD and op.rd in reads(after) - {0}
+        for op, after in zip(trace.ran, trace.ran[1:], strict=False)
+    )
+    return len(places) + 2 * jumps + waits + 8
+
+
+def reads(op: Op) -> set[int]:
+    form = TABLE[op.name][0]
+    if form in READS_NONE or op.name in {"fence", "ecall", "ebreak"}:
+        return set()
+    return {op.rs1, op.rs2} if form in READS_TWO else {op.rs1}
 
 
 def lay_out(program: Program) -> tuple[str, Trace]:
@@ -106,12 +141,14 @@ def judge(text: str, programs: list[Program], traces: list[Trace]) -> dict[str, 
 
 
 def passed(found: dict[str, Any]) -> bool:
-    return bool(found["compiles"]) and found["good"] == found["programs"] > 0
+    return (
+        bool(found["compiles"]) and found["good"] == found["programs"] > 0 and not found.get("slow")
+    )
 
 
 def told(found: dict[str, Any]) -> str:
     if not found["compiles"]:
-        return f"NOT RIGHT: it does not compile with the ports of cpu.md.\n{found['why']}"
+        return f"NOT RIGHT: it does not compile with the ports of its task.\n{found['why']}"
     lines = [
         "RIGHT" if passed(found) else "NOT RIGHT",
         f"programs: {found['good']} of {found['programs']} as the model",
@@ -127,6 +164,12 @@ def told(found: dict[str, Any]) -> str:
             f"{first['step']} ({first['what']}): {first['instruction']}, got {first['got']}, "
             f"wanted {first['wanted']}"
         )
+    if slow := found.get("slow"):
+        worst = max(slow, key=lambda item: item["cycles"] - item["allowed"])
+        lines.append(
+            f"too slow in {len(slow)} program(s), such as {worst['program']}: "
+            f"{worst['cycles']} cycles, {worst['allowed']} allowed"
+        )
     if found["not reached"]:
         lines.append(f"programs not reached: {found['not reached']}. {found['end']}")
     return "\n".join(lines)
@@ -135,12 +178,13 @@ def told(found: dict[str, Any]) -> str:
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cpu_check")
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--pipeline", action="store_true")
     parser.add_argument("--random", type=int, default=200)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--json", type=Path)
     asked = parser.parse_args(arguments)
     try:
-        found = check(asked.folder, asked.seed, asked.random)
+        found = check(asked.folder, asked.seed, asked.random, asked.pipeline)
     except ValueError as error:
         print(error, file=sys.stderr)
         return 2
