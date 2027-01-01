@@ -234,20 +234,20 @@ Rules for anyone who adds a page. They stand in `tailwind.config.js`, `component
 | Page | What | Kept in |
 | --- | --- | --- |
 | General | Colours, the editor, the agents and keys of the classic chat | this browser |
-| Models | Services with their keys, and which model does the chats, the small tasks and the replacing | `~/.config/nailong/config.toml` |
+| Models | Services with their keys, and which model does the chats, the small tasks and the replacing | `~/.nailong/config.toml` |
 | Agents | Agents the chat can hand work to, each with its own model and rights | see below |
 | Extensions | What comes with Nailong, and your own tools, hooks, MCP servers and skills | see *Extensions* |
-| Permissions | Most steps, most money, the web, what is always allowed | `~/.config/nailong/config.toml`, `permissions.toml` |
+| Permissions | Most steps, most money, the web, what is always allowed | `~/.nailong/config.toml`, `permissions.toml` |
 | Memory | Rules in every request, findings to accept, notes, wiki, instruction files | `.nailong/` of the folder, pinned rules also in your own |
 | Learning | Lessons to accept or take back, the errors behind them, skills, and files of what was learned that something other than Nailong changed (not used until you accept them) | `.nailong/lessons`, `.gates/lessons.jsonl` |
-| Schedules | Work at set times in this folder, each time in a new chat | `~/.config/nailong/nailong-app-schedules.json` |
+| Schedules | Work at set times in this folder, each time in a new chat | `~/.nailong/nailong-app-schedules.json` |
 | Usage | Money, turns, time and tokens by model and day, and numbers of the chip flow | counted from `.nailong/chats`, `.nailong/small-tasks.jsonl`, `.gates` |
 | Git | Name and email for commits, style of suggested messages, whether the agent may commit or push | `.git/config`, this browser, `config.toml` |
 
 - **One key for everything.** The chats, the agents, help in the editor and commit messages ask the services under
   *Models*. The key is in the credential store of the computer. The page can save or remove it and never shows it.
   Only the classic chat has keys of its own.
-- **Agents are files.** `~/.config/nailong/agents/NAME.md` is there in every folder, `.nailong/agents/NAME.md` in one,
+- **Agents are files.** `~/.nailong/agents/NAME.md` is there in every folder, `.nailong/agents/NAME.md` in one,
   and the page copies them from one to the other. Agents in `.claude/agents` are used too. When a name is there twice,
   the one of the folder counts. To share agents of a folder, let git keep `.nailong/agents`.
 - **Prices** are saved when a service that says them is asked for its models, as OpenRouter does. A call without a
@@ -268,9 +268,9 @@ switch. The files are the ones the `nailong` command uses, so both agree.
 
 | What | How it is added | Kept in |
 | --- | --- | --- |
-| Tool | Write the Python function, or let the agent write it with `propose_tool` | `.nailong/tools`, `~/.config/nailong/tools` |
+| Tool | Write the Python function, or let the agent write it with `propose_tool` | `.nailong/tools`, `~/.nailong/tools` |
 | Hook | Choose the moment, the tools, the command, and whether a failure stops the action | `[[hooks]]` in `config.toml` |
-| MCP server | Give the command or the address, start it once, tick the tools it may offer | `~/.config/nailong/mcp.json` |
+| MCP server | Give the command or the address, start it once, tick the tools it may offer | `~/.nailong/mcp.json` |
 | Skill | Write when to use it and its steps | `.nailong/skills` |
 
 - **A tool waits for you.** The page reads the file without running it. *Try it once* runs it in a copy of the folder,

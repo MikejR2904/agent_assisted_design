@@ -28,7 +28,7 @@ def put(place: str) -> str:
 @pytest.fixture
 def put(chip, tmp_path):  # noqa: F811
     def write(says="", quiet=False):
-        path = tmp_path / "home/.config/nailong/tools/put.py"
+        path = tmp_path / "home/.nailong/tools/put.py"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(PUT.format(says=says, quiet=quiet, project=chip), "utf-8")
 
@@ -117,7 +117,7 @@ app.run()
 def test_the_same_holds_for_an_mcp_server_and_one_that_is_gone_is_left_out(start, chip, tmp_path):  # noqa: F811
     script = tmp_path / "server.py"
     script.write_text(SERVER, "utf-8")
-    config = tmp_path / "home/.config/nailong/config.toml"
+    config = tmp_path / "home/.nailong/config.toml"
     held = config.read_text("utf-8") if config.is_file() else ""
     config.parent.mkdir(parents=True, exist_ok=True)
     more = f"""

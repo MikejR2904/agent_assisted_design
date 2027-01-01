@@ -42,7 +42,7 @@ def page(tmp_path, keys, monkeypatch):
     monkeypatch.setenv("NAILONG_ANCHOR_HOME", str(tmp_path / "anchor"))
     project, home = tmp_path / "folder", tmp_path / "home"
     project.mkdir()
-    file = home / ".config/nailong/config.toml"
+    file = home / ".nailong/config.toml"
     file.parent.mkdir(parents=True)
     file.write_text(OLD_WAY, encoding="utf-8")
     model = Model()

@@ -165,7 +165,7 @@ def test_a_server_waits_is_asked_for_its_tools_and_limited(page, tmp_path):  # n
 
 
 def test_the_log_holds_no_key_of_a_server(page):  # noqa: F811
-    file = page.home / ".config/nailong/mcp.json"
+    file = page.home / ".nailong/mcp.json"
     spec = {"url": "https://u:pw@x.example/mcp?key=secret", "headers": {"Authorization": "secret"}}
     file.write_text(json.dumps({"mcpServers": {"far": spec}}), "utf-8")
     page.post("change-server", name="far", on=True)
@@ -200,7 +200,7 @@ def test_a_chat_notes_the_versions_it_starts_with(start, project, tmp_path):
 
     from tools.flow_agent.evidence import evidence
 
-    file = tmp_path / "home/.config/nailong/tools/count.py"
+    file = tmp_path / "home/.nailong/tools/count.py"
     file.parent.mkdir(parents=True)
     file.write_text(COUNT, "utf-8")
     trust(tmp_path / "home", file)

@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from nailong_cli.places import user_directory
 from nailong_cli.schedule import UNATTENDED_MODES, Scheduled, check_when, is_due
 
 from .copies import CHATS
@@ -24,7 +25,7 @@ from .events import read_events
 if TYPE_CHECKING:
     from .server import Chats
 
-FILE = Path(".config/nailong/nailong-app-schedules.json")
+FILE = "nailong-app-schedules.json"
 CONDITION = "agent-assisted"
 LONGEST_SECONDS = 30 * 60
 EVERY_SECONDS = 30
@@ -52,7 +53,7 @@ class Planned:
 
 class Schedules:
     def __init__(self, home: Path) -> None:
-        self._path = home / FILE
+        self._path = user_directory(home) / FILE
         self._lock = threading.Lock()
 
     def shown(self, project: Path) -> dict[str, Any]:

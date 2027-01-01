@@ -1,6 +1,6 @@
 """The helpers the agent of a chat can hand work to, and where each one is kept.
 
-A helper is a Markdown file. In ``~/.config/nailong/agents`` it is there in every folder, in
+A helper is a Markdown file. In ``~/.nailong/agents`` it is there in every folder, in
 ``.nailong/agents`` only in that folder, and it can be copied from one to the other. Files in the
 ``.claude/agents`` folders are used too and are left as they are.
 """

@@ -1,6 +1,6 @@
 """The settings of nailong as a person sees and changes them on the page.
 
-They are in ``~/.config/nailong/config.toml``, the file the nailong command reads, so both always
+They are in ``~/.nailong/config.toml``, the file the nailong command reads, so both always
 agree. A key goes into the credential store of the operating system. It is never put in a file and
 never sent back to the page.
 """
