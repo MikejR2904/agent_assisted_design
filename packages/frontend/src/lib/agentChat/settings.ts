@@ -95,6 +95,8 @@ export interface Learning {
   lessons: Lesson[];
   errors: Array<{ id: string; text: string; cause: string; repaired: boolean; note: string }>;
   decisions: Array<{ id: string; question: string; default: string; status: string }>;
+  /** Files of what was learned that something else changed. Nothing in them is used. */
+  changed: Array<{ file: string; what: string; why: string }>;
   /** Why the decisions of the specification cannot be shown, if they cannot. */
   unread: string;
   skills: Array<{ name: string; gate: string; status: string; description: string }>;

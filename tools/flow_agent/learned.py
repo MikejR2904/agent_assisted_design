@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from nailong_cli.discoveries import DiscoveryStore
+from nailong_cli.journal import project_journals
 from nailong_cli.knowledge import KnowledgeBase
 from nailong_cli.lessons import Lessons
 from nailong_cli.memory import load_memory
@@ -119,7 +120,26 @@ class Learned:
             | {"description": skill.definition.description}
             for skill in read_skills(SKILLS)
         ]
-        return {"lessons": lessons, "errors": errors, **shown}
+        return {"lessons": lessons, "errors": errors, "changed": self.changed(), **shown}
+
+    def changed(self) -> list[dict[str, str]]:
+        """The files of what was learned that something else changed. They are not used."""
+
+        found = []
+        for journal in project_journals(self.project / ".nailong"):
+            if (why := journal.problem()) is not None:
+                shown = journal.path.relative_to(self.project).as_posix()
+                found.append({"file": shown, "what": journal.what, "why": why})
+        return found
+
+    def accept_changed(self, file: str) -> None:
+        """A person looked at a changed file and says that it is right as it is now."""
+
+        for journal in project_journals(self.project / ".nailong"):
+            if journal.path.relative_to(self.project).as_posix() == file:
+                journal.trust()
+                return
+        raise ValueError(f"{file} is not a file of what was learned")
 
     def _decisions(self) -> list[dict[str, Any]]:
         found = read(self.project / "specifications").decisions.values()

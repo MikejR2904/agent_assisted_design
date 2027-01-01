@@ -5,6 +5,7 @@ The stand-ins print what the real ones print, taken from their documentation. No
 
 from __future__ import annotations
 
+import asyncio
 import json
 import subprocess
 import sys
@@ -245,3 +246,9 @@ def test_a_job_waits_for_its_gate(chip):
     with pytest.raises(ValueError, match="waits for gate G1-specification"):
         work.pack(open_gates(chip), "run_lint")
     assert not (chip / Path(".nailong")).exists()
+
+
+def test_a_report_says_which_files_it_was_made_from(gates, installed):
+    [lint, *_] = work.chip_tools(gates, lambda name, tests: True)
+    used = {item.path: item.sha256 for item in asyncio.run(lint.run({})).files_used}
+    assert used and used == gates.inputs("lint")

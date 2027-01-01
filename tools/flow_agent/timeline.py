@@ -13,6 +13,7 @@ from nailong_agent_sdk.foundations.hashing import canonical_hash, sha256_hex
 from nailong_agent_sdk.starter import Answer, ToolEvent
 from nailong_cli.apply_patch import patch_paths
 from nailong_cli.approvals import COMMAND_TOOLS
+from nailong_cli.closing import REPORT
 from nailong_cli.render import AnswerStreamer, Rationale, output_text
 
 LONGEST_OUTPUT = 20_000
@@ -204,6 +205,9 @@ class Timeline:
             self._finish_text()
             if answer.text and answer.text.strip() != self._last_text.strip():
                 self._keep("text", text=answer.text)
+        elif REPORT in (answer.reason or ""):
+            self._finish_text()
+            self._keep("notice", text=answer.reason, level="info")
         failure = getattr(answer.result, "failure", None)
         self.end_turn(
             str(answer.status),

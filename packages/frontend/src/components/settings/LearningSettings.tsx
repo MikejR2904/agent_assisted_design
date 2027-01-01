@@ -2,7 +2,7 @@
 
 import { useSettings } from '@/hooks/useSettings';
 import type { Learning, Lesson } from '@/lib/agentChat/settings';
-import { CARD, Decide, Group, Page } from './controls';
+import { CARD, Decide, Group, Page, PLAIN } from './controls';
 
 const WAITS = new Set(['proposed', 'disputed']);
 
@@ -17,6 +17,17 @@ export function LearningSettings({ workspace }: { workspace: string }) {
     <Page title="Learning" about="Nailong keeps its errors and proposes lessons from them. No agent gets a lesson before you accept it." problem={problem} loading={!data}>
       {data && (
         <>
+          {data.changed.length > 0 && (
+            <Group title="Changed outside Nailong" about="Nothing in these files is used until you have looked at them.">
+              {data.changed.map((item) => (
+                <div key={item.file} className={`space-y-2 ${CARD}`}>
+                  <p className="text-gray-100">{item.file}</p>
+                  <p className="break-words text-warning">{item.why}</p>
+                  <button onClick={() => change('accept-changed', { file: item.file })} className={PLAIN}>It is right as it is now</button>
+                </div>
+              ))}
+            </Group>
+          )}
           <Group title="Lessons that wait for you">
             {waiting.length === 0 && <p className="text-sm text-gray-500">None. A lesson needs errors that were repaired.</p>}
             {waiting.map((item) => (

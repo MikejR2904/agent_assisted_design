@@ -19,6 +19,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from nailong_agent_sdk.foundations.contracts import AgentFailure
 from nailong_agent_sdk.foundations.errors import AgentSdkError
 from nailong_agent_sdk.observability.telemetry_models import DecisionSource, TelemetryAuthority
 from nailong_agent_sdk.starter import Decision, ToolEvent
@@ -33,6 +34,7 @@ from nailong_cli.console import Console
 from nailong_cli.cost import BudgetReached
 from nailong_cli.factory import Parts
 from nailong_cli.handing_over import history_room
+from nailong_cli.live import BY_PERSON
 from nailong_cli.repl import command_descriptions
 from nailong_cli.state import ReplState
 from nailong_cli.turns import PromptRefused, run_turn, switch_agent
@@ -158,13 +160,14 @@ class Chat:
 
     def _out_of_time(self, seconds: float) -> None:
         self.events.keep("notice", text=f"Stopped after {seconds / 60:g} minutes.", level="error")
-        self.stop()
+        said = f"The time of {seconds / 60:g} minutes was used up."
+        self.stop(AgentFailure(code="TIME_USED_UP", message=said))
 
     @property
     def _nobody_there(self) -> bool:
         return self._alone or self.condition == "nhil"
 
-    def stop(self) -> list[str]:
+    def stop(self, because: AgentFailure = BY_PERSON) -> list[str]:
         """Interrupt what runs. Messages that wait in the queue are not sent and come back."""
 
         self._stopped.set()
@@ -181,7 +184,7 @@ class Chat:
             job[1].cancel()
         if self._state is not None:
             self._state.live.clear_queue()
-            self._state.live.cancel_all()
+            self._state.live.cancel_all(because)
         self._release("stopped")
         self._tell_state()
         return unsent
@@ -261,7 +264,7 @@ class Chat:
         return {name: text for name, text in found.items() if name[1:] not in NOT_HERE}
 
     def close(self) -> None:
-        self.stop()
+        self.stop(AgentFailure(code="PROGRAM_CLOSED", message="The chat was closed."))
         self._jobs.put(None)
         self._thread.join(timeout=30)
         self.events.close()

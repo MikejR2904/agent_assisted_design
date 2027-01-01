@@ -5,10 +5,13 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
+from nailong_agent_sdk.developer_tools.diagnose import diagnose_run
+from nailong_agent_sdk.observability.telemetry_store import TelemetryStore
 from nailong_agent_sdk.starter import ModelSetup
 
 from tools.flow_agent import copies
@@ -189,9 +192,11 @@ def test_a_run_ends_at_its_limits(chats, project):
     import threading
 
     never = threading.Event()
-    chats.model.turns = [never, final("late")]
+    write = call("write_file", path="cpu.v", content="module cpu; endmodule")
+    chats.model.turns = [write, never, final("late")]
     chat = chats.open("slow", str(project), "agent-assisted")
-    chat.send_alone("take your time", 0.5, 0.5)
+    chat.settings(mode="accept-edits")
+    chat.send_alone("take your time", 0.5, 3)
     try:
         end = wait_for(chat, "turn_end")
     finally:
@@ -199,6 +204,12 @@ def test_a_run_ends_at_its_limits(chats, project):
     assert end["status"] in {"cancelled", "interrupted", "stopped"}
     notes = [event["text"] for event in chat.events.kept if event["type"] == "notice"]
     assert any(text.startswith("Stopped after") for text in notes)
+    [stands] = [text for text in notes if "Where it stands, from the record" in text]
+    assert "Files changed: cpu.v" in stands
+    root = project / ".nailong" / "workspace"
+    with closing(TelemetryStore(root, read_only=True)) as record:
+        [run] = record.run_ids_for_event("agent.terminated")
+    assert diagnose_run(root, run).terminal.code == "TIME_USED_UP"
 
 
 @pytest.mark.parametrize(

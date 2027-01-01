@@ -116,6 +116,11 @@ Such a report says *Look again* at its gate until the number is good or the chan
 was changed, added or left out, lists who allowed or decided what, and checks the logs of gates, lessons and causes
 line by line. It ends with what the check cannot catch.
 
+The tools that check the design note which files they read. When a report is bad, the record therefore leads on to
+the files that had to change before the same tool passed, and to the message that wrote each of them. It does not
+say whether the old file was wrong or the new one only lets the check pass: that is for you to look at. A report
+that came back from another computer has no such note.
+
 *Read the log* opens what was recorded for one message. *Turn by turn* shows each call of the model with its time and
 tokens, what it was sent, what each tool was given and gave back, who allowed it, and the files it wrote. *Every
 event* lists both chains line by line, with search. Long texts are shortened on the page and whole in the download.
@@ -233,7 +238,7 @@ Rules for anyone who adds a page. They stand in `tailwind.config.js`, `component
 | Extensions | What comes with Nailong, and your own tools, hooks, MCP servers and skills | see *Extensions* |
 | Permissions | Most steps, most money, the web, what is always allowed | `~/.config/nailong/config.toml`, `permissions.toml` |
 | Memory | Rules in every request, findings to accept, notes, wiki, instruction files | `.nailong/` of the folder, pinned rules also in your own |
-| Learning | Lessons to accept or take back, the errors behind them, skills | `.nailong/lessons`, `.gates/lessons.jsonl` |
+| Learning | Lessons to accept or take back, the errors behind them, skills, and files of what was learned that something other than Nailong changed (not used until you accept them) | `.nailong/lessons`, `.gates/lessons.jsonl` |
 | Schedules | Work at set times in this folder, each time in a new chat | `~/.config/nailong/nailong-app-schedules.json` |
 | Usage | Money, turns, time and tokens by model and day, and numbers of the chip flow | counted from `.nailong/chats`, `.nailong/small-tasks.jsonl`, `.gates` |
 | Git | Name and email for commits, style of suggested messages, whether the agent may commit or push | `.git/config`, this browser, `config.toml` |

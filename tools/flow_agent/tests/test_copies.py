@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from nailong_agent_sdk.starter import ModelSetup, ToolEvent
+from nailong_cli.journal import Journal
 
 from tools.flow_agent import copies
 from tools.flow_agent.chat import CHATS, Chat
@@ -218,3 +219,34 @@ def test_two_chats_work_at_the_same_time_and_the_fork_goes_on_after_its_files_ar
     with pytest.raises(ValueError, match="were removed"):
         again.rewind(wait_for(again, "turn_start", 2)["seq"], files=True, conversation=False)
     again.close()
+
+
+def lessons(folder):
+    return Journal(folder / ".nailong/lessons/journal.jsonl", "lessons")
+
+
+def test_what_a_fork_learned_is_added_and_sealed_and_the_fork_can_go_on(project):
+    lessons(project).append({"event": "x", "id": "1"})
+    told = copies.make(project, "c", [], {})
+    there = lessons(files(project, told))
+    assert there.require() == [{"event": "x", "id": "1"}]
+    there.append({"event": "x", "id": "2"})
+    lessons(project).append({"event": "x", "id": "3"})
+    copies.remove(project, told["id"])
+    assert [item["id"] for item in lessons(project).require()] == ["1", "3", "2"]
+
+
+def test_a_changed_file_of_a_fork_is_left_out_and_one_of_the_folder_stops_the_choice(project):
+    lessons(project).append({"event": "x", "id": "1"})
+    told = copies.make(project, "c", [], {})
+    other = copies.make(project, "d", [], {})
+    with lessons(files(project, told)).path.open("a") as file:
+        file.write('{"event":"x","id":"2"}\n')
+    assert copies.remove(project, told["id"])["not_learned"] == ["lessons"]
+    assert len(lessons(project).require()) == 1
+    with lessons(project).path.open("a") as file:
+        file.write('{"event":"x","id":"3"}\n')
+    with pytest.raises(ValueError, match="line 2 has no seal"):
+        copies.remove(project, other["id"])
+    assert files(project, other).is_dir()
+    assert not lessons(files(project, copies.make(project, "e", [], {}))).path.exists()

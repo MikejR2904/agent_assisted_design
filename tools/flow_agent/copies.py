@@ -27,6 +27,7 @@ from typing import Any
 from nailong_agent_sdk.foundations.hashing import canonical_hash, sha256_hex
 from nailong_agent_sdk.starter.chain_log import ChainedLog
 from nailong_cli.checkpoints import SKIPPED_DIRECTORIES
+from nailong_cli.journal import Journal, project_journals
 
 from tools.flow_gates.signed import signing
 
@@ -42,8 +43,6 @@ GATE_LOGS = (
     ".gates/log.jsonl", ".gates/lessons.jsonl", ".gates/causes.jsonl", ".gates/runs.jsonl",
 )  # fmt: skip
 PEOPLE = ".gates/people.yaml"
-# What was learned is a list of lines, so what is new in a copy can be added to the first list.
-JOURNALS = ("lessons", "discoveries", "errors", "inquiries")
 # Records of work that was done elsewhere. A copy begins its own.
 LEFT_BEHIND = {
     "backups", "chats", "checkpoints", "claims", "clipboard", "copies", "events", "exports",
@@ -168,6 +167,7 @@ def _take_along(project: Path, target: Path, sessions: Iterable[str]) -> None:
             if item.name not in LEFT_BEHIND:
                 copy = shutil.copytree if item.is_dir() else shutil.copy2
                 copy(item, target / KEPT / item.name)
+    _settle_journals(project, target)
     for name in sessions:
         _put(
             target / SESSIONS / f"{name}.jsonl", (project / SESSIONS / f"{name}.jsonl").read_bytes()
@@ -207,6 +207,7 @@ def keep(root: Path, name: str, digest: str, reason: str, numbers: Any) -> dict[
     planned = plan(root, name)
     if planned["digest"] != digest:
         raise ValueError("a file changed since you looked at it; look again")
+    _learned_can_be_added(root)
     folder = root / COPIES / name
     source = folder / FILES
     touched = [*planned["write"], *planned["delete"]]
@@ -217,13 +218,14 @@ def keep(root: Path, name: str, digest: str, reason: str, numbers: Any) -> dict[
         (root / item).unlink()
     before = len(ChainedLog(root / GATE_LOGS[0], "The gate log").read())
     _add_gate_records(root, source, name)
-    _add_what_was_learned(root, source)
+    unread = _add_what_was_learned(root, source)
     now = digests(root)
     return _note(
         root,
         {
             "kind": "kept",
             "copy": name,
+            "not_learned": unread,
             "reason": reason.strip(),
             "instead_of": [
                 c["id"] for c in listed(root) if c["id"] != name and c["state"] == "open"
@@ -274,11 +276,12 @@ def remove(root: Path, name: str) -> dict[str, Any]:
     told = about(root, name)
     if told["state"] != "open":
         raise ValueError(f"the files of fork {name} are gone already")
+    _learned_can_be_added(root)
     folder = root / COPIES / name
     source = folder / FILES
     planned = plan(root, name)
     _save(folder / LAST, source, planned["write"])
-    _add_what_was_learned(root, source)
+    unread = _add_what_was_learned(root, source)
     for path in (source / CHATS).glob("*.jsonl"):
         lines = [json.loads(line) for line in path.read_text("utf-8").splitlines() if line.strip()]
         text = "".join(_line({**line, "elsewhere": name}) for line in lines)
@@ -294,7 +297,7 @@ def remove(root: Path, name: str) -> dict[str, Any]:
     if source.exists():
         shutil.rmtree(source, onexc=_force)
     told |= {"state": "removed", "removed_at": _now(), "differed": planned["write"]}
-    told |= {"branch": branch}
+    told |= {"branch": branch, "not_learned": unread}
     _write(folder, told)
     _note(root, {"kind": "removed", "copy": name, "differed": planned["write"]})
     return told
@@ -330,10 +333,38 @@ def _reports_from_before(root: Path, count: int) -> None:
         log.append({**_bare(record), "again": True})
 
 
-def _add_what_was_learned(root: Path, source: Path) -> None:
-    for journal in JOURNALS:
-        item = f".nailong/{journal}/journal.jsonl"
-        _add_lines(root / item, source / item)
+def _settle_journals(project: Path, target: Path) -> None:
+    """Let the copy go on with what was learned. A file that something else changed is not used in
+    the folder either, so the copy begins without it."""
+
+    for held, copy in zip(_journals(project), _journals(target), strict=True):
+        if held.problem() is not None:
+            copy.path.unlink(missing_ok=True)
+        copy.moved_here()
+
+
+def _learned_can_be_added(root: Path) -> None:
+    for journal in _journals(root):
+        journal.require()
+
+
+def _add_what_was_learned(root: Path, source: Path) -> list[str]:
+    """Add what the copy learned, and say which of its files something else had changed: those are
+    left out."""
+
+    left_out = []
+    for held, copy in zip(_journals(root), _journals(source), strict=True):
+        if copy.problem() is not None:
+            left_out.append(copy.what)
+        else:
+            held.take_over(copy)
+    return left_out
+
+
+def _journals(folder: Path) -> list[Journal]:
+    """What was learned. The steps of plans belong to the chats of one folder."""
+
+    return [item for item in project_journals(folder / KEPT) if item.path.parent.name != "tasks"]
 
 
 def _add_lines(here: Path, there: Path) -> None:

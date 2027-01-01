@@ -20,7 +20,7 @@ from typing import Any, Literal
 import yaml
 from nailong_agent_sdk.foundations.contracts import StrictModel
 from nailong_agent_sdk.foundations.hashing import sha256_hex
-from nailong_agent_sdk.starter import tool
+from nailong_agent_sdk.starter import note_files_used, tool
 from pydantic import Field
 
 from tools.flow_gates.gates import Gates, Verdict, explain
@@ -112,6 +112,7 @@ def run_here(gates: Gates, name: str) -> str:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as made:
         folder = Path(made)
         _lay_out(gates.root, folder, job)
+        note_files_used(folder, job["files"])
         try:
             done = runner.run(folder, job)
         except ToolFailed as error:

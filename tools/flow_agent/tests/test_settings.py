@@ -220,3 +220,15 @@ def test_a_lesson_of_the_chip_flow_is_decided_by_a_named_person(page):
     page.post("lesson", by="Ada", **given)
     assert page.get("learning")["lessons"][0]["status"] == "accepted"
     assert {item["of"] for item in page.get("usage")["chip"]} >= {"flow__gates_open__count"}
+
+
+def test_a_file_changed_by_something_else_is_shown_and_a_person_can_accept_it(page):
+    path = page.folder / ".nailong/lessons/journal.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"event":"x","id":"l-1"}\n', encoding="utf-8")
+    [changed] = page.get("learning")["changed"]
+    assert changed["file"] == ".nailong/lessons/journal.jsonl" and "no" in changed["why"]
+    with pytest.raises(ValueError, match="is not a file of what was learned"):
+        page.post("accept-changed", file="cpu.md")
+    page.post("accept-changed", file=changed["file"])
+    assert page.get("learning")["changed"] == []
