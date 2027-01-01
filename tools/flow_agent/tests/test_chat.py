@@ -305,3 +305,22 @@ def test_what_a_chat_has_spent_counts_after_a_restart(start, project):
     lines = "\n".join(json.dumps({**item, "unpriced": 0}) for item in paid)
     (chats / "chat.jsonl").write_text(lines + "\n")
     assert start(final("hi")).about()["spent"] == "0.12"
+
+
+def test_an_answer_in_its_json_form_after_some_words_is_shown_once_and_plain(start):
+    from nailong_agent_sdk.agent.model import ModelTextDelta
+
+    chat = start(final("All right."))
+    inner = chat.model.next_turn
+
+    async def speaks_first(context):
+        said = 'All tests pass.\n\n{"type":"final","output":{"status":"complete","answer":"x"}}'
+        for at in range(0, len(said), 7):
+            chat._line.on_stream(ModelTextDelta(text=said[at : at + 7]))
+        return await inner(context)
+
+    chat.model.next_turn = speaks_first
+    chat.send("go")
+    wait_for(chat, "turn_end")
+    texts = [event["text"] for event in chat.events.kept if event["type"] == "text"]
+    assert texts == ["All tests pass.", "All right."]

@@ -108,13 +108,14 @@ def test_the_cycles_a_program_may_take_are_counted_from_what_it_ran():
         Op("jal", 0, imm=8),
         Op("addi", 9),
         Op("bne", 0, 0, 0, 8),
+        Op("beq", 0, 0, 0, 4),
         Op("ecall"),
     ]
     trace = run(ops, [0] * WORDS)
-    assert allowed(trace) == 9 + 2 * 1 + 1 + 8
+    assert allowed(trace) == 10 + 2 * 2 + 1 + 8
     programs = [("small", ops, [])]
-    for cycles, right in ((20, True), (21, False)):
-        text = f"good 0 steps 9 cycles {cycles}\nchecked 1\n"
+    for cycles, right in ((23, True), (24, False)):
+        text = f"good 0 steps 10 cycles {cycles}\nchecked 1\n"
         found = with_speed(judge(text, programs, [trace]), text, programs, [trace])
         assert passed(found) is right and ("too slow" in told(found)) is not right
 

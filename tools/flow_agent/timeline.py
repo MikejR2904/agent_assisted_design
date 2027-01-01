@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import difflib
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -20,6 +21,7 @@ LONGEST_OUTPUT = 20_000
 LONGEST_ARGUMENT = 100_000
 LONGEST_DIFF_LINES = 1_500
 WHY = 600
+_ANSWER = re.compile(r'\{\s*"type"\s*:\s*"final"')
 _UNDER = {
     "write_specification": "specifications",
     "change_specification": "specifications",
@@ -135,7 +137,9 @@ class Timeline:
             self._raw += event.text
             piece = self._streamer.feed(event.text)
             if not self._raw.lstrip().startswith(("{", "```")):
-                piece = event.text if self._shown else self._raw
+                said = _before_the_answer(self._raw)
+                piece = said[len(self._shown) :]
+                self._shown = said[: len(self._shown)]
             if piece:
                 self._shown += piece
                 self._pass_on("text_piece", text=piece)
@@ -259,3 +263,9 @@ def _shorter(value: Any) -> Any:
     if isinstance(value, str) and len(value) > LONGEST_ARGUMENT:
         return value[:LONGEST_ARGUMENT] + f"\n… {len(value) - LONGEST_ARGUMENT} more characters"
     return value
+
+
+def _before_the_answer(text: str) -> str:
+    """What was said before the answer in its JSON form, which is shown on its own."""
+
+    return _ANSWER.split(text, maxsplit=1)[0].rstrip() if _ANSWER.search(text) else text

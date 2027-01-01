@@ -90,6 +90,7 @@ class Trace:
     steps: list[tuple[int, int, int]] = field(default_factory=list)  # pc, rd, value
     stores: list[tuple[int, int, int]] = field(default_factory=list)  # address, bytes, word
     ran: list[Op] = field(default_factory=list)
+    jumps: int = 0  # With the taken branches, also those to the next instruction.
 
 
 def run(program: list[Op], data: list[int], most: int = 20_000) -> Trace:
@@ -123,6 +124,7 @@ def _do(op: Op, x: list[int], pc: int, data: list[int], told: Trace) -> tuple[in
             "bltu": a < b,
             "bgeu": a >= b,
         }[name]
+        told.jumps += jumps
         return None, pc + imm if jumps else after
     if form == "S":
         _store(name, (a + imm) & MASK, b, data, told)
@@ -133,6 +135,7 @@ def _do(op: Op, x: list[int], pc: int, data: list[int], told: Trace) -> tuple[in
         return imm << 12, after
     if name == "auipc":
         return pc + (imm << 12), after
+    told.jumps += name in {"jal", "jalr"}
     if name == "jal":
         return after, (pc + imm) & MASK
     if name == "jalr":

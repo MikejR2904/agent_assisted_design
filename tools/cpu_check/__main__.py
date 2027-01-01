@@ -78,13 +78,11 @@ def with_speed(
 
 
 def allowed(trace: Trace) -> int:
-    places = [pc for pc, _, _ in trace.steps]
-    jumps = sum(after != pc + 4 for pc, after in zip(places, places[1:], strict=False))
     waits = sum(
         TABLE[op.name][1] == LOAD and op.rd in reads(after) - {0}
         for op, after in zip(trace.ran, trace.ran[1:], strict=False)
     )
-    return len(places) + 2 * jumps + waits + 8
+    return len(trace.steps) + 2 * trace.jumps + waits + 8
 
 
 def reads(op: Op) -> set[int]:
