@@ -24,6 +24,7 @@ from tools.flow_tools.work import TOOLS, chip_tools, missing
 from tools.spec_studio.behaviours import Behaviours
 from tools.spec_studio.studio import Studio
 
+from .assumed import for_the_agent
 from .fence import MADE_BY_THE_FLOW, OPENED_BY, Fence, folder_of
 from .timeline import touched
 
@@ -104,6 +105,7 @@ def follow_the_flow(
     verdicts = gates.verdicts()
     now = next((item.gate for item in verdicts if not item.open), verdicts[-1].gate)
     texts = [ABOUT.format(state="\n".join(f"- {v.gate}: {v.state}" for v in verdicts))]
+    texts += for_the_agent(project)
     texts += [lesson.content for lesson in lessons.give(now)]
     parts.system_append = "\n\n".join([*filter(None, [parts.system_append]), *texts])
     return gates

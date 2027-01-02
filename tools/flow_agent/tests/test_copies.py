@@ -250,3 +250,12 @@ def test_a_changed_file_of_a_fork_is_left_out_and_one_of_the_folder_stops_the_ch
         copies.remove(project, other["id"])
     assert files(project, other).is_dir()
     assert not lessons(files(project, copies.make(project, "e", [], {}))).path.exists()
+
+
+def test_lessons_begun_in_the_folder_and_in_a_fork_stay_two(project):
+    told = copies.make(project, "both", [], {})
+    lessons(project).append({"event": "x", "id": "l-0001", "text": "mine"})
+    lessons(files(project, told)).append({"event": "x", "id": "l-0001", "text": "theirs"})
+    copies.remove(project, told["id"])
+    found = [(item["id"], item["text"]) for item in lessons(project).require()]
+    assert found == [("l-0001", "mine"), ("l-0002", "theirs")]

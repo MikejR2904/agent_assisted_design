@@ -2,6 +2,7 @@
 
 import { useSettings } from '@/hooks/useSettings';
 import type { Learning, Lesson } from '@/lib/agentChat/settings';
+import { Assumptions } from './Assumptions';
 import { CARD, Decide, Group, Page, PLAIN } from './controls';
 
 const WAITS = new Set(['proposed', 'disputed']);
@@ -45,6 +46,7 @@ export function LearningSettings({ workspace }: { workspace: string }) {
               ))}
             </Group>
           )}
+          <Assumptions assumptions={data.assumptions} kinds={data.kinds} change={change} />
           <Errors errors={data.errors} />
           {(data.decisions.length > 0 || data.unread) && (
             <Group title="Decisions of the specification">

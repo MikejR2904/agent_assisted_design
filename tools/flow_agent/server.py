@@ -386,6 +386,8 @@ def _of_settings(chats: Chats, method: str, rest: list[str], given: dict[str, An
             learned().decide_finding(_text(given, "id"), accept, str(given.get("why") or ""))
         case "POST", ["lesson"]:
             learned().decide_lesson(given)
+        case "POST", ["assumption"]:
+            learned().decide_assumption(given)
         case "POST", ["accept-changed"]:
             learned().accept_changed(_text(given, "file"))
         case "POST", ["agent"]:

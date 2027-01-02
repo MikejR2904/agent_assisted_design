@@ -239,7 +239,7 @@ Rules for anyone who adds a page. They stand in `tailwind.config.js`, `component
 | Extensions | What comes with Nailong, and your own tools, hooks, MCP servers and skills | see *Extensions* |
 | Permissions | Most steps, most money, the web, what is always allowed | `~/.nailong/config.toml`, `permissions.toml` |
 | Memory | Rules in every request, findings to accept, notes, wiki, instruction files | `.nailong/` of the folder, pinned rules also in your own |
-| Learning | Lessons to accept or take back, the errors behind them, skills, and files of what was learned that something other than Nailong changed (not used until you accept them) | `.nailong/lessons`, `.gates/lessons.jsonl` |
+| Learning | Lessons to accept or take back, what was taken for granted and whether it holds, the errors, skills, and files of what was learned that something other than Nailong changed (not used until you accept them) | `.nailong/lessons`, `.nailong/assumptions`, `.gates/lessons.jsonl`; which kinds of assumptions fail, without text, in `~/.nailong/assumptions` |
 | Schedules | Work at set times in this folder, each time in a new chat | `~/.nailong/nailong-app-schedules.json` |
 | Usage | Money, turns, time and tokens by model and day, and numbers of the chip flow | counted from `.nailong/chats`, `.nailong/small-tasks.jsonl`, `.gates` |
 | Git | Name and email for commits, style of suggested messages, whether the agent may commit or push | `.git/config`, this browser, `config.toml` |

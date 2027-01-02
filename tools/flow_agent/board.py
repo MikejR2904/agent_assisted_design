@@ -18,6 +18,8 @@ from tools.flow_gates.signed import signing
 from tools.flow_tools.runner import NEEDS, missing
 from tools.flow_tools.work import jobs
 
+from .assumed import doubts as assumed_wrongly
+from .assumed import untested
 from .chip import RUNNERS
 from .contain import doubts
 
@@ -28,7 +30,14 @@ def board(project: Path) -> dict[str, Any]:
     if not (project / "specifications").is_dir():
         flow = read_flow(FLOW)
         plan = [_gate(gate, None, None, set(), []) for gate in flow.gates]
-        return {"in_force": False, "note": flow.note, "gates": plan, "history": [], "jobs": []}
+        return {
+            "in_force": False,
+            "note": flow.note,
+            "gates": plan,
+            "history": [],
+            "jobs": [],
+            "assumed": [],
+        }
     gates = open_gates(project)
     records, may_sign = gates.log.read(), with_key(project)
     shown = [
@@ -39,7 +48,7 @@ def board(project: Path) -> dict[str, Any]:
     waiting = [
         _job(job, gates) for job in jobs(project) if job["state"] == "waits" and "why" not in job
     ]
-    for name, text in doubts(project, gates).items():
+    for name, text in {**assumed_wrongly(project, gates), **doubts(project, gates)}.items():
         for gate in shown:
             for report in gate["reports"]:
                 if report["name"] == name:
@@ -50,6 +59,7 @@ def board(project: Path) -> dict[str, Any]:
         "gates": shown,
         "history": history,
         "jobs": waiting,
+        "assumed": untested(project),
     }
 
 

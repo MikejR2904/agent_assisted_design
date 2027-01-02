@@ -9,14 +9,16 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from nailong_cli.assumptions import KINDS, Assumptions
 from nailong_cli.discoveries import DiscoveryStore
-from nailong_cli.journal import project_journals
+from nailong_cli.journal import Journal, project_journals
 from nailong_cli.knowledge import KnowledgeBase
 from nailong_cli.lessons import Lessons
 from nailong_cli.memory import load_memory
 from nailong_cli.notes import NotesStore
 from nailong_cli.past_errors import PastErrors
 from nailong_cli.pins import Pins
+from nailong_cli.places import user_directory
 from nailong_cli.recall import Recall
 from nailong_cli.run_status import RunStatus
 from nailong_cli.wiki import Wiki
@@ -26,9 +28,12 @@ from tools.flow_gates.signed import signing
 from tools.flow_lessons.lessons import Lessons as ChipLessons
 from tools.flow_skills.skills import read_skills
 from tools.spec_gate.model import read
+from tools.spec_studio.studio import Studio
 
+from .assumed import in_the_specification
 from .chip import SKILLS
 
+SAYS = {True: "held", False: "broken"}
 FIELDS = ("cause", "signs", "do", "limits")
 
 
@@ -48,6 +53,12 @@ class Learned:
         self.lessons = Lessons(kept / "lessons", recall)
         self._errors = PastErrors(kept / "errors", self._status)
         self.lessons.errors = self._errors
+        self.assumptions = Assumptions(
+            kept / "assumptions",
+            user_directory(home) / "assumptions",
+            project=project,
+            status=self._status,
+        )
 
     def memory(self, listed: tuple[str, ...] = ()) -> dict[str, Any]:
         kept = self.project / ".nailong"
@@ -115,6 +126,8 @@ class Learned:
                 shown["decisions"] = self._decisions()
             except (OSError, ValueError) as error:
                 shown["unread"] = str(error)
+        shown["assumptions"] = [*self._assumed(), *in_the_specification(self.project)]
+        shown["kinds"] = self._kinds()
         shown["skills"] = [
             {"name": skill.name, "gate": skill.gate, "status": skill.status}
             | {"description": skill.definition.description}
@@ -126,20 +139,85 @@ class Learned:
         """The files of what was learned that something else changed. They are not used."""
 
         found = []
-        for journal in project_journals(self.project / ".nailong"):
+        for shown, journal in self._journals():
             if (why := journal.problem()) is not None:
-                shown = journal.path.relative_to(self.project).as_posix()
                 found.append({"file": shown, "what": journal.what, "why": why})
         return found
 
     def accept_changed(self, file: str) -> None:
         """A person looked at a changed file and says that it is right as it is now."""
 
-        for journal in project_journals(self.project / ".nailong"):
-            if journal.path.relative_to(self.project).as_posix() == file:
+        for shown, journal in self._journals():
+            if shown == file:
                 journal.trust()
                 return
         raise ValueError(f"{file} is not a file of what was learned")
+
+    def _journals(self) -> list[tuple[str, Journal]]:
+        """Those of the folder, and the one that all folders of the person share."""
+
+        found = [
+            (journal.path.relative_to(self.project).as_posix(), journal)
+            for journal in project_journals(self.project / ".nailong")
+        ]
+        shared = self.assumptions.kinds_journal
+        return [*found, (shared.path.as_posix(), shared)]
+
+    def _assumed(self) -> list[dict[str, Any]]:
+        """What the agents of this folder took for granted, the open ones first."""
+
+        record = self.assumptions.record()
+        found = [
+            {
+                "id": item["id"],
+                "from": "chat",
+                "text": item["text"],
+                "kind": KINDS[item["kind"]],
+                "status": item["status"],
+                "wrong_if": item["wrong_if"],
+                "why": item["why"],
+                "by": item["history"][-1]["by"] if item["history"] else "",
+                "found_by": item["found_by"],
+                "rests_on_it": item["relied_on_by"],
+                "chance": round(record.chance(item["kind"]), 2),
+                "lost": item["rework_minutes"],
+                "test": item["test_minutes"],
+            }
+            for item in self.assumptions.listing()
+        ]
+        return sorted(found, key=lambda item: item["status"] != "open")
+
+    def _kinds(self) -> dict[str, Any]:
+        record = self.assumptions.record()
+        rows = [
+            {
+                "kind": what,
+                "here": record.here[kind],
+                "elsewhere": record.elsewhere[kind],
+                "chance": round(record.chance(kind), 2),
+            }
+            for kind, what in KINDS.items()
+            if record.here[kind][1] or record.elsewhere[kind][1]
+        ]
+        return {"rows": rows, "carries_over": round(record.carries_over, 2)}
+
+    def decide_assumption(self, given: dict[str, Any]) -> None:
+        """A person says that one holds or is wrong, or takes that back."""
+
+        name, holds, why = given.get("id"), given.get("holds"), str(given.get("why") or "").strip()
+        if not isinstance(name, str) or not isinstance(holds, bool | None):
+            raise ValueError("say which assumption, and whether it holds")
+        if given.get("from") == "specification":
+            by = str(given.get("by") or "").strip()
+            if holds is None or not by:
+                raise ValueError("say whether it holds, what shows it, and your name")
+            Studio(self.project, open_gates(self.project), lambda _: False).settle(
+                name, by, why, holds
+            )
+            return
+        if holds is not None and not why:
+            raise ValueError("say what shows it")
+        self.assumptions.decide(name, "open" if holds is None else SAYS[holds], why)
 
     def _decisions(self) -> list[dict[str, Any]]:
         found = read(self.project / "specifications").decisions.values()

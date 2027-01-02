@@ -1,0 +1,61 @@
+# What went wrong in recorded work, and what had been taken for granted. Labelled by Claude on
+# 2027-01-01 from the records named in "where". Nobody has checked the labels yet.
+#
+# kind: one of the kinds of nailong_cli.assumptions, or "none" for a slip: something was written other
+#       than it was meant, and no belief about the world was wrong.
+# where: steps (#) in .nailong/chats of the folder, or a commit, or a review.
+
+- {id: F-01, flow: single-cycle CPU, by: agent, kind: input, where: "rv32i-cpu #20 to #36",
+   failed: The branch logic stood in cpu.v twice., assumed: The edit had moved the block.}
+- {id: F-02, flow: single-cycle CPU, by: agent, kind: limits, where: "rv32i-cpu #55",
+   failed: The generator for the tests was refused., assumed: Shell commands are allowed for this task.}
+- {id: F-03, flow: single-cycle CPU, by: agent, kind: check, where: "rv32i-cpu #76 to #200",
+   failed: All three tests failed on a right CPU., assumed: The testbench may release reset on a clock edge.}
+- {id: F-04, flow: single-cycle CPU, by: agent, kind: tool, where: "rv32i-cpu #80 to #83",
+   failed: The cause could not be seen and steps were spent on a probe., assumed: The report lists what differs.}
+- {id: F-05, flow: single-cycle CPU, by: agent, kind: none, where: "rv32i-cpu #204 to #214",
+   failed: A test expected register 19 and its instruction names register 1., assumed: ""}
+- {id: F-06, flow: single-cycle CPU, by: agent, kind: none, where: "rv32i-cpu #204 to #226",
+   failed: A test program and its list of expected steps did not match., assumed: ""}
+- {id: F-07, flow: single-cycle CPU, by: agent, kind: tool, where: "rv32i-cpu #185 to #249",
+   failed: The true cause was reported as ruled out., assumed: A prediction in free words is compared by meaning.}
+- {id: F-08, flow: pipelined CPU, by: agent, kind: environment, where: "rv32i-pipeline #36 to #47",
+   failed: The test generator did not start., assumed: Python is called python3 on this computer.}
+- {id: F-09, flow: pipelined CPU, by: agent, kind: none, where: "rv32i-pipeline #47 to #70",
+   failed: The assembler did not know srai., assumed: ""}
+- {id: F-10, flow: pipelined CPU, by: agent, kind: tool, where: "rv32i-pipeline #70 to #84",
+   failed: The testbench template could not be filled in., assumed: Percent signs of Verilog pass through Python formatting.}
+- {id: F-11, flow: pipelined CPU, by: agent, kind: none, where: "rv32i-pipeline #87 to #95",
+   failed: The patched generator put a line into a loop., assumed: ""}
+- {id: F-12, flow: pipelined CPU, by: agent, kind: none, where: "rv32i-pipeline #107 to #253",
+   failed: Two testbenches did not compile because $display lacked an argument., assumed: ""}
+- {id: F-13, flow: pipelined CPU, by: agent, kind: tool, where: "rv32i-pipeline #107 to #180",
+   failed: sra and srai shifted in zeros., assumed: $signed keeps its effect beside an unsigned branch of a conditional.}
+- {id: F-14, flow: pipelined CPU, by: agent, kind: check, where: "rv32i-pipeline #193 to #258",
+   failed: The cycle of the halt differed by one in every test., assumed: The testbench may release reset on a clock edge.}
+- {id: F-15, flow: pipelined CPU, by: agent, kind: cause, where: "rv32i-pipeline #226 to #248",
+   failed: A right line of the testbench was changed and had to be put back., assumed: The added one in the count was the cause of the difference.}
+- {id: F-16, flow: pipelined CPU, by: agent, kind: input, where: "rv32i-pipeline #284",
+   failed: The final report names a change that had been taken back., assumed: The earlier patch is still in the file.}
+- {id: F-17, flow: pipelined CPU, by: Claude, kind: check, where: "commit 8cdad74",
+   failed: The hidden checker called a right CPU too slow., assumed: A taken branch never goes to the next instruction.}
+- {id: F-18, flow: model of a tile, by: agent, kind: limits, where: "tile-model #30 to #39",
+   failed: The search for the file format was refused., assumed: Looking outside the project is allowed.}
+- {id: F-19, flow: model of a tile, by: agent, kind: limits, where: "tile-model #79 to #82",
+   failed: The change of the model was refused., assumed: The usual tool may write to model/.}
+- {id: F-20, flow: model of a tile, by: agent, kind: none, where: "tile-model #91 to #142",
+   failed: behaviours.yaml could not be read because one line was indented too far., assumed: ""}
+- {id: F-21, flow: model of a tile, by: agent, kind: tool, where: "tile-model #100 to #113",
+   failed: None of the eight behaviours ran., assumed: The list takes the text of a program and not its file name.}
+- {id: F-22, flow: model of a tile, by: agent, kind: cause, where: "tile-model #97 to #130",
+   failed: The same error came back after the rewrite., assumed: The rewrite had removed the cause.}
+- {id: F-23, flow: specification, by: Claude, kind: interface, where: "review of 2026-12-30",
+   failed: No instruction can read the counters., assumed: Software gets at the counters somehow.}
+- {id: F-24, flow: specification, by: Claude, kind: interface, where: "review of 2026-12-30",
+   failed: The scratchpad needs five accesses in a cycle and its memories give two., assumed: The memories serve every user of them at once.}
+- {id: F-25, flow: specification, by: Claude, kind: limits, where: "review of 2026-12-30",
+   failed: CONFIG_TILE had no range and no value after reset., assumed: The list of what had to be specified was complete.}
+- {id: F-26, flow: specification, by: Claude, kind: check, where: "review of 2026-12-30",
+   failed: The planned proof covers 4 of 208 slots., assumed: A proof for a few slots stands for all of them.}
+- {id: F-27, flow: specification, by: Claude, kind: none, where: "review of 2026-12-30",
+   failed: REQ-PPA-005 names the wrong configuration., assumed: ""}

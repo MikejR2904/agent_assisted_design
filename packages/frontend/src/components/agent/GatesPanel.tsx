@@ -121,6 +121,20 @@ function request(gate: FlowGate, number: number): string {
   return `Work on gate ${number}, ${gateName(gate)}. ${what} Say first what you need from me.`;
 }
 
+/** What whoever signs now takes for granted too. It does not keep the gate shut. */
+function Assumed({ items }: { items: GateBoard['assumed'] }) {
+  return (
+    <div className="space-y-1 text-sm">
+      <p className="text-gray-500">Taken for granted and not shown. Settle these under Settings, Learning.</p>
+      {items.map((item) => (
+        <p key={item.id} className="text-gray-300">
+          {item.id}: {item.text}{item.status === 'broken' && <span className="text-error"> This is wrong.</span>}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 interface StepProps {
   gate: FlowGate;
   number: number;
@@ -181,6 +195,7 @@ function Step({ gate, number, board, now, open, onToggle, change, onAsk, onOpenF
               </>
             )}
           </dl>
+          {now && board.assumed.length > 0 && <Assumed items={board.assumed} />}
           <GateDecision key={gate.digest} gate={gate} change={change} />
           {now && (missing.length > 0 || gate.state === 'sent back') && (
             <button onClick={() => onAsk(request(gate, number))} className="text-sm text-accent hover:underline">

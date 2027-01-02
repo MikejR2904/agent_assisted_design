@@ -154,8 +154,10 @@ class Studio:
 
     # What only the person does.
 
-    def settle(self, name: str, person: str, evidence: str = "") -> str:
-        """Approve an open decision with its default as it stands, or confirm an assumption."""
+    def settle(self, name: str, person: str, evidence: str = "", holds: bool = True) -> str:
+        """Approve an open decision with its default as it stands, or say that an assumption holds
+        or, without ``holds``, that it is wrong. One that is wrong stays a gap of the
+        specification, and a critical one keeps the gate shut."""
 
         if self.gates.verdict(GATE).open:
             raise ValueError("the specification is locked; reopen it first")
@@ -167,9 +169,11 @@ class Studio:
             return spec.decisions[name].default
         if name in spec.assumptions:
             if not evidence.strip():
-                raise ValueError(f"{name} is an assumption; say what confirms it")
+                shows = "confirms it" if holds else "shows that it is wrong"
+                raise ValueError(f"{name} is an assumption; say what {shows}")
             told = f"{evidence.strip()} ({person})"
-            _set(self.specifications / ASSUMPTIONS, name, status="validated", evidence=told)
+            status = "validated" if holds else "invalidated"
+            _set(self.specifications / ASSUMPTIONS, name, status=status, evidence=told)
             return spec.assumptions[name].text
         raise ValueError(f"there is no decision or assumption {name}")
 

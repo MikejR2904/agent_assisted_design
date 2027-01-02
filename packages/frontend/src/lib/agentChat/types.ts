@@ -116,7 +116,7 @@ export interface GateReport {
   not_here: string[];
   state: 'planned' | 'good' | 'limit' | 'missing' | 'old' | 'touched' | 'unfinished' | 'unread';
   text: string;
-  /** Set when it was made with a change that was shown to be wrong. */
+  /** Set when it was made with a change, or rests on an assumption, that was shown to be wrong. */
   doubt: string;
   numbers: GateNumber[];
 }
@@ -144,6 +144,8 @@ export interface GateBoard {
   gates: FlowGate[];
   history: Array<{ at: string; kind: string; good: boolean; text: string }>;
   jobs: Job[];
+  /** What was taken for granted and not shown, and what the specification has that is wrong. */
+  assumed: Array<{ id: string; text: string; status: 'open' | 'broken' }>;
 }
 
 /** Work that was packed for another computer and waits for its result. */

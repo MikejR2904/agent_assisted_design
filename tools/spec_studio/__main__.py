@@ -7,6 +7,7 @@ What you type goes to the agent. These are for you alone:
     /gate                  what still keeps the specification open
     /settle DEC-003        approve a decision with its default
     /settle ASM-002 WHY    confirm an assumption
+    /broke ASM-002 WHY     say that an assumption is wrong
     /lock [NUMBER=REASON]  sign and lock; a reason excuses one missed limit
     /reopen REASON         unlock it again; every later gate shuts
     /quit
@@ -69,6 +70,9 @@ def command(studio: Studio, person: str, line: str) -> str:
         case "/settle":
             what, _, evidence = rest.partition(" ")
             return f"Settled: {studio.settle(what, person, evidence)}"
+        case "/broke":
+            what, _, evidence = rest.partition(" ")
+            return f"Wrong: {studio.settle(what, person, evidence, holds=False)}"
         case "/lock":
             digest = studio.gates.verdict(GATE).digest
             print(f"{studio.to_look_at()}\n{shown(studio.gates, GATE)}")

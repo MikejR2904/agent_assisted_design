@@ -352,12 +352,15 @@ def _add_what_was_learned(root: Path, source: Path) -> list[str]:
     """Add what the copy learned, and say which of its files something else had changed: those are
     left out."""
 
-    left_out = []
+    left_out, names, fit = [], {}, []
     for held, copy in zip(_journals(root), _journals(source), strict=True):
         if copy.problem() is not None:
             left_out.append(copy.what)
         else:
-            held.take_over(copy)
+            names |= held.new_names(copy)
+            fit.append((held, copy))
+    for held, copy in fit:
+        held.take_over(copy, names)
     return left_out
 
 

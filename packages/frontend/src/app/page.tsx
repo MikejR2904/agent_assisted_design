@@ -117,7 +117,7 @@ export default function NailongPage() {
   const isAnyFileDirty = Object.values(dirtyByPath).some(Boolean);
   const chat = useAgentChat(isMounted ? session : null);
   const done = `${chat.view.filesVersion}-${chat.view.state?.busy ?? false}`;
-  const gates = useGates(isMounted ? workspace : null, done);
+  const gates = useGates(isMounted ? workspace : null, `${done}-${settings !== null}`);
   // Goes up when a choice between forks changed the files.
   const [outside, setOutside] = useState(0);
   const { refresh: lookAtGates } = gates;

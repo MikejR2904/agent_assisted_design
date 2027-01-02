@@ -90,7 +90,34 @@ export interface Lesson {
   digest: string;
 }
 
+/** Something taken for granted, by an agent of a chat or by the specification. */
+export interface Assumed {
+  id: string;
+  from: 'chat' | 'specification';
+  text: string;
+  kind: string;
+  status: 'open' | 'held' | 'broken' | 'accepted' | 'dropped';
+  wrong_if: string;
+  /** What to do when it is wrong, and when to look at it again. Only the specification says so. */
+  if_wrong?: string;
+  look_again?: string;
+  why: string;
+  by: string;
+  found_by: string;
+  rests_on_it: string[];
+  /** How likely it is wrong by the record of its kind, and the minutes at risk and for a test. */
+  chance?: number;
+  lost?: number;
+  test?: number;
+}
+
 export interface Learning {
+  assumptions: Assumed[];
+  /** Counts are [wrong, tested]. */
+  kinds: {
+    rows: Array<{ kind: string; here: [number, number]; elsewhere: [number, number]; chance: number }>;
+    carries_over: number;
+  };
   chip: boolean;
   lessons: Lesson[];
   errors: Array<{ id: string; text: string; cause: string; repaired: boolean; note: string }>;

@@ -25,6 +25,42 @@ line is also in the signed record of the engine, so a changed or removed line is
 - Whether an agent followed a lesson it was given is only known when it reports an outcome.
 - A lesson decision names a person but is not signed with a key, as a gate decision is.
 
+## What was taken for granted
+
+A lesson comes from something that failed. An assumption is questioned before that.
+
+- **Two lists.** `specifications/assumptions/assumptions.yaml` has those of the specification (`ASM-...`). Agents
+  write down their own while they work, with what would show that they are wrong, the work at risk and the files that
+  rest on them. An agent in a chip chat is told which ones of the specification nobody has shown.
+- **Who settles it.** A tool result settles one of a chat when it has a bound, or a person does under *Settings*,
+  *Learning*. Only a person settles one of the specification, with a name and with what shows it. A locked
+  specification has to be reopened first.
+- **Before a signature.** The open gate lists what is still taken for granted. It does not keep the gate shut, because
+  some can only be tested later. A `CRITICAL` one of the specification that is open or wrong does keep gate 1 shut, as
+  before. A wrong one that is less than critical is reported as a gap and shown in red, and the gate can still open.
+- **When one is wrong.** A report is marked *Look again* when it was made from a file that the agent named as resting on
+  it, until a report is made from a changed file. What the agent did not name is not marked. A wrong one of the
+  specification marks no report: change the specification, and the reports made from it are old by themselves.
+
+### Do the same kinds fail in different work?
+
+    python -m tools.assumption_study
+
+`tools/assumption_study/cases.yaml` has 27 failures from four pieces of recorded work: two CPUs, the model of one
+tile, and the draft of the specification. 7 were slips, where nothing wrong was believed. Of the 20 wrong assumptions:
+
+- Most often wrong: what a tool does or its output means (5), what is allowed or was specified (4), and that a check is
+  like real use (4).
+- The same one came back once: in both CPUs the testbench released reset on a clock edge. The agent had no record of it.
+- 17 of 20 are of a kind that also failed in another piece of work. Kinds that fall at random give 16, so this shows
+  nothing. The spread over the kinds does not differ between the four by more than chance (0.47), but with five
+  failures each the test would miss a real difference in more than half of all cases.
+
+So the question is open. About 15 failures from each of four flows would show a large difference in about 90% of cases. To
+know how often a kind fails, assumptions that held must be counted too, which the Learning page does from now on.
+Claude chose and labelled the cases and wrote some of the failures; nobody else has checked them. Three of the four
+pieces of work were done by the same model.
+
 ## In the platform
 
     python -m tools.flow_server
