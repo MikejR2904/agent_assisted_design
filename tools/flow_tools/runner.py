@@ -1,4 +1,4 @@
-"""Runs lint, elaboration, simulation, planted faults or proofs in a folder that holds the files and
+"""Runs one of the tools of the flow, from lint to synthesis, in a folder that holds the files and
 ``job.json``.
 
 On this computer tools/flow_tools calls it. On another one, unpack a job there and run
@@ -7,7 +7,9 @@ On this computer tools/flow_tools calls it. On another one, unpack a job there a
 
 It needs Python 3.9 or later and nothing else, and the tool itself: verilator for lint, yosys for
 elaboration, iverilog for simulation and faults, or Vivado for all of these, and SymbiYosys for
-proofs. It writes result-ID.zip, which the page takes back.
+proofs. Synthesis needs yosys and OpenSTA, and its comparison with the Verilog needs EQY. Both need
+PDK_ROOT, the folder with the files of the process. It writes result-ID.zip, which the page takes
+back.
 """
 
 from __future__ import annotations
@@ -25,10 +27,11 @@ import zipfile
 from pathlib import Path
 
 try:
-    from . import faults, proofs, vivado
+    from . import faults, proofs, synthesis, vivado
 except ImportError:
     import faults  # type: ignore[import-not-found,no-redef]
     import proofs  # type: ignore[import-not-found,no-redef]
+    import synthesis  # type: ignore[import-not-found,no-redef]
     import vivado  # type: ignore[import-not-found,no-redef]
 
 NEEDS = {
@@ -37,13 +40,18 @@ NEEDS = {
     "run_simulation": ["iverilog", "vvp"],
     "run_fault_check": ["iverilog", "vvp"],
     "run_formal": ["sby", "yosys"],
+    "run_synthesis": ["yosys", "sta"],
+    "run_equivalence": ["eqy", "yosys"],
 }
+WITH_CELLS = ("run_synthesis", "run_equivalence")
 VERSION = {
     "verilator": "--version",
     "yosys": "-V",
     "iverilog": "-V",
     "vvp": "-V",
     "sby": "--version",
+    "sta": "-version",
+    "eqy": "--version",
 }
 SECONDS = 600
 LONGEST_LOG = 200_000
@@ -56,7 +64,7 @@ class ToolFailed(Exception):
 
 
 def missing(tool: str) -> list[str]:
-    """What has to be installed first. Vivado can stand in for all but the proofs."""
+    """What has to be installed first. Vivado can stand in up to simulation."""
 
     return [] if with_vivado(tool) else _absent(tool)
 
@@ -66,7 +74,10 @@ def with_vivado(tool: str) -> bool:
 
 
 def _absent(tool: str) -> list[str]:
-    return [name for name in NEEDS[tool] if shutil.which(name) is None]
+    gone = [name for name in NEEDS[tool] if shutil.which(name) is None]
+    if tool in WITH_CELLS and not os.environ.get("PDK_ROOT"):
+        gone.append("PDK_ROOT")
+    return gone
 
 
 def run(folder: Path, job: dict) -> dict:
@@ -80,11 +91,15 @@ def run(folder: Path, job: dict) -> dict:
         "run_simulation": _simulate,
         "run_fault_check": _check_faults,
         "run_formal": _prove,
+        "run_synthesis": _synthesize,
+        "run_equivalence": _compare,
     }
     log: list[str] = []
     report = work[job["tool"]](folder, job, log)
     waves = folder / "waves"
+    made = [f"netlist/{job['top']}.v"] if job["tool"] == "run_synthesis" else []
     return {
+        "made": {name: digest(folder / name) for name in made},
         "report": report,
         "log": "\n".join(log)[-LONGEST_LOG:],
         "waves": sorted(path.name for path in waves.glob("*.vcd")) if waves.is_dir() else [],
@@ -185,6 +200,14 @@ def _check_faults(folder: Path, job: dict, log: list[str]) -> str:
 
 def _prove(folder: Path, job: dict, log: list[str]) -> str:
     return proofs.prove(folder, job, log, sys.modules[__name__])
+
+
+def _synthesize(folder: Path, job: dict, log: list[str]) -> str:
+    return synthesis.synthesize(folder, job, log, sys.modules[__name__])
+
+
+def _compare(folder: Path, job: dict, log: list[str]) -> str:
+    return synthesis.compare(folder, job, log, sys.modules[__name__])
 
 
 def _one_test(folder: Path, job: dict, test: dict, log: list[str]) -> tuple[bool, str, dict]:
@@ -346,6 +369,7 @@ def main() -> int:
         "tools": done["tools"],
         "report": hashlib.sha256(report).hexdigest(),
         "waves": done["waves"],
+        "made": done["made"],
     }
     result = folder / f"result-{job['id']}.zip"
     with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as packed:
@@ -354,6 +378,8 @@ def main() -> int:
         packed.writestr("log.txt", done["log"])
         for name in done["waves"]:
             packed.write(folder / "waves" / name, f"waves/{name}")
+        for name in done["made"]:
+            packed.write(folder / name, name)
     print(done["report"])
     print(f"Take {result.name} back to Nailong.")
     return 0

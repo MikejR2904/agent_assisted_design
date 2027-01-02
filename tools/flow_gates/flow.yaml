@@ -148,8 +148,8 @@ gates:
     asks: Are the constraints complete, and does the estimate leave room for wires?
     review:
       constraints:
-        asks: Which clocks, input and output delays and exceptions did you check, and is each exception true in the design?
-        look: ["constraints/*.sdc"]
+        asks: Which clocks, input and output delays and exceptions did you check (the report lists each exception), and is each exception true in the design?
+        look: ["constraints/*.sdc", "reports/synthesis.rpt"]
       margin:
         asks: How much slack and area is left for wires, and why is that enough?
         look: ["reports/synthesis.rpt"]
@@ -163,19 +163,23 @@ gates:
       synthesis:
         tool: run_synthesis
         report: reports/synthesis.rpt
-        made_from: ["rtl/**/*", "constraints/*.sdc"]
+        made_from: ["rtl/**/*", "constraints/*.sdc", "constraints/synthesis.yaml"]
         says_it_finished: "^synthesis finished"
         measures:
-          paths without a constraint: {find: 'unconstrained paths: (\d+)', must: "==", limit: 0, source: rule of the flow}
-          estimated slack: {find: 'estimated slack: (-?[\d.]+)', must: ">=", limit: 0, unit: ns, source: N2}
-          cell area: {find: 'cell area: ([\d.]+)', must: "<=", limit: 0.45, unit: mm2, source: "N8, with room for wires"}
+          paths without a constraint: {find: '^unconstrained paths: (\d+)', must: "==", limit: 0, source: rule of the flow}
+          clocks: {find: '^clocks: (\d+)', must: ">=", limit: 1, source: rule of the flow}
+          other timing warnings: {find: '^other timing warnings: (\d+)', must: "==", limit: 0, source: rule of the flow}
+          latches: {find: '^latches: (\d+)', must: "==", limit: 0, source: rule of the flow}
+          estimated slack: {find: '^estimated slack: (-?[\d.]+)', must: ">=", limit: 0, unit: ns, source: N2}
+          cell area: {find: '^cell area: ([\d.]+)', must: "<=", limit: 0.45, unit: mm2, source: "N8, with room for wires"}
       netlist against Verilog:
         tool: run_equivalence
         report: reports/equivalence.rpt
-        made_from: ["rtl/**/*", "netlist/*.v"]
+        made_from: ["rtl/**/*", "netlist/*.v", "constraints/synthesis.yaml"]
         says_it_finished: "^equivalence finished"
         measures:
-          points that differ: {find: 'different points: (\d+)', must: "==", limit: 0, source: rule of the flow}
+          points compared: {find: '^points compared: (\d+)', must: ">=", limit: 1, source: rule of the flow}
+          points that differ: {find: '^different points: (\d+)', must: "==", limit: 0, source: rule of the flow}
   - id: G5-physical-design
     title: The layout is ready to be checked
     asks: Is the floorplan sound, or did the router only just finish?

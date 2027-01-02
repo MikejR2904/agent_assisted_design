@@ -13,7 +13,7 @@ never 0.** "Now" means the tool computes it from today's records. "Later" needs 
 | Runs to pass | runs of a tool until its report was inside all limits | now |
 | Broken again | times a good report was followed by a bad one | now |
 | Blocks solved | blocks whose hidden tests pass at the first attempt, over at least five attempts each | later |
-| Agreement with the netlist | points compared and equal / all points | later |
+| Agreement with the netlist | points compared and equal / all points, from `reports/equivalence.rpt` | now, by hand |
 
 ## Evidence
 | Metric | Definition | When |

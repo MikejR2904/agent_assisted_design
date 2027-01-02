@@ -4,8 +4,8 @@ Type `/chip-flow` in a chat in the chip design. It says where the chip stands, d
 stops where you have to decide. *Gates* shows the same next step, and so does `python -m tools.flow_gates next`.
 
 **Today the flow carries a design through specification, Verilog, simulation, planted faults and proofs. Gate 3 can be completed once SymbiYosys
-has run on a computer that has it. No design can complete gate 4 or a later one yet**, because their gates ask for
-reports that no program here writes.
+has run on a computer that has it. The same holds for gate 4 with yosys, OpenSTA and
+EQY. No design can complete gate 5 or 6 yet**, because these ask for reports that no program here writes.
 
 ## Who does what
 
@@ -26,8 +26,8 @@ reports that no program here writes.
 | G3 verification | `run_simulation` | Do the tests pass? | yes, iverilog or Vivado |
 | G3 verification | `run_formal` | Are the control rules proven? | yes, SymbiYosys, mostly on another computer |
 | G3 verification | `run_fault_check` | Would the tests notice a fault? | yes, iverilog or Vivado |
-| G4 synthesis | `run_synthesis` | Area and estimated timing | no |
-| G4 synthesis | `run_equivalence` | Is the netlist the same design? | no |
+| G4 synthesis | `run_synthesis` | Area and estimated timing | yes, yosys and OpenSTA, mostly on another computer |
+| G4 synthesis | `run_equivalence` | Is the netlist the same design? | yes, EQY, mostly on another computer |
 | G5 physical design | `run_openroad` | Floorplan, placement, clock, routing | no |
 | G6 sign-off | `run_opensta` | Timing with real wires, in each corner | no |
 | G6 sign-off | `run_power` | Power at a real workload | no |
@@ -130,9 +130,35 @@ The gate needs at least one assertion, all proven and all reached. What to look 
 
 For a wrong run, the waves are in `reports/waves/PROOF-001.vcd`.
 
-### 4 to 6. Synthesis, layout and sign-off
+### 4. Synthesis
 
-`/synthesize`, `/place-and-route` and `/sign-off` hold the advice for these steps. The gates and their limits are
+`/synthesize` holds the advice. `constraints/` needs two kinds of files:
+
+    constraints/synthesis.yaml
+      top: tile
+      libraries:                           below PDK_ROOT of the computer that runs it
+        - sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib
+
+and the timing constraints, `constraints/*.sdc`. To OpenSTA such a file is a program, so the flow accepts only plain
+constraints: one on a line, no `if`, `foreach` or `source`.
+
+`run_synthesis` writes the netlist and its report. Look at these first, because the slack means nothing without them:
+
+- **Paths without a constraint**, each port or register by name. Zero is the limit.
+- **Every exception**, such as a false path. Each one takes paths out of the check. The review asks what makes it true.
+- **Registers**. Far fewer than you expect means that logic was removed.
+
+The slack is an estimate without wires, in the one corner of the library you named. The real one comes after the layout.
+The area is that of the cells alone. When a cell has no area in the library, the report gives no area at all.
+
+`run_equivalence` then proves that the netlist does what the Verilog does, part by part. It accepts only the netlist of
+the last synthesis report. A part it could not decide counts as different, and the report says which of the two it was.
+Synthesis keeps the codes of the states as they are in the Verilog, so that the two can be compared. That can cost some
+area.
+
+### 5 and 6. Layout and sign-off
+
+`/place-and-route` and `/sign-off` hold the advice for these steps. The gates and their limits are
 there, and no tool is connected. The limits are those of an invented product, so decide your own first.
 
 ## When something goes wrong
@@ -161,8 +187,8 @@ gaps:
 
 ## What to connect next
 
-1. Synthesis and the comparison of netlist and Verilog, with yosys and the SKY130 library.
-2. Layout, timing, power and the two checks of the layout, with OpenROAD, OpenSTA, KLayout or Magic, and Netgen.
+Layout, timing with wires, power and the two checks of the layout, with OpenROAD, OpenSTA, KLayout or Magic, and Netgen.
 
-All of them, and the proofs, need tools that are not on this computer. They would go to the lab server as jobs, as the proofs do. The proofs were built from the
-source of SymbiYosys and tried with a stand-in only, so the first real run may show something to repair.
+All of them, the proofs, synthesis and its comparison need tools that are not on this computer. They would go to the lab server as jobs, as the proofs do. Proofs, synthesis and comparison were
+built from the source of their tools and tried with stand-ins only, so the first real runs may show something to
+repair.

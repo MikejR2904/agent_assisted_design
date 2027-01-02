@@ -21,6 +21,7 @@ LISTS = (
     "specifications/verification/tests.yaml",
     "tb/faults.yaml",
     "formal/proofs.yaml",
+    "constraints/synthesis.yaml",
 )
 NO_LISTS = " ".join("-" for _ in LISTS)
 OPERATORS = {"<=": lambda a, b: a <= b, ">=": lambda a, b: a >= b, "==": lambda a, b: a == b}

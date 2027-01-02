@@ -1,4 +1,4 @@
-"""Lint, elaboration, simulation, planted faults and proofs of a chip project: run here when the
+"""The tools of the flow from lint to synthesis, for a chip project: run here when the
 tool is installed, or packed as a job for a computer that has it.
 
 A job is a zip file with the files, their digests and the program that runs the tool. Its result is
@@ -9,6 +9,7 @@ a result back answers for it: nothing proves that the tool ran.
 from __future__ import annotations
 
 import json
+import re
 import tempfile
 import uuid
 import zipfile
@@ -26,7 +27,7 @@ from pydantic import Field, model_validator
 from tools.flow_gates.gates import Gates, Verdict, explain
 from tools.spec_gate.model import Test as SpecTest
 
-from . import faults, mutants, proofs, runner, swap, vivado
+from . import faults, mutants, proofs, runner, sdc, swap, synthesis, vivado
 from .runner import NEEDS, ToolFailed, missing
 
 TOOLS = tuple(NEEDS)
@@ -104,6 +105,17 @@ class ProofList(StrictModel):
     proofs: list[Proof] = Field(min_length=1)
 
 
+class Synthesis(StrictModel):
+    """``constraints/synthesis.yaml``. The libraries are files below PDK_ROOT: that of the cells in
+    the slow corner first, then those of memories."""
+
+    top: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_$]*$")
+    libraries: list[Annotated[str, Field(pattern=r"^[A-Za-z0-9_][A-Za-z0-9_./-]*\.lib$")]] = Field(
+        min_length=1
+    )
+    seconds: int = Field(default=7200, ge=1, le=36_000)
+
+
 def job_of(gates: Gates, name: str) -> dict[str, Any]:
     """What a tool has to do, in words that need nothing but the files."""
 
@@ -115,7 +127,22 @@ def job_of(gates: Gates, name: str) -> dict[str, Any]:
     if odd := [n for n in files if any(letter in n for letter in " ;\"'")]:
         raise ValueError(f"the tools cannot read a file with such a name: {odd[0]}")
     job: dict[str, Any] = {"tool": name, "evidence": evidence, "sources": sources, "files": files}
-    return job | PLANS[name](root) if name in PLANS else job
+    job |= PLANS[name](root) if name in PLANS else {}
+    if name == "run_equivalence":
+        _netlist_of(gates, job["top"])
+    return job
+
+
+def _netlist_of(gates: Gates, top: str) -> None:
+    """The netlist has to be the one the report on synthesis is about."""
+
+    netlist = gates.root / f"netlist/{top}.v"
+    report = gates.root / report_of(gates, "synthesis")
+    if not netlist.is_file() or not report.is_file():
+        raise ValueError(f"there is no netlist/{top}.v yet; run_synthesis writes it")
+    line = f"  netlist: netlist/{top}.v sha256 {sha256_hex(netlist.read_bytes())}\n"
+    if line not in report.read_text("utf-8"):
+        raise ValueError(f"netlist/{top}.v is not the one of the synthesis report; run it again")
 
 
 def tests_of(root: Path) -> dict[str, Any]:
@@ -190,10 +217,32 @@ def proofs_of(root: Path) -> dict[str, Any]:
     }
 
 
+def cells_of(root: Path) -> dict[str, Any]:
+    path = root / "constraints/synthesis.yaml"
+    if not path.is_file():
+        raise ValueError(
+            "constraints/synthesis.yaml does not exist. Give top, and under libraries the .lib "
+            "files below PDK_ROOT, such as sky130A/libs.ref/sky130_fd_sc_hd/lib/"
+            "sky130_fd_sc_hd__ss_100C_1v60.lib."
+        )
+    return Synthesis.model_validate(yaml.safe_load(path.read_text("utf-8"))).model_dump()
+
+
+def synthesis_of(root: Path) -> dict[str, Any]:
+    plan = cells_of(root)
+    names = sorted(f"constraints/{path.name}" for path in root.glob("constraints/*.sdc"))
+    if not names:
+        raise ValueError("constraints/ has no .sdc file, so no timing can be estimated")
+    sdc.read(root, names)
+    return plan
+
+
 PLANS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "run_simulation": tests_of,
     "run_fault_check": faults_of,
     "run_formal": proofs_of,
+    "run_synthesis": synthesis_of,
+    "run_equivalence": cells_of,
 }
 
 
@@ -223,9 +272,12 @@ def run_here(gates: Gates, name: str) -> str:
         if changed := [n for n, held in job["files"].items() if _digest(folder / n) != held]:
             raise ValueError(f"{name} changed the files it was given: {', '.join(changed[:5])}")
         waves = {wave: (folder / "waves" / wave).read_bytes() for wave in done["waves"]}
+        made_files = {item: (folder / item).read_bytes() for item in done["made"]}
     for wave, content in waves.items():
         _put(gates.root / WAVES / wave, content)
-    gates.tell(name, tools=done["tools"], **_wrote(waves, done["log"].encode()))
+    for item, content in made_files.items():
+        _put(gates.root / item, content)
+    gates.tell(name, tools=done["tools"], **_wrote(waves, done["log"].encode(), made_files))
     report = done["report"]
     _put(gates.root / report_of(gates, job["evidence"]), report.encode())
     shown = "".join(f"\nWaves: {(WAVES / wave).as_posix()}" for wave in done["waves"])
@@ -241,11 +293,14 @@ def _lay_out(root: Path, folder: Path, job: dict[str, Any]) -> None:
         _put(folder / item, (root / item).read_bytes())
 
 
-def _wrote(waves: dict[str, bytes], log: bytes) -> dict[str, Any]:
+def _wrote(waves: dict[str, bytes], log: bytes, made: dict[str, bytes]) -> dict[str, Any]:
     """What a tool left beside its report, for the record."""
 
     held = {(WAVES / wave).as_posix(): sha256_hex(content) for wave, content in waves.items()}
-    return {"waves": held, "log": sha256_hex(log)}
+    about: dict[str, Any] = {"waves": held, "log": sha256_hex(log)}
+    if made:
+        about["made"] = {name: sha256_hex(content) for name, content in made.items()}
+    return about
 
 
 def _digest(path: Path) -> str | None:
@@ -301,6 +356,8 @@ def _pack_programs(packed: zipfile.ZipFile) -> None:
     packed.writestr("faults.py", Path(faults.__file__).read_bytes())
     packed.writestr("mutants.py", Path(mutants.__file__).read_bytes())
     packed.writestr("proofs.py", Path(proofs.__file__).read_bytes())
+    packed.writestr("sdc.py", Path(sdc.__file__).read_bytes())
+    packed.writestr("synthesis.py", Path(synthesis.__file__).read_bytes())
 
 
 def pack_search(gates: Gates, job: dict[str, Any], about: dict[str, Any], held: Any) -> Any:
@@ -387,6 +444,7 @@ def take_back(gates: Gates, result: Path) -> Verdict:
             report = packed.read("report.rpt")
             log = packed.read("log.txt")
             waves = {Path(name).name: packed.read(f"waves/{name}") for name in told["waves"]}
+            made = {item: packed.read(item) for item in dict(told.get("made", {}))}
             name, claimed = str(told["job"]), str(told["report"])
             files, tools, at = dict(told["files"]), dict(told["tools"]), str(told["at"])
     except (zipfile.BadZipFile, KeyError, TypeError, json.JSONDecodeError) as error:
@@ -398,13 +456,21 @@ def take_back(gates: Gates, result: Path) -> Verdict:
         raise ValueError(f"the report of job {name} was changed after the tool wrote it")
     if odd := [wave for wave in waves if not wave.endswith(".vcd")]:
         raise ValueError(f"{odd[0]} is no wave file")
+    may_make = job["tool"] == "run_synthesis"
+    for item, content in made.items():
+        if not may_make or not re.fullmatch(r"netlist/[A-Za-z_][A-Za-z0-9_$]*\.v", item):
+            raise ValueError(f"{job['tool']} does not write {item}")
+        if sha256_hex(content) != told["made"][item]:
+            raise ValueError(f"{item} was changed after the tool wrote it")
     about = {**job["about"], "where": "another computer", "job": name, "tools": tools, "ran_at": at}
-    about |= _wrote(waves, log)
+    about |= _wrote(waves, log, made)
     verdict = gates.bring_in(job["evidence"], report, job["files"], about)
     folder = gates.root / JOBS / name
     _put(folder / "log.txt", log)
     for wave, content in waves.items():
         _put(gates.root / WAVES / wave, content)
+    for item, content in made.items():
+        _put(gates.root / item, content)
     _tell(folder, {**job, "state": "back", "tools": tools, "back_at": _now()})
     return verdict
 
@@ -470,7 +536,29 @@ def chip_tools(
         and lists every assumption, because a proof holds only where they do."""
         return here_or_job("run_formal")
 
-    made = (run_lint, run_elaboration, run_simulation, run_fault_check, run_formal)
+    def run_synthesis() -> str:
+        """Turn rtl/ into a netlist of cells with yosys, estimate its timing without wires with
+        OpenSTA, and write netlist/ and reports/synthesis.rpt. constraints/synthesis.yaml gives top
+        and libraries, the .lib files below PDK_ROOT: the cells in the slow corner first, then
+        memories. constraints/*.sdc holds plain constraints, one on a line, without if or foreach.
+        The report lists each path without a constraint and every exception. The worst path is in
+        reports/synthesis.log."""
+        return here_or_job("run_synthesis")
+
+    def run_equivalence() -> str:
+        """Prove with EQY that the netlist of run_synthesis does what rtl/ does, and write
+        reports/equivalence.rpt. A point that could not be decided counts as different."""
+        return here_or_job("run_equivalence")
+
+    made = (
+        run_lint,
+        run_elaboration,
+        run_simulation,
+        run_fault_check,
+        run_formal,
+        run_synthesis,
+        run_equivalence,
+    )
     return [tool(item) for item in made]
 
 

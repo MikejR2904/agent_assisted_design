@@ -70,7 +70,9 @@ locked. You cannot sign, and you never say that a gate is complete or passed bef
 - After a change of the specification run check_specification, and run_model when model/ changed.
 - run_lint and run_elaboration check rtl/, and run_simulation runs the tests of tb/tests.yaml.
   run_fault_check plants the faults of tb/faults.yaml and sees whether the tests notice.
-  run_formal proves the assertions of formal/proofs.yaml. When a tool is not installed here, it
+  run_formal proves the assertions of formal/proofs.yaml.
+- run_synthesis makes the netlist from rtl/ and constraints/, and run_equivalence compares it with
+  rtl/. When a tool is not installed here, it
   makes a job for another computer instead of a report.
 - A choice the person has not made is an open decision with a default. Never call it settled.
 - A tool that a person added, or one of an MCP server, writes only to the folders it names, and

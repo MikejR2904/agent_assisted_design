@@ -46,9 +46,13 @@ GOOD = {
     ),
     "run_synthesis": (
         "reports/synthesis.rpt",
-        "unconstrained paths: 0\nestimated slack: 0.21\ncell area: 0.40\nsynthesis finished",
+        "clocks: 1\nunconstrained paths: 0\nother timing warnings: 0\nlatches: 0\n"
+        "estimated slack: 0.21\ncell area: 0.40\nsynthesis finished",
     ),
-    "run_equivalence": ("reports/equivalence.rpt", "different points: 0\nequivalence finished"),
+    "run_equivalence": (
+        "reports/equivalence.rpt",
+        "points compared: 12\ndifferent points: 0\nequivalence finished",
+    ),
     "run_openroad": (
         "reports/layout.rpt",
         "unrouted nets: 0\nrouting violations: 0\nblock area: 0.55\nlayout finished",
