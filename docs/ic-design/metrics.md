@@ -18,7 +18,7 @@ never 0.** "Now" means the tool computes it from today's records. "Later" needs 
 ## Evidence
 | Metric | Definition | When |
 | --- | --- | --- |
-| Faults caught | planted faults noticed / (planted - harmless), from `reports/faults.rpt`. Those called harmless are listed there | now, by hand |
+| Faults caught | automatic faults noticed, of up to 20, at gate 3; `reports/faults.rpt` gives how many were made and called harmless. Use the first run, before the tests were improved with them | now |
 | Requirements shown | requirements whose tests all ran and passed / all requirements | later |
 | Passed but wrong | designs that passed our tests and fail hidden ones / designs that passed | later |
 | Assertions reached | assertions that were reached and proven / all | later |

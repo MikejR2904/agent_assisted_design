@@ -104,7 +104,7 @@ gates:
         asks: What is not tested or proven, such as sizes, corner cases and reset in the middle of work, and why may it stay so?
         look: ["reports/simulation.rpt", "reports/formal.rpt"]
       faults:
-        asks: Are the planted faults like the ones a designer would make? Name one that is missing, and say whether you agree with each that is called harmless.
+        asks: Are the planted faults like the ones a designer would make? Name one that is missing, and say whether you agree with each that is called harmless, also of the automatic ones.
         look: ["tb/faults.yaml", "reports/faults.rpt"]
     signed_by: [verification-lead]
     locks: [write_testbench]
@@ -136,6 +136,8 @@ gates:
         measures:
           planted faults: {find: '^planted faults: (\d+)', must: ">=", limit: 1, source: REQ-VERIF-002}
           planted faults nobody noticed: {find: '^not noticed: (\d+)', must: "==", limit: 0, source: REQ-VERIF-002}
+          automatic faults noticed: {find: '^automatic faults noticed: (\d+)', must: ">=", limit: 1, source: REQ-VERIF-002}
+          automatic faults let through: {find: '^automatic faults let through: (\d+)', must: "==", limit: 0, source: rule of the flow}
           tests that noticed no fault: {find: '^tests that noticed no fault: (\d+)', must: "==", limit: 0, source: REQ-VERIF-002}
   - id: G4-synthesis
     title: Physical design may start

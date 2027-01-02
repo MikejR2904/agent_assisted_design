@@ -15,7 +15,7 @@ import zipfile
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
 from nailong_agent_sdk.foundations.contracts import StrictModel
@@ -26,7 +26,7 @@ from pydantic import Field, model_validator
 from tools.flow_gates.gates import Gates, Verdict, explain
 from tools.spec_gate.model import Test as SpecTest
 
-from . import faults, runner, swap, vivado
+from . import faults, mutants, runner, swap, vivado
 from .runner import NEEDS, ToolFailed, missing
 
 TOOLS = tuple(NEEDS)
@@ -63,10 +63,16 @@ class PlantedFault(StrictModel):
     harmless: str = Field(default="", pattern=r"^[^\r\n]*$")
 
 
+Mark = Annotated[str, Field(pattern=r"^AUTO-[0-9a-f]{6}$")]
+Reason = Annotated[str, Field(min_length=10, pattern=r"^[^\r\n]+$")]
+
+
 class FaultList(StrictModel):
     """``tb/faults.yaml``."""
 
     faults: list[PlantedFault] = Field(min_length=1)
+    automatic: dict[Mark, Reason] = Field(default_factory=dict)
+    """Why a fault that the program made changes nothing, by its id."""
 
     @model_validator(mode="after")
     def _each_once(self) -> FaultList:
@@ -138,7 +144,7 @@ def faults_of(root: Path) -> dict[str, Any]:
         if ".." in Path(fault.file).parts or Path(fault.file).is_absolute():
             raise ValueError(f"{fault.id}: {fault.file} is not below rtl/")
         planted.append({**fault.model_dump(), "file": f"rtl/{fault.file.removeprefix('rtl/')}"})
-    return {**plan, "faults": planted}
+    return {**plan, "faults": planted, "automatic": listed.automatic}
 
 
 PLANS: dict[str, Callable[[Path], dict[str, Any]]] = {
@@ -249,6 +255,7 @@ def _pack_programs(packed: zipfile.ZipFile) -> None:
     packed.writestr("run.py", Path(runner.__file__).read_bytes())
     packed.writestr("vivado.py", Path(vivado.__file__).read_bytes())
     packed.writestr("faults.py", Path(faults.__file__).read_bytes())
+    packed.writestr("mutants.py", Path(mutants.__file__).read_bytes())
 
 
 def pack_search(gates: Gates, job: dict[str, Any], about: dict[str, Any], held: Any) -> Any:
@@ -403,7 +410,11 @@ def chip_tools(
         write reports/faults.rpt. Every fault has to be noticed by a test, and every test has to
         notice a fault. Each entry has id (FAULT-001), what, file (below rtl/), find (text that
         stands there once), put (the wrong text) and tests, and "harmless" with a reason when the
-        behaviour stays the same. The tests have to pass without a fault first."""
+        behaviour stays the same. The tests have to pass without a fault first.
+
+        The program also makes up to 20 faults of its own from rtl/. For each one let through,
+        write a test that notices it. Only when no input can show a difference, give the reason
+        under "automatic" in tb/faults.yaml, such as AUTO-1a2b3c: why. The person judges it."""
         return here_or_job("run_fault_check")
 
     return [tool(item) for item in (run_lint, run_elaboration, run_simulation, run_fault_check)]

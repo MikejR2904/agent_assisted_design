@@ -87,7 +87,21 @@ least one fault, none that nobody noticed, and no simulated test that never noti
   names it. Judge the reason yourself when you sign.
 - A fault is noticed when the test fails in any way, also when it does not end. Whether it failed for the right
   reason is in `reports/faults.log`.
-- The agent chooses the faults, so it can choose easy ones. Ask for one you thought of yourself.
+- The agent chooses these faults, so it can choose easy ones. Ask for one you thought of yourself.
+
+**Automatic faults.** The same run therefore plants up to 20 faults that the program makes from `rtl/` by fixed rules,
+such as `+` for `-`, `<=` for `<` or a condition turned around. Which ones follows from the Verilog alone, and the kinds
+take turns. The same Verilog always gives the same faults. They show how much the tests let through.
+
+- For each one let through, the report shows the line before and after. Usually a test is missing.
+- Some change nothing that anyone could ever see. Then say why in `tb/faults.yaml`:
+
+      automatic:
+        AUTO-1a2b3c: the value is never read in this state
+
+  It stays in the report, and you judge the reason when you sign.
+- *automatic faults noticed* is a fairer measure of the tests than the faults someone chose. It is no proof: 20 faults
+  are a sample, and a real mistake can be of a kind the rules do not know, such as a forgotten case.
 
 ### 4 to 6. Synthesis, layout and sign-off
 

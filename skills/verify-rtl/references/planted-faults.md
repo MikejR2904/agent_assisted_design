@@ -32,6 +32,9 @@ when the behaviour is the same for every input, and say so to the person, who ha
 
 The last one shows why results alone are not enough: only a count of cycles notices it.
 
-Faults you thought of are easier to catch than those you did not. When a tool that changes the netlist at
-random is available, use it as well, and report caught / (all - harmless) with the number undecided.
-Do not judge a test with the same faults you used to improve it.
+Faults you thought of are easier to catch than those you did not. `run_fault_check` therefore also makes up to 20
+faults of its own. For each one let through, ask first which input would show the difference, and write the test for
+it. Write the test for the requirement, not for this one line. Only when no input can show a difference, give the
+reason under `automatic` in `tb/faults.yaml`, such as `AUTO-1a2b3c: the value is never read in this state`.
+Report noticed / made, and how many were called harmless. After the tests improved because of these faults, the
+number says less about them.

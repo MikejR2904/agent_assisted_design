@@ -82,7 +82,7 @@ def test_a_noticed_fault_leaves_the_design_as_it_was(design, simulator):
     found = design(MINUS)
     report = work.run_here(found, "run_fault_check")
     assert "FAULT-001 (fault 1) was noticed by TEST-001" in report
-    assert numbers(found, report) == [1, 0, 0]
+    assert numbers(found, report) == [1, 0, 1, 0, 0]
     assert (found.root / "rtl/a.sv").read_text("utf-8") == SUM
     assert (found.root / "reports/faults.rpt").read_text("utf-8") == report
 
@@ -101,14 +101,14 @@ def test_a_noticed_fault_leaves_the_design_as_it_was(design, simulator):
 def test_a_fault_that_shows_nothing_does_not_count_as_noticed(design, simulator, planted, says):
     found = design(MINUS, planted)
     report = work.run_here(found, "run_fault_check")
-    assert says in report and numbers(found, report) == [2, 1, 0]
+    assert says in report and numbers(found, report) == [2, 1, 1, 0, 0]
 
 
 def test_a_harmless_fault_is_still_planted_and_named(design, simulator):
     found = design(MINUS, fault(2, "[8:0]", "[7:0]", harmless="the sum never needs the bit"))
     report = work.run_here(found, "run_fault_check")
     assert "said to be harmless: the sum never needs the bit" in report
-    assert numbers(found, report) == [2, 0, 0] and "\nsaid to be harmless: 1\n" in report
+    assert numbers(found, report) == [2, 0, 1, 0, 0] and "\nsaid to be harmless: 1\n" in report
     found = design({**MINUS, "harmless": "no"})
     report = work.run_here(found, "run_fault_check")
     assert "although it is said to be harmless" in report and "\nsaid to be harmless: 0\n" in report
@@ -120,10 +120,11 @@ def test_a_test_that_never_noticed_anything_is_named(design, simulator):
     more = "  - {id: TEST-002, top: tb_a, files: [tb_a.sv]}\nnot_sim"
     path.write_text(path.read_text("utf-8").replace("not_sim", more), "utf-8")
     report = work.run_here(found, "run_fault_check")
-    assert "TEST-002 has not noticed any fault" in report and numbers(found, report) == [1, 0, 1]
+    assert "TEST-002 has not noticed any fault" in report
+    assert numbers(found, report) == [1, 0, 1, 0, 1]
 
 
-@pytest.mark.parametrize("broken", [1, 3])
+@pytest.mark.parametrize("broken", [1, 4])
 def test_a_simulator_that_fails_anyway_makes_no_report(design, simulator, broken):
     simulator["broken"] = broken
     found = design(MINUS)
@@ -161,7 +162,7 @@ def test_the_real_vivado_tells_a_weak_test_from_a_good_one(design, monkeypatch):
     monkeypatch.delenv("NAILONG_VIVADO")
     narrow = fault(2, "assign s = x + y", "logic signed [7:0] t; assign t = x + y; assign s = t")
     found = design(MINUS, narrow)
-    for end, expected in ((40, [2, 1, 0]), (126, [2, 0, 0])):
+    for end, expected in ((40, [2, 1, 1, 0, 0]), (126, [2, 0, 1, 0, 0])):
         text = BENCH.replace("{start}", "0").replace("{end}", str(end))
         (found.root / "tb/tb_a.sv").write_text(text, "utf-8")
         report = work.run_here(found, "run_fault_check")
