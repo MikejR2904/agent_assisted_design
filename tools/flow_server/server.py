@@ -35,6 +35,7 @@ def flow_tools(root: Path, gates: Gates | None = None) -> Callable[[Any, Any], N
                     "title": titles[verdict.gate],
                     "state": verdict.state,
                     "open": verdict.open,
+                    "lets_run": verdict.lets_run,
                     "detail": explain(verdict),
                     "values": verdict.values,
                     "signed_by": verdict.signed_by,

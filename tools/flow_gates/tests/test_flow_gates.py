@@ -15,12 +15,14 @@ from nailong_agent_sdk.observability.ed25519 import Ed25519Signer
 from nailong_agent_sdk.starter import Agent, ModelSetup, tool
 from nailong_agent_sdk.tools.decision_signatures import ApproverKeys
 
+from tools.flow_gates.__main__ import ask_review
 from tools.flow_gates.gates import Gates
 from tools.flow_gates.model import Flow, read_flow
 from tools.flow_gates.people import known, make_key, unlock
 
 FLOW = Path(__file__).parents[1] / "flow.yaml"
-PEOPLE = {n: Ed25519Signer.generate(n) for n in ("architect", "verification-lead", "physical-lead")}
+ROLES = ("architect", "rtl-lead", "verification-lead", "physical-lead")
+PEOPLE = {name: Ed25519Signer.generate(name) for name in ROLES}
 GOOD = {
     "check_specification": ("specifications/generated/gap-report.yaml", "document_version: 0.1.0"),
     "run_model": ("reports/model.rpt", "behaviours: 3\nfailed: 0\nnot shown: 0\nmodel finished"),
@@ -54,13 +56,17 @@ GOOD = {
 }
 STEPS = [
     (["check_specification", "run_model"], "G1-specification", "architect"),
-    (["run_lint", "run_elaboration"], "G2-rtl", None),
+    (["run_lint", "run_elaboration"], "G2-rtl", "rtl-lead"),
     (["run_simulation", "run_formal", "run_fault_check"], "G3-verification", "verification-lead"),
     (["run_synthesis", "run_equivalence"], "G4-synthesis", "physical-lead"),
     (["run_openroad"], "G5-physical-design", "physical-lead"),
     (["run_opensta", "run_power", "run_drc", "run_lvs"], "G6-signoff", "physical-lead"),
 ]
 VALUES = "values:\n  verification.programs: {value: 500, unit: programs, source: test}\nrules: []\n"
+
+
+def answers(gates: Gates, gate: str) -> dict[str, str]:
+    return {point.id: f"Read the files about {point.id}." for point in gates.reviews()[gate]}
 
 
 class Bench:
@@ -145,6 +151,8 @@ class Bench:
 
     def sign(self, gate: str, who: str, **options):
         digest = options.pop("digest", None) or self.gates.verdict(gate).digest
+        if options.get("approved", True):
+            options = {"reason": "It is enough.", "answers": answers(self.gates, gate), **options}
         return self.gates.decide(gate, PEOPLE[who], digest=digest, **options)
 
     def state(self) -> list[str]:
@@ -153,7 +161,7 @@ class Bench:
     def up_to(self, gate: int) -> Bench:
         for tools, name, who in STEPS[:gate]:
             self.call(*tools)
-            assert (self.sign(name, who) if who else self.gates.verdict(name)).open
+            assert self.sign(name, who).open
         return self
 
 
@@ -215,13 +223,77 @@ def test_the_reason_of_a_decision_is_signed_too(bench):
     assert bench.gates.verdict("G1-specification").why == "No."
 
 
-def test_a_repair_of_the_verilog_needs_no_signature_before_it_is_tested_again(bench):
-    bench.up_to(6).call("write_rtl", text="second\n")
-    assert bench.state() == ["open", "not ready", *["waits"] * 4]
+def test_verilog_is_tested_and_repaired_without_a_signature_but_nothing_after_it_is_complete(bench):
+    bench.up_to(1).call("run_lint", "run_elaboration", "run_simulation")
+    assert "run_simulation" in bench.ran and bench.state()[1:3] == ["needs a person", "waits"]
+    bench.call("write_rtl", text="second\n")
     assert "rtl/unit.sv changed; run run_lint again" in bench.call("run_simulation")
     bench.call("run_lint", "run_elaboration", "run_simulation", "run_formal", "run_fault_check")
-    assert bench.state()[:3] == ["open", "open", "needs a person"]
-    assert bench.gates.verdict("G3-verification").why == "something changed since it was signed"
+    with pytest.raises(ValueError, match="gate G2-rtl is not open"):
+        bench.sign("G3-verification", "verification-lead")
+    assert "waits for gate G3-verification" in bench.call("run_synthesis")
+    assert (
+        bench.sign("G2-rtl", "rtl-lead").open
+        and bench.sign("G3-verification", "verification-lead").open
+    )
+
+
+def test_signed_verilog_is_locked_and_shows_what_changed_since(bench):
+    told = bench.up_to(3).call("write_rtl", text="second\n")
+    assert "locked by gate G2-rtl. Only a person can reopen it" in told
+    assert bench.gates.since_signed("G2-rtl")["files"] == []
+    bench.sign("G2-rtl", "rtl-lead", approved=False, reason="The reset is wrong.")
+    bench.call("write_rtl", text="second\n")
+    bench.call("run_lint", "run_elaboration")
+    assert bench.state()[:3] == ["open", "needs a person", "waits"]
+    assert bench.gates.since_signed("G2-rtl")["files"] == ["rtl/unit.sv"]
+    assert bench.gates.since_signed("G4-synthesis") is None
+
+
+def test_a_person_answers_each_question_before_a_gate_is_complete(bench):
+    bench.call("check_specification", "run_model")
+    gate, given = "G1-specification", answers(bench.gates, "G1-specification")
+    for wrong, told in [
+        ({}, "about purpose, numbers"),
+        ({**given, "numbers": "ok"}, "characters or more, about numbers"),
+        ({**given, "numbers": given["purpose"]}, "two answers"),
+        ({**given, "luck": "There was a lot of it today."}, "does not ask about luck"),
+    ]:
+        with pytest.raises(ValueError, match=told):
+            bench.sign(gate, "architect", answers=wrong)
+    with pytest.raises(ValueError, match="why this is enough"):
+        bench.sign(gate, "architect", reason=" ")
+    assert bench.state()[0] == "needs a person"
+    assert bench.sign(gate, "architect").open
+    record = bench.gates.log.read()[-1]
+    assert record["review"]["numbers"]["asks"].startswith("Which values")
+    assert record["review"]["numbers"]["answer"] == given["numbers"]
+
+
+def test_the_terminal_asks_the_same_questions(bench, monkeypatch, capsys):
+    bench.call("check_specification", "run_model")
+    monkeypatch.setattr(
+        "builtins.input", lambda asked: f"{len(capsys.readouterr().out)} signs read"
+    )
+    given, why = ask_review(bench.gates, "G1-specification")
+    assert list(given) == ["purpose", "numbers", "behaviours", "left out"] and why
+
+
+def test_an_answer_changed_after_the_signature_does_not_count(bench):
+    bench.up_to(1)
+    record = {k: v for k, v in bench.gates.log.read()[-1].items() if "hash" not in k}
+    bench.sign("G1-specification", "architect", approved=False, reason="No.")
+    record["review"]["numbers"]["answer"] = "I checked every one of them."
+    bench.gates.log.append(record)
+    assert bench.state()[0] == "sent back"
+
+
+def test_a_flow_with_a_gate_that_nobody_signs_or_reviews_is_refused():
+    given = read_flow(FLOW).model_dump(mode="json")
+    for name, empty in (("signed_by", []), ("review", {})):
+        first = {**given["gates"][0], name: empty}
+        with pytest.raises(ValueError, match=name):
+            Flow.model_validate({**given, "gates": [first, *given["gates"][1:]]})
 
 
 def test_a_changed_model_shuts_the_specification(bench):
@@ -247,7 +319,7 @@ def test_a_report_the_agent_wrote_itself_does_not_count(bench):
 
 
 def test_a_report_left_from_an_earlier_run_is_not_taken_as_new(bench):
-    bench.up_to(2).call("write_rtl", text="second\n")
+    bench.up_to(1).call("run_lint", "run_elaboration", "write_rtl", text="second\n")
     bench.reports["run_lint"] = None
     bench.call("run_lint", "run_elaboration")
     assert [p.kind for p in bench.gates.verdict("G2-rtl").problems] == ["old"]
@@ -295,7 +367,10 @@ def test_only_the_right_person_can_sign_and_only_what_they_saw(bench):
     with pytest.raises(ValueError, match="does not match"):
         forged = Ed25519Signer.generate("architect")
         digest = bench.gates.verdict("G1-specification").digest
-        bench.gates.decide("G1-specification", forged, digest=digest)
+        given = answers(bench.gates, "G1-specification")
+        bench.gates.decide(
+            "G1-specification", forged, digest=digest, reason="Enough.", answers=given
+        )
     seen = bench.gates.verdict("G1-specification").digest
     bench.write("specifications/design.yaml", "x: 3\n")
     with pytest.raises(ValueError, match="has changed since you looked"):
@@ -321,9 +396,11 @@ def test_a_decision_added_to_the_log_without_the_key_does_not_count(bench):
     record = next(r for r in bench.gates.log.read() if r["kind"] == "decision")
     digest = bench.gates.verdict("G3-verification").digest
     source = {**record["source"], "identifier": "verification-lead"}
+    given = answers(bench.gates, "G3-verification")
+    review = {name: {"asks": "?", "answer": text} for name, text in given.items()}
     bench.gates.log.append(
         {k: v for k, v in record.items() if "hash" not in k}
-        | {"gate": "G3-verification", "state": digest, "source": source}
+        | {"gate": "G3-verification", "state": digest, "source": source, "review": review}
     )
     verdict = bench.gates.verdict("G3-verification")
     assert verdict.state == "needs a person" and "does not match" in verdict.why

@@ -1,5 +1,6 @@
 # The gates of a chip flow, in order. A gate opens tools. A report counts only when its tool wrote it
-# and its inputs are unchanged. A gate without a signer opens by itself when its reports are good.
+# and its inputs are unchanged. Only a person completes a gate: they answer each question under "review" in
+# writing and sign. Good reports only make it ready for that. A completed gate locks its files.
 # The limits in G4 to G6 with the source N2 to N8 are those of the invented product in
 # tools/spec_review/targets/edge-encoder.yaml, not decisions about Tensor-V.
 name: tensor-v
@@ -23,6 +24,19 @@ gates:
   - id: G1-specification
     title: The specification is locked
     asks: Is this what we want to build, and does the model behave as we expect?
+    review:
+      purpose:
+        asks: What did you read to be sure that this is the design you want, and what did you leave out on purpose?
+        look: ["specifications/design.yaml", "specifications/functional/*"]
+      numbers:
+        asks: Which values did you check against their source, and which ones are still a guess?
+        look: ["specifications/values.yaml"]
+      behaviours:
+        asks: For which behaviour did you work out the expected result yourself, without the program, and did it agree?
+        look: ["model/behaviours.yaml", "reports/model.rpt"]
+      left out:
+        asks: Which questions are said not to apply, and do you agree with each reason?
+        look: ["specifications/coverage.yaml"]
     signed_by: [architect]
     locks: [write_specification, change_specification, write_model, change_model]
     opens: [write_rtl, write_testbench, run_lint, run_elaboration]
@@ -46,7 +60,19 @@ gates:
   - id: G2-rtl
     title: The Verilog is written
     asks: Is the code clean enough to be worth testing?
-    signed_by: []
+    opens_on: reports
+    review:
+      reading:
+        asks: Which modules did you read line by line, and what did you find?
+        look: ["rtl/**/*"]
+      interface:
+        asks: Where did you compare ports, widths and reset with the specification, and do they agree?
+        look: ["specifications/interface/*", "rtl/**/*"]
+      silence:
+        asks: Are there warnings that the checks ignore or that the code turns off? Name each and say why it is safe.
+        look: ["reports/lint.rpt", "reports/elaboration.rpt"]
+    signed_by: [rtl-lead]
+    locks: [write_rtl]
     opens: [run_simulation, run_formal, run_fault_check]
     evidence:
       lint:
@@ -67,7 +93,21 @@ gates:
   - id: G3-verification
     title: The design does what the specification says
     asks: Read the Verilog. Do the tests check the requirements, or only run?
+    review:
+      tests:
+        asks: Pick the requirement that would hurt most if it were wrong. Which test would fail then, and how do you know?
+        look: ["specifications/verification/*", "tb/**/*"]
+      independence:
+        asks: Where do the expected results come from, and could design and test share the same mistake?
+        look: ["tb/**/*", "model/**/*"]
+      gaps:
+        asks: What is not tested or proven, such as sizes, corner cases and reset in the middle of work, and why may it stay so?
+        look: ["reports/simulation.rpt", "reports/formal.rpt"]
+      faults:
+        asks: Are the planted faults like the ones a designer would make? Name one that is missing.
+        look: ["reports/faults.rpt"]
     signed_by: [verification-lead]
+    locks: [write_testbench]
     opens: [write_constraints, run_synthesis, run_equivalence]
     evidence:
       simulation:
@@ -98,7 +138,18 @@ gates:
   - id: G4-synthesis
     title: Physical design may start
     asks: Are the constraints complete, and does the estimate leave room for wires?
+    review:
+      constraints:
+        asks: Which clocks, input and output delays and exceptions did you check, and is each exception true in the design?
+        look: ["constraints/*.sdc"]
+      margin:
+        asks: How much slack and area is left for wires, and why is that enough?
+        look: ["reports/synthesis.rpt"]
+      limits:
+        asks: The limits of area, timing and power here are those of an invented product. Which of them hold for this design, and who decided that?
+        look: ["specifications/values.yaml"]
     signed_by: [physical-lead]
+    locks: [write_constraints]
     opens: [run_openroad, run_opensta]
     evidence:
       synthesis:
@@ -120,6 +171,16 @@ gates:
   - id: G5-physical-design
     title: The layout is ready to be checked
     asks: Is the floorplan sound, or did the router only just finish?
+    review:
+      floorplan:
+        asks: What did you see in the layout itself about memories, power grid, pins and crowded places?
+        look: ["reports/layout.rpt"]
+      effort:
+        asks: Did the router finish with room to spare, or only after special settings? Which ones?
+        look: ["reports/layout.rpt"]
+      limits:
+        asks: The limits of area, timing and power here are those of an invented product. Which of them hold for this design, and who decided that?
+        look: ["specifications/values.yaml"]
     signed_by: [physical-lead]
     opens: [run_power, run_drc, run_lvs]
     evidence:
@@ -135,6 +196,19 @@ gates:
   - id: G6-signoff
     title: The block may be handed over
     asks: Were all corners run, and is each waiver one we would defend?
+    review:
+      corners:
+        asks: Which corners were run, which were not, and why is that enough?
+        look: ["reports/timing.rpt"]
+      activity:
+        asks: Where does the activity behind the power number come from, and is it like real use?
+        look: ["reports/power.rpt"]
+      exceptions:
+        asks: Go through every exception since the first gate. Which one would you not defend in front of others?
+        look: ["reports/drc.rpt", "reports/lvs.rpt"]
+      limits:
+        asks: The limits of area, timing and power here are those of an invented product. Which of them hold for this design, and who decided that?
+        look: ["specifications/values.yaml"]
     signed_by: [physical-lead, architect]
     opens: [run_integration]
     evidence:

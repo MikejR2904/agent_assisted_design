@@ -189,7 +189,13 @@ class Studio:
         return "\n".join([*lines, ran.read_text("utf-8") if ran.is_file() else "No model was run."])
 
     def lock(
-        self, signer: CheckpointSigner, digest: str, person: str, waive: dict[str, str]
+        self,
+        signer: CheckpointSigner,
+        digest: str,
+        person: str,
+        waive: dict[str, str],
+        answers: dict[str, str],
+        reason: str,
     ) -> Verdict:
         """Sign the state the person looked at, and write down the locked version."""
 
@@ -201,7 +207,9 @@ class Studio:
             raise ValueError(
                 f"version {spec.design.version} was locked before; raise it in design.yaml"
             )
-        verdict = self.gates.decide(GATE, signer, digest=digest, waive=waive)
+        verdict = self.gates.decide(
+            GATE, signer, digest=digest, waive=waive, answers=answers, reason=reason
+        )
         lock(spec, person, with_gaps=True)
         return self.gates.verdict(verdict.gate)
 

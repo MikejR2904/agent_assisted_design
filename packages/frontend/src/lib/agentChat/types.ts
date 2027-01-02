@@ -128,13 +128,20 @@ export interface FlowGate {
   opens: string[];
   locks: string[];
   signers: Array<{ role: string; has_key: boolean }>;
+  /** Complete: a person signed exactly this state. */
   open: boolean;
+  /** The tools it opens may run, which can be before it is complete. */
+  lets_run: boolean;
+  /** What whoever signs has to answer in writing, with files that help to. */
+  review: Array<{ id: string; asks: string; look: string[] }>;
+  /** What changed since it was last approved. Null when nobody has. */
+  since: { at: string; files: string[] } | null;
   state: 'planned' | 'waits' | 'not ready' | 'needs a person' | 'sent back' | 'open';
   why: string;
   /** The state that is signed: a decision counts only for what the person looked at. */
   digest: string;
   reports: GateReport[];
-  decision: { by: string; at: string; approved: boolean; waived: Record<string, string>; reason: string } | null;
+  decision: { by: string; at: string; approved: boolean; waived: Record<string, string>; reason: string; review: Record<string, { asks: string; answer: string }> } | null;
 }
 
 export interface GateBoard {
@@ -166,6 +173,7 @@ export interface GateDecision {
   approved: boolean;
   waived: Record<string, string>;
   reason: string;
+  answers: Record<string, string>;
 }
 
 export interface OpenChat {

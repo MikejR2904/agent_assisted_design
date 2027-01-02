@@ -86,7 +86,9 @@ class Desk:
         path.write_text(yaml.safe_dump(questions), "utf-8")
 
     def lock(self):
-        return self.studio.lock(ARCHITECT, self.gates.verdict(GATE).digest, "Ada", {})
+        digest = self.gates.verdict(GATE).digest
+        given = {p.id: f"Read the files about {p.id}." for p in self.gates.reviews()[GATE]}
+        return self.studio.lock(ARCHITECT, digest, "Ada", {}, given, "It is enough.")
 
 
 @pytest.fixture

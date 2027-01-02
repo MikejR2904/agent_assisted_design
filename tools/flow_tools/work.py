@@ -161,7 +161,7 @@ def pack(gates: Gates, name: str, about: dict[str, Any] | None = None) -> dict[s
     step of which chat asked for it."""
 
     needed = gates.flow.gate_for(name)
-    if needed is not None and not (verdict := gates.verdict(needed)).open:
+    if needed is not None and not (verdict := gates.verdict(needed)).lets_run:
         raise ValueError(f'"{name}" waits for gate {needed}: {explain(verdict)}')
     job = job_of(gates, name)
     for made in jobs(gates.root):

@@ -46,6 +46,8 @@ def sign(chip, gate, **given):
         "passphrase": PHRASE,
         "state": gate["digest"],
         "approved": True,
+        "reason": "enough",
+        "answers": {p["id"]: f"Read the files about {p['id']}." for p in gate["review"]},
     }
     return decide(chip, {**asked, **given}, keys=chip / "keys")
 
@@ -74,7 +76,7 @@ def test_a_person_approves_what_they_saw_and_it_is_in_the_history(chip):
     gate = shown["gates"][0]
     assert gate["open"] and gate["decision"]["by"] == "architect"
     assert shown["history"][0]["text"] == (
-        "architect approved G1-specification: the model covers it"
+        "architect completed G1-specification: the model covers it"
     )
 
 
@@ -83,7 +85,11 @@ def test_nothing_is_signed_after_a_change_with_a_wrong_phrase_or_without_a_reaso
     with pytest.raises(ValueError, match="passphrase"):
         sign(chip, first, passphrase="a wrong passphrase")
     with pytest.raises(ValueError, match="say why"):
-        sign(chip, first, approved=False)
+        sign(chip, first, approved=False, reason="")
+    with pytest.raises(ValueError, match="about purpose, numbers"):
+        sign(chip, first, answers={})
+    with pytest.raises(ValueError, match="a text for each question"):
+        sign(chip, first, answers={"purpose": 1})
     (chip / "model/unit.py").write_text("changed", "utf-8")
     with pytest.raises(ValueError, match="changed since you looked"):
         sign(chip, first)

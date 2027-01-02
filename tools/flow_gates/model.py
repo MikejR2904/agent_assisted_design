@@ -62,15 +62,26 @@ class Evidence(StrictModel):
     measures: dict[str, Measure] = Field(default_factory=dict)
 
 
+class Question(StrictModel):
+    """What the person who signs has to answer in writing, and the files that answer it."""
+
+    asks: str = Field(min_length=1)
+    look: list[str] = Field(default_factory=list)
+
+
 class Gate(StrictModel):
-    """``opens`` run once the gate is open, ``locks`` stop then. No signer: it opens by itself."""
+    """Only a person completes a gate. ``opens`` run from then on and ``locks`` stop. With
+    ``opens_on: reports`` its tools run as soon as its reports are good, before anybody signed, but
+    no later gate can be signed before this one."""
 
     id: str
     title: str
     asks: str
+    opens_on: Literal["signature", "reports"] = "signature"
+    review: dict[str, Question] = Field(min_length=1)
     opens: list[str] = Field(default_factory=list)
     locks: list[str] = Field(default_factory=list)
-    signed_by: list[str]
+    signed_by: list[str] = Field(min_length=1)
     evidence: dict[str, Evidence] = Field(min_length=1)
 
 

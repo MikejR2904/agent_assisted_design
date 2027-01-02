@@ -13,18 +13,20 @@ from nailong_agent_sdk.tools.decision_signatures import ApproverKeys
 
 KEYS = Path.home() / ".flow-gates"
 SHORTEST = 8
+# What this process was asked to add, by the page or the command line.
+_BY_A_PERSON: set[tuple[str, str]] = set()
 
 
 def known(root: Path) -> ApproverKeys:
-    listed = _listed(root)
-    return ApproverKeys({n: Ed25519Signer(public_key=k, signer_id=n) for n, k in listed.items()})
+    names = listed(root)
+    return ApproverKeys({n: Ed25519Signer(public_key=k, signer_id=n) for n, k in names.items()})
 
 
 def make_key(root: Path, name: str, passphrase: str, keys: Path = KEYS) -> Path:
     """Make the key of one role. An existing one is never replaced: its signatures would end."""
 
-    listed, held = _listed(root), keys / f"{name}.pem"
-    if name in listed or held.exists():
+    names, held = listed(root), keys / f"{name}.pem"
+    if name in names or held.exists():
         raise ValueError(f"{name} has a key already ({held})")
     if len(passphrase) < SHORTEST:
         raise ValueError(f"the passphrase needs at least {SHORTEST} characters")
@@ -37,22 +39,39 @@ def make_key(root: Path, name: str, passphrase: str, keys: Path = KEYS) -> Path:
             serialization.BestAvailableEncryption(passphrase.encode()),
         )
     )
-    listed[name] = _signer(key, name).public_key_hex
+    names[name] = _signer(key, name).public_key_hex
+    _BY_A_PERSON.add((name, names[name]))
     (root / ".gates").mkdir(exist_ok=True)
-    (root / ".gates/people.yaml").write_text(yaml.safe_dump(listed), "utf-8")
+    (root / ".gates/people.yaml").write_text(yaml.safe_dump(names), "utf-8")
     return held
 
 
 def join(root: Path, name: str, passphrase: str, keys: Path = KEYS) -> Path:
     """Let the holder of a role sign in this project, with the key they have or with a new one."""
 
-    listed, held = _listed(root), keys / f"{name}.pem"
-    if name in listed or not held.is_file():
+    names, held = listed(root), keys / f"{name}.pem"
+    if name in names or not held.is_file():
         return make_key(root, name, passphrase, keys)
-    listed[name] = unlock(name, passphrase, keys).public_key_hex
+    names[name] = unlock(name, passphrase, keys).public_key_hex
+    _BY_A_PERSON.add((name, names[name]))
     (root / ".gates").mkdir(exist_ok=True)
-    (root / ".gates/people.yaml").write_text(yaml.safe_dump(listed), "utf-8")
+    (root / ".gates/people.yaml").write_text(yaml.safe_dump(names), "utf-8")
     return held
+
+
+def drop_strangers(root: Path, before: dict[str, str]) -> None:
+    """Take out the keys that came while an agent ran a command, unless a person added them here.
+    A person who did that in another window adds the key once more."""
+
+    now = listed(root)
+    kept = {
+        name: key
+        for name, key in now.items()
+        if before.get(name) == key or (name, key) in _BY_A_PERSON
+    }
+    if (kept := {**before, **kept}) != now:
+        (root / ".gates").mkdir(exist_ok=True)
+        (root / ".gates/people.yaml").write_text(yaml.safe_dump(kept), "utf-8")
 
 
 def unlock(name: str, passphrase: str, keys: Path = KEYS) -> Ed25519Signer:
@@ -73,9 +92,9 @@ def _signer(key: Ed25519PrivateKey, name: str) -> Ed25519Signer:
 
 
 def with_key(root: Path) -> set[str]:
-    return set(_listed(root))
+    return set(listed(root))
 
 
-def _listed(root: Path) -> dict[str, str]:
+def listed(root: Path) -> dict[str, str]:
     path = root / ".gates/people.yaml"
     return yaml.safe_load(path.read_text("utf-8")) or {} if path.is_file() else {}

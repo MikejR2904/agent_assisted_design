@@ -12,7 +12,7 @@ from typing import Any
 
 from nailong_cli.assumptions import Assumptions
 
-from tools.flow_gates.gates import Gates
+from tools.flow_gates.gates import Gates, Point
 from tools.spec_gate.model import Assumption, read
 
 FOR_THE_AGENT = """\
@@ -102,4 +102,33 @@ def doubts(project: Path, gates: Gates) -> dict[str, str]:
                 found[name] = (
                     f"{', '.join(same)} rests on {item['id']}, which was wrong: {item['text']}"
                 )
+    return found
+
+
+def raised(gates: Gates) -> dict[str, list[Point]]:
+    """What the work itself asks whoever signs: each report in doubt, and what nobody has shown."""
+
+    from .contain import doubts as built_on_a_cause
+
+    project = gates.root
+    open_ones = ", ".join(item["id"] for item in untested(project))
+    doubted = {**doubts(project, gates), **built_on_a_cause(project, gates)}
+    found: dict[str, list[Point]] = {}
+    for gate in gates.flow.gates:
+        points = [
+            Point(
+                f"doubt about {name}",
+                f"The {name} report is in doubt: {doubted[name]}. Why does it still count?",
+                [item.report],
+            )
+            for name, item in gate.evidence.items()
+            if name in doubted
+        ]
+        if open_ones:
+            asks = (
+                f"Nobody has shown {open_ones}, or it is known to be wrong. What happens to this "
+                "step if it is wrong?"
+            )
+            points.append(Point("taken for granted", asks))
+        found[gate.id] = points
     return found

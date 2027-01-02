@@ -1,6 +1,6 @@
 ---
 name: verify-rtl
-description: Tests the Verilog against the specification and the reference model, and shows with planted faults that each test can fail. Use when gate G2 is open, when a test fails, or before anyone calls a block verified.
+description: Tests the Verilog against the specification and the reference model, and shows with planted faults that each test can fail. Use when the reports of gate G2 are good, when a test fails, or before anyone calls a block verified.
 allowed-tools: read_file glob grep write_testbench write_rtl run_lint run_elaboration run_simulation run_formal run_fault_check
 metadata:
   gate: G3-verification

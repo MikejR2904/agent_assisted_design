@@ -35,7 +35,8 @@ A lesson comes from something that failed. An assumption is questioned before th
 - **Who settles it.** A tool result settles one of a chat when it has a bound, or a person does under *Settings*,
   *Learning*. Only a person settles one of the specification, with a name and with what shows it. A locked
   specification has to be reopened first.
-- **Before a signature.** The open gate lists what is still taken for granted. It does not keep the gate shut, because
+- **Before a signature.** The open gate lists what is still taken for granted, and whoever signs has to write what
+  happens if it is wrong. It does not keep the gate shut, because
   some can only be tested later. A `CRITICAL` one of the specification that is open or wrong does keep gate 1 shut, as
   before. A wrong one that is less than critical is reported as a gap and shown in red, and the gate can still open.
 - **When one is wrong.** A report is marked *Look again* when it was made from a file that the agent named as resting on

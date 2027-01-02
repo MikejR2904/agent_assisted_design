@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tools.flow_gates.people import drop_strangers, join, listed
 from tools.flow_tools import runner
 
 from .conftest import call, final, idle, wait_for
@@ -141,3 +142,26 @@ def test_the_reason_for_a_no_reaches_the_agent(start, bench):
     chat.answer(wait_for(chat, "ask")["id"], "no", "list the real tests")
     wait_for(chat, "turn_end")
     assert "They said: list the real tests" in chat.model.seen[1]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["python -m tools.flow_gates key architect", "cat .gates/people.yaml", "ls ~/.flow-gates"],
+)
+def test_no_command_of_the_agent_may_name_the_gates(start, project, text):
+    (project / "specifications").mkdir()
+    _, (end,) = results(start, call("run_command", command=text))
+    assert end["status"] != "succeeded" and "for the person only" in str(end)
+
+
+def test_a_key_that_a_command_added_counts_for_nothing(project, tmp_path):
+    join(project, "architect", "a long phrase", tmp_path / "keys")
+    before = listed(project)
+    path = project / ".gates/people.yaml"
+    path.write_text(path.read_text("utf-8") + "rtl-lead: " + "0" * 64 + "\n", "utf-8")
+    join(project, "physical-lead", "a long phrase", tmp_path / "keys")
+    drop_strangers(project, before)
+    assert sorted(listed(project)) == ["architect", "physical-lead"]
+    path.write_text("architect: " + "0" * 64 + "\n", "utf-8")
+    drop_strangers(project, before)
+    assert listed(project) == before

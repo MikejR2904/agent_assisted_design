@@ -51,6 +51,8 @@ def test_an_assumption_of_a_chat_is_shown_before_the_signature(start, project):
     assert end["status"] == "succeeded", end["output"]
     assert "nobody has shown" in chat.model.seen[0]
     shown = board(project)["assumed"]
+    asked = open_gates(project).reviews()["G2-rtl"][-1]
+    assert asked.id == "taken for granted" and "ASM-004, a-0001" in asked.asks
     assert [item["id"] for item in shown] == ["ASM-001", "ASM-002", "ASM-003", "ASM-004", "a-0001"]
 
 
@@ -61,6 +63,8 @@ def test_a_report_is_marked_until_the_file_that_rests_on_a_wrong_one_changes(chi
     assert doubts(chip, gates) == {}
     kept(chip).decide(ident, "broken", "the report rounds up")
     assert ident in doubts(chip, gates)["model"]
+    asked = {p.id: p for p in open_gates(chip).reviews()["G1-specification"]}
+    assert "model/unit.py rests on" in asked["doubt about model"].asks
     report = next(r for r in board(chip)["gates"][0]["reports"] if r["name"] == "model")
     assert "model/unit.py rests on" in report["doubt"]
     run(chip, "run_model", "reports/model.rpt", RAN.format(0) + "\n")

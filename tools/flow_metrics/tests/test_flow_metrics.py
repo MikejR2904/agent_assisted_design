@@ -39,7 +39,7 @@ def test_repairs_drift_and_people_are_counted(bench):
         bench.call("run_lint")
     bench.call("run_elaboration", "run_synthesis")
     found = measure(bench.gates)
-    assert found["flow__gates_open__count"] == 2
+    assert found["flow__gates_open__count"] == 1
     assert found["g2_rtl__lint__runs__count"] == 3
     assert found["g2_rtl__lint__runs_to_pass__count"] == 3
     assert found["g2_rtl__lint__lint_errors"] == 0

@@ -59,7 +59,7 @@ Files, Git, Editor and Terminal show the folder of the open chat.
 | Look at waves | Open a `.vcd` file under *Files*. Click to read the values at a time. |
 | Let it work at set times | *Settings*, *Schedules* |
 | See what a gate needs | Click it above the chat, or open *Gates*. |
-| Approve a gate or send it back | *Gates*, then *Approve* or *Send back*. It takes the passphrase of the role. |
+| Complete a gate or send it back | *Gates*, then *Review and sign* or *Send back*. It takes the passphrase of the role. |
 
 With the gates in force, writing Verilog before the specification is locked fails, and the agent sees why. Only
 you can lock the specification or approve a decision.
@@ -185,9 +185,19 @@ them is right.
 beside its limit, the tools it opens and locks, and who signs. Area, timing and power are at the top, and what
 happened at the gates is at the bottom. "Not connected yet" means that the agent of a chat cannot run that tool.
 
+- **Only a person completes a gate.** Good reports make it ready. *Review and sign* asks the questions of the gate, with
+  links to the files that answer them, and why this is enough. Each needs an answer of at least 20 characters, and the
+  answers are signed and kept with the gate. What you wrote stays while you look at the files. It is gone when you
+  reload the page or when a file of the gate changes.
+- A report in doubt and what nobody has shown yet become questions too. After a change, the review lists the files that
+  changed since the gate was last approved.
+- A completed gate locks its files for the agent: the specification and model, the Verilog, the testbenches, the
+  constraints. *Open it for changes again* unlocks them, with a reason.
+- Simulation may run before the Verilog gate is signed, so that repairs need no signature each time. Verification cannot
+  be signed before it.
 - The first time a role signs in a project, the page asks for a passphrase and makes its key. The key is kept
   encrypted in `~/.flow-gates`, outside the project. A lost passphrase cannot be recovered.
-- A number that misses its limit can be approved only with a reason. A missing or old report cannot.
+- A number that misses its limit can be accepted only with a reason. A missing or old report cannot.
 - A signature counts for the state you looked at. Change a file and the gate shuts again.
 - While the agent works in the folder nobody can decide.
 - `python -m tools.flow_gates` does the same in a terminal.

@@ -8,15 +8,18 @@ hands. The other folders of the flow open with their gate, and reports are writt
 from __future__ import annotations
 
 import dataclasses
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from nailong_agent_sdk.foundations.hashing import canonical_hash
 from nailong_agent_sdk.starter import ToolEvent, tool
 from nailong_cli.factory import Parts
 
 from tools.flow_gates.__main__ import open_gates
 from tools.flow_gates.gates import Gates, explain
+from tools.flow_gates.people import drop_strangers, listed
 from tools.flow_gates.signed import signing
 from tools.flow_lessons.lessons import Lessons
 from tools.flow_skills.skills import read_skills
@@ -34,12 +37,22 @@ OWN_TOOLS = {
     "model": "write_model or change_model",
 }
 WRITERS = {"write_specification", "change_specification", "write_model", "change_model"}
+COMMANDS = {"run_command", "start_background", "shell_run"}
+SIGNING = re.compile(
+    r"flow_gates|flow-gates|spec_studio|\.gates\b|let_sign|people\.yaml", re.IGNORECASE
+)
 RUNNERS = {"check_specification", "run_model", *TOOLS}
 
 ABOUT = """\
-This project is a chip that goes through gates, in order. A gate opens when its reports are good
-and, for most of them, a person has signed. You cannot sign. The state when this chat started:
+This project is a chip that goes through gates, in order. Good reports only make a gate ready. It is
+complete when a person has answered the questions of its review and signed, and then its files are
+locked. You cannot sign, and you never say that a gate is complete or passed before flow_state says
+"open". The state when this chat started:
 {state}
+
+- When a gate waits for the person, help them to doubt it: for each question of the review name the
+  files and lines to look at, what speaks against signing, and what you did not check. Do not write
+  the answers for them, also not when asked.
 
 - flow_state gives the state now. When a gate stops you, say what would open it. Never look for a
   way around it, also not with a command.
@@ -131,11 +144,16 @@ def put_on_the_bench(
 
 
 class Guard:
+    """Holds the agent to the gates. A command of the shell is not held to folders, but it may not
+    touch who signs: it may not name the gates, and a key it added counts for nothing."""
+
     def __init__(self, gates: Gates, parts: Parts, project: Path) -> None:
         self._gates = gates
         self._parts = parts
         self._checkpoints = parts.checkpoints
         self._fence = Fence(project, self._writes_of, self._refused)
+        self._project = project
+        self._may_sign: dict[str, dict[str, str]] = {}
 
     def around(self, item: Any) -> Any:
         return (
@@ -145,6 +163,13 @@ class Guard:
         )
 
     def before(self, event: ToolEvent) -> str | None:
+        if event.tool in COMMANDS:
+            if SIGNING.search(str(event.arguments)):
+                return (
+                    "Gates and the keys to sign them are for the person only, so no command may "
+                    "name them. flow_state gives the state."
+                )
+            self._may_sign[_call(event)] = listed(self._project)
         if self._is_added(event.tool):
             if refused := self._fence.shut(event.tool):
                 return refused
@@ -165,6 +190,8 @@ class Guard:
         return None
 
     def after(self, event: ToolEvent) -> None:
+        if (before := self._may_sign.pop(_call(event), None)) is not None:
+            drop_strangers(self._project, before)
         if self._is_of_the_flow(event.tool):
             self._gates.after_tool(event)
 
@@ -208,6 +235,10 @@ class Guard:
             self._checkpoints.before_tool(ToolEvent("run_command", {}, 0))
 
 
+def _call(event: ToolEvent) -> str:
+    return canonical_hash({"tool": event.tool, "arguments": event.arguments})
+
+
 def is_added(parts: Parts, name: str) -> bool:
     if name.startswith("mcp__"):
         return True
@@ -230,7 +261,13 @@ def _of_the_chip(item: Any) -> Any:
 def _state_tool(gates: Gates) -> Any:
     @tool(read_only=True)
     def flow_state() -> dict[str, str]:
-        """The gates of the chip flow, worked out anew, and what keeps each one shut."""
-        return {verdict.gate: explain(verdict) for verdict in gates.verdicts()}
+        """The gates of the chip flow, worked out anew, what keeps each one shut, and what the
+        person is asked before they sign."""
+        found = {verdict.gate: explain(verdict) for verdict in gates.verdicts()}
+        for verdict in gates.verdicts():
+            if verdict.state == "needs a person":
+                asked = " ".join(point.asks for point in gates.reviews()[verdict.gate])
+                found[verdict.gate] += f" The person is asked: {asked}"
+        return found
 
     return flow_state

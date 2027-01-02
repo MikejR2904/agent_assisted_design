@@ -5,7 +5,8 @@
     python -m tools.flow_gates approve GATE --as ROLE [--waive "NUMBER=REASON"]
     python -m tools.flow_gates send-back GATE --as ROLE --why REASON
 
-Deciding asks for the passphrase of the role. An agent does not have it.
+Approving asks each question of the review, and why this is enough. Deciding asks for the
+passphrase of the role. An agent does not have it.
 """
 
 from __future__ import annotations
@@ -33,7 +34,10 @@ def open_gates(
     step: Callable[[ToolEvent], dict[str, Any]] | None = None,
     sign: Callable[[str, dict[str, Any]], None] | None = None,
 ) -> Gates:
-    return Gates(read_flow(flow), root, root / ".gates/log.jsonl", known(root), step, sign)
+    from tools.flow_agent.assumed import raised
+
+    log = root / ".gates/log.jsonl"
+    return Gates(read_flow(flow), root, log, known(root), step, sign, raised)
 
 
 def shown(gates: Gates, name: str) -> str:
@@ -47,8 +51,24 @@ def shown(gates: Gates, name: str) -> str:
     lines += [f"  opens {', '.join(gate.opens)}"]
     if gate.locks:
         lines.append(f"  locks {', '.join(gate.locks)}")
-    lines.append(f"  signed by {' or '.join(gate.signed_by) or 'nobody, it opens by itself'}")
+    lines.append(f"  signed by {' or '.join(gate.signed_by)}")
+    if since := gates.since_signed(name):
+        changed = ", ".join(since["files"]) or "no file"
+        lines.append(f"  changed since it was last approved ({since['at']}): {changed}")
     return "\n".join(lines)
+
+
+def ask_review(gates: Gates, name: str) -> tuple[dict[str, str], str]:
+    """Ask the person each question of the review, and why this is enough."""
+
+    answers = {}
+    for point in gates.reviews()[name]:
+        print(f"\n{point.asks}")
+        if point.look:
+            print(f"  look at {', '.join(point.look[:8])}")
+        answers[point.id] = input("> ")
+    print(f"\n{gates.flow.gate(name).asks}")
+    return answers, input("Why is this enough to complete the gate? ")
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -78,16 +98,20 @@ def main(arguments: list[str] | None = None) -> int:
             return 0
         digest = gates.verdict(asked.gate).digest
         print(shown(gates, asked.gate), "\n ", gates.flow.gate(asked.gate).asks)
-        signer = unlock(asked.role, getpass(f"Passphrase of {asked.role}: "))
         if asked.command == "approve":
             waive = dict(item.partition("=")[::2] for item in asked.waive)
-            verdict = gates.decide(asked.gate, signer, digest=digest, waive=waive)
+            answers, why = ask_review(gates, asked.gate)
+            signer = unlock(asked.role, getpass(f"Passphrase of {asked.role}: "))
+            verdict = gates.decide(
+                asked.gate, signer, digest=digest, waive=waive, reason=why, answers=answers
+            )
         else:
+            signer = unlock(asked.role, getpass(f"Passphrase of {asked.role}: "))
             verdict = gates.decide(
                 asked.gate, signer, digest=digest, approved=False, reason=asked.why
             )
         print(f"{verdict.gate} is {explain(verdict)}")
-    except (OSError, ValueError) as error:
+    except (EOFError, OSError, ValueError) as error:
         print(f"flow_gates: {error}", file=sys.stderr)
         return 1
     return 0

@@ -11,7 +11,7 @@ export function GateMark({ gate, number, now }: { gate: FlowGate; number: number
       'flex min-w-3 flex-shrink-0 items-center text-sm tabular-nums',
       gate.open ? 'text-success' : now ? 'font-semibold text-gray-100' : 'text-gray-500',
     )}>
-      {gate.open ? <Check size={14} aria-label={`${number}, open`} /> : number}
+      {gate.open ? <Check size={14} aria-label={`${number}, complete`} /> : number}
     </span>
   );
 }

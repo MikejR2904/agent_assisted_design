@@ -40,7 +40,7 @@ export function GatesPanel({ gates, shown, onShow, onAsk, onOpenFile, onChipDesi
             <h1 className="font-serif text-2xl text-gray-100">From specification to chip</h1>
             <p className="mt-1 text-sm text-gray-500">
               {!board.in_force ? 'This is the plan. No gate holds in this folder.'
-                : now ? `${open} of ${board.gates.length} gates ${open === 1 ? 'is' : 'are'} open. The work is at ${gateName(now)}.` : 'Every gate is open.'}
+                : now ? `${open} of ${board.gates.length} gates ${open === 1 ? 'is' : 'are'} complete. Next is ${gateName(now)}. Only a person completes a gate.` : 'Every gate is complete.'}
             </p>
           </div>
           <IconButton label="Look again" onClick={refresh}><RefreshCw size={15} /></IconButton>
@@ -173,7 +173,7 @@ function Step({ gate, number, board, now, open, onToggle, change, onAsk, onOpenF
               key={report.name}
               report={report}
               board={board}
-              waits={gate.state === 'waits' || board.gates.some((item) => !item.open && item.opens.includes(report.tool))}
+              waits={board.gates.some((item) => !item.lets_run && item.opens.includes(report.tool))}
               change={change}
               onOpenFile={onOpenFile}
               onNumber={onNumber}
@@ -181,22 +181,33 @@ function Step({ gate, number, board, now, open, onToggle, change, onAsk, onOpenF
             />
           ))}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-gray-500">Then opens</dt>
+            <dt className="text-gray-500">{gate.lets_run ? 'Opens' : 'Then opens'}</dt>
             <dd className="text-gray-300">{toolList(gate.opens)}</dd>
-            {gate.locks.length > 0 && <><dt className="text-gray-500">Then locks</dt><dd className="text-gray-300">{toolList(gate.locks)}</dd></>}
+            {gate.locks.length > 0 && <><dt className="text-gray-500">{gate.open ? 'Locks' : 'Then locks'}</dt><dd className="text-gray-300">{toolList(gate.locks)}</dd></>}
             {gate.decision && (
               <>
                 <dt className="text-gray-500">Decided</dt>
                 <dd className="text-gray-300">
-                  {gate.decision.approved ? 'Approved' : 'Sent back'} by {gate.decision.by}, {new Date(gate.decision.at).toLocaleString()}
+                  {gate.decision.approved ? 'Completed' : 'Sent back'} by {gate.decision.by}, {new Date(gate.decision.at).toLocaleString()}
                   {gate.decision.approved && gate.decision.reason && `: ${gate.decision.reason}`}
                   {Object.entries(gate.decision.waived).map(([name, why]) => <span key={name} className="block text-warning">Exception for {name}: {why}</span>)}
                 </dd>
               </>
             )}
           </dl>
+          {gate.decision?.approved && Object.keys(gate.decision.review).length > 0 && (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-gray-500">What {gate.decision.by} checked</summary>
+              <dl className="mt-2 space-y-2">
+                {Object.entries(gate.decision.review).map(([id, item]) => (
+                  <div key={id}><dt className="text-gray-500">{item.asks}</dt><dd className="text-gray-300">{item.answer}</dd></div>
+                ))}
+              </dl>
+            </details>
+          )}
+          {gate.lets_run && !gate.open && <p className="text-sm text-gray-500">{toolList(gate.opens).replace(/^./, (letter) => letter.toUpperCase())} may run already. No later gate can be signed before this one.</p>}
           {now && board.assumed.length > 0 && <Assumed items={board.assumed} />}
-          <GateDecision key={gate.digest} gate={gate} change={change} />
+          <GateDecision key={gate.digest} gate={gate} change={change} onOpenFile={onOpenFile} />
           {now && (missing.length > 0 || gate.state === 'sent back') && (
             <button onClick={() => onAsk(request(gate, number))} className="text-sm text-accent hover:underline">
               {gate.state === 'sent back' ? 'Ask Nailong to work on the reason' : 'Ask Nailong to work on what is missing'}

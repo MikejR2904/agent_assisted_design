@@ -8,7 +8,7 @@ What you type goes to the agent. These are for you alone:
     /settle DEC-003        approve a decision with its default
     /settle ASM-002 WHY    confirm an assumption
     /broke ASM-002 WHY     say that an assumption is wrong
-    /lock [NUMBER=REASON]  sign and lock; a reason excuses one missed limit
+    /lock [NUMBER=REASON]  answer the review, sign and lock; a reason excuses one missed limit
     /reopen REASON         unlock it again; every later gate shuts
     /quit
 
@@ -29,7 +29,7 @@ from nailong_agent_sdk.foundations.errors import AgentSdkError
 from nailong_agent_sdk.foundations.hashing import canonical_hash, sha256_hex
 from nailong_agent_sdk.starter import openai_chat
 
-from tools.flow_gates.__main__ import open_gates, shown
+from tools.flow_gates.__main__ import ask_review, open_gates, shown
 from tools.flow_gates.people import unlock
 from tools.flow_gates.signed import signing
 from tools.flow_lessons.lessons import Lessons
@@ -77,8 +77,9 @@ def command(studio: Studio, person: str, line: str) -> str:
             digest = studio.gates.verdict(GATE).digest
             print(f"{studio.to_look_at()}\n{shown(studio.gates, GATE)}")
             waive = dict([rest.partition("=")[::2]]) if rest else {}
+            answers, why = ask_review(studio.gates, GATE)
             signer = unlock(ROLE, getpass(f"Passphrase of {ROLE} to lock this: "))
-            studio.lock(signer, digest, person, waive)
+            studio.lock(signer, digest, person, waive, answers, why)
             return "Locked. The Verilog can be written now."
         case "/reopen":
             if not rest:

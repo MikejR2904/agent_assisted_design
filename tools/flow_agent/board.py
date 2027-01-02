@@ -7,6 +7,7 @@ role, which this module passes on and never writes down.
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,9 @@ def board(project: Path) -> dict[str, Any]:
         _gate(gates.flow.gate(verdict.gate), verdict, gates, may_sign, records)
         for verdict in gates.verdicts()
     ]
+    for gate, points in zip(shown, gates.reviews().values(), strict=True):
+        gate["review"] = [asdict(point) for point in points]
+        gate["since"] = gates.since_signed(gate["id"])
     history = [_happened(record) for record in reversed(records[-NEWEST:])]
     waiting = [
         _job(job, gates) for job in jobs(project) if job["state"] == "waits" and "why" not in job
@@ -77,11 +81,14 @@ def decide(project: Path, given: dict[str, Any], **where: Path) -> dict[str, Any
     if missing := [key for key, value in asked.items() if not isinstance(value, str) or not value]:
         raise ValueError(f"{', '.join(missing)}: missing")
     approved, waived = given.get("approved"), given.get("waived") or {}
+    answers = given.get("answers") or {}
     reason = str(given.get("reason") or "").strip()
     if not isinstance(approved, bool):
         raise ValueError('"approved" must be true or false')
     if not isinstance(waived, dict) or not all(isinstance(why, str) for why in waived.values()):
         raise ValueError('"waived" must give a reason for each number')
+    if not isinstance(answers, dict) or not all(isinstance(it, str) for it in answers.values()):
+        raise ValueError('"answers" must give a text for each question of the review')
     if not approved and not reason:
         raise ValueError("say why the gate is sent back")
     signer = unlock(asked["role"], asked["passphrase"], **where)
@@ -92,6 +99,7 @@ def decide(project: Path, given: dict[str, Any], **where: Path) -> dict[str, Any
         approved=approved,
         waive=waived,
         reason=reason,
+        answers=answers,
     )
     return board(project)
 
@@ -120,6 +128,11 @@ def _gate(
         "locks": gate.locks,
         "signers": [{"role": role, "has_key": role in may_sign} for role in gate.signed_by],
         "open": verdict is not None and verdict.open,
+        "lets_run": verdict is not None and verdict.lets_run,
+        "review": [
+            {"id": name, "asks": item.asks, "look": []} for name, item in gate.review.items()
+        ],
+        "since": None,
         "state": verdict.state if verdict else "planned",
         "why": verdict.why if verdict else "",
         "digest": verdict.digest if verdict else "",
@@ -129,7 +142,7 @@ def _gate(
     if verdict and verdict.signed_by:
         for record in reversed(records):
             if record["kind"] == "decision" and record["state"] == verdict.digest:
-                keys = ("approved", "waived", "reason", "at")
+                keys = ("approved", "waived", "reason", "review", "at")
                 shown["decision"] = {"by": verdict.signed_by, **{key: record[key] for key in keys}}
                 break
     return shown
@@ -194,7 +207,7 @@ def _happened(record: dict[str, Any]) -> dict[str, Any]:
     elif kind == "decision":
         good = record["approved"]
         text = f"{record['source']['identifier']} "
-        text += f"approved {record['gate']}" if good else f"sent {record['gate']} back"
+        text += f"completed {record['gate']}" if good else f"sent {record['gate']} back"
         text += f" with an exception for {', '.join(record['waived'])}" if record["waived"] else ""
         text += f": {record['reason']}" if record["reason"] else ""
     else:

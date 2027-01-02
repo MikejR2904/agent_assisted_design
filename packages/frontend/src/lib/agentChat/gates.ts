@@ -5,15 +5,15 @@ export function gateName(gate: FlowGate): string {
   return words === 'rtl' ? 'Verilog' : words.replace(/^./, (letter) => letter.toUpperCase());
 }
 
-/** The gate the work is at: the first that is not open. */
+/** The gate the work is at: the first that is not complete. */
 export const currentGate = (gates: FlowGate[]): FlowGate | undefined => gates.find((gate) => !gate.open);
 
 export const goodReports = (gate: FlowGate): number => gate.reports.filter((report) => report.state === 'good').length;
 
 export function stateOf(gate: FlowGate, gates: FlowGate[]): string {
   switch (gate.state) {
-    case 'open': return gate.decision ? `Approved by ${gate.decision.by}` : 'Open';
-    case 'needs a person': return 'Waits for your decision';
+    case 'open': return gate.decision ? `Completed by ${gate.decision.by}` : 'Complete';
+    case 'needs a person': return 'Waits for your review';
     case 'sent back': return 'Sent back';
     case 'waits': {
       const before = gates[gates.indexOf(gate) - 1];
