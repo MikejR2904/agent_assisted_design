@@ -1,5 +1,7 @@
 # Working on the chip with skills and gates
 
+Start with [the guide](workflow.md): what to do at each step, and what runs today.
+
 | Part | Answers | Where |
 | --- | --- | --- |
 | Specification | What do we build, and with which numbers? | `specifications/` |
@@ -16,6 +18,7 @@ without letting a bad design through.
 
 | Gate | Skill | Beside it |
 | --- | --- | --- |
+| all | `chip-flow`, which leads through the steps | |
 | G1 specification | `settle-specification` | |
 | G2 Verilog | `write-rtl` | pitfalls of the tile unit |
 | G3 verification | `verify-rtl` | planted faults and the test that must notice each |
@@ -53,8 +56,7 @@ A lesson from a run goes the same way: failure, task, change, comparison, approv
 
 - DeepSeek V4.1 Flash answered all 12 questions right in three trials each, with and without the skill. The questions
   are too easy to show whether a skill helps. The test needs open work, such as writing a block that hidden tests grade.
-- No skill has been used with a real chip tool yet. Lint, elaboration and simulation are connected, and were tested
-  with stand-ins.
+- Only the tools up to simulation are connected. [The guide](workflow.md#what-runs-today) lists each.
 - Several tasks ask for something their skill says. They show whether the advice gets through, not whether designs
   get better. For that, use blocks nobody used while writing the skills, and grade them with a simulator.
 - The advice on synthesis, layout and sign-off comes from documentation and general practice.

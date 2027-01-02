@@ -124,3 +124,41 @@ def test_one_key_of_a_role_serves_every_project(chip, tmp_path_factory):
     assert board(other)["gates"][0]["signers"] == [{"role": "architect", "has_key": True}]
     with pytest.raises(ValueError, match="no gate is signed by"):
         let_sign(other, "somebody", PHRASE, keys=chip / "keys")
+
+
+def whos(shown):
+    return [(step["who"], step["text"].partition(" ")[0]) for step in shown["next"]["steps"]]
+
+
+def test_what_comes_next_says_who_has_to_do_it(chip, monkeypatch):
+    shown = board(chip)
+    assert shown["next"]["skill"] == "/settle-specification"
+    assert [who for who, _ in whos(shown)] == ["agent", "agent"]
+    ready(chip, failed=2)
+    (step,) = board(chip)["next"]["steps"]
+    assert step["who"] == "agent" and "behaviours that differ is 2" in step["text"]
+    run(chip, "run_model", "reports/model.rpt", RAN.format(0))
+    first = board(chip)["gates"][0]
+    (step,) = board(chip)["next"]["steps"]
+    assert step["who"] == "person" and step["text"].endswith("sign as architect")
+    shown = sign(chip, first)
+    assert shown["next"]["gate"] == "G2-rtl"
+    assert all("write rtl/, which is empty" in s["text"] for s in shown["next"]["steps"])
+
+
+def test_verification_goes_on_before_the_verilog_is_signed_and_says_what_has_no_tool(chip):
+    sign(chip, ready(chip))
+    (chip / "rtl").mkdir()
+    (chip / "rtl/a.sv").write_text("module a; endmodule\n")
+    run(chip, "run_lint", "reports/lint.rpt", "errors: 0\nlint finished\n")
+    text = "latches: 0\nmissing modules: 0\nelaboration finished\n"
+    run(chip, "run_elaboration", "reports/elaboration.rpt", text)
+    shown = board(chip)
+    assert (shown["next"]["gate"], shown["next"]["works_on"]) == ("G2-rtl", "G3-verification")
+    assert shown["next"]["skill"] == "/verify-rtl"
+    assert whos(shown) == [
+        ("person", "read"),
+        ("agent", "run"),
+        ("nobody", "run_formal"),
+        ("nobody", "run_fault_check"),
+    ]

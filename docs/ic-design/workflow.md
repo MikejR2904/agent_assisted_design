@@ -1,0 +1,102 @@
+# From specification to sign-off: the guide
+
+Type `/chip-flow` in a chat in the chip design. It says where the chip stands, does the part an agent may do, and
+stops where you have to decide. *Gates* shows the same next step, and so does `python -m tools.flow_gates next`.
+
+**Today the flow carries a design through specification, Verilog and simulation. No design can complete gate 3 or
+a later one yet**, because their gates ask for reports that no program here writes.
+
+## Who does what
+
+| | Does | Never does |
+| --- | --- | --- |
+| You | decide, review, sign, give exceptions | |
+| The agent | writes, runs the tools, repairs, shows you what speaks against signing | signs, answers the review, changes a limit |
+| The gate | counts a report only when its tool wrote it from the files as they are now | trusts a text or an old number |
+
+## What runs today
+
+| Gate | Tool | Answers | Runs |
+| --- | --- | --- | --- |
+| G1 specification | `check_specification` | Is something missing or undecided? | yes |
+| G1 specification | `run_model` | Does a small model behave as required? | yes |
+| G2 Verilog | `run_lint` | Is the code clean? | yes, verilator or Vivado |
+| G2 Verilog | `run_elaboration` | Do the modules fit together, without latches? | yes, yosys or Vivado |
+| G3 verification | `run_simulation` | Do the tests pass? | yes, iverilog or Vivado |
+| G3 verification | `run_formal` | Are the control rules proven? | no |
+| G3 verification | `run_fault_check` | Would the tests notice a fault? | no |
+| G4 synthesis | `run_synthesis` | Area and estimated timing | no |
+| G4 synthesis | `run_equivalence` | Is the netlist the same design? | no |
+| G5 physical design | `run_openroad` | Floorplan, placement, clock, routing | no |
+| G6 sign-off | `run_opensta` | Timing with real wires, in each corner | no |
+| G6 sign-off | `run_power` | Power at a real workload | no |
+| G6 sign-off | `run_drc` | Does the layout keep the rules of the factory? | no |
+| G6 sign-off | `run_lvs` | Is the layout the netlist? | no |
+
+No gate asks for these, although a chip needs them: crossings between clocks, code coverage, simulation of the
+netlist, scan chains for the test after production, voltage drop in the power grid, and pads. Memories have no step
+of their own either.
+
+## Step by step
+
+Start each step with `/chip-flow`. Every skill is a draft, so the agent cannot load one by itself: you type its name.
+It can once you set `status: approved` in the header of its `SKILL.md`.
+
+### 1. Specification
+
+1. `/settle-specification`. The agent shows what is open, with choices. Settle the decisions in the
+   [studio](../../tools/spec_studio/README.md): `python -m tools.spec_studio --as "your name"`, then `/settle DEC-001`.
+2. Let it write a small model in `model/`, with expected results that were worked out without the program.
+3. Ready when there is no critical gap and no behaviour differs.
+4. *Gates*, *Review and sign*, as `architect`. The specification and the model are now locked.
+
+### 2. Verilog
+
+1. `/write-rtl`, with the name of one block. Take the blocks in the order of
+   `specifications/verification/order-of-work.csv`.
+2. Ready when lint and elaboration are clean. Clean code is not correct code.
+3. Simulation may start now. Sign as `rtl-lead` when the Verilog no longer changes, because signing locks it.
+
+### 3. Verification
+
+1. `/verify-rtl`. Tests go into `tb/` and are listed in `tb/tests.yaml`.
+2. A failed test leads back to step 2, or to step 1 when the specification is wrong.
+3. **Stops here today**: proofs and planted faults have no tool.
+
+### 4 to 6. Synthesis, layout and sign-off
+
+`/synthesize`, `/place-and-route` and `/sign-off` hold the advice for these steps. The gates and their limits are
+there, and no tool is connected. The limits are those of an invented product, so decide your own first.
+
+## When something goes wrong
+
+| You see | Do |
+| --- | --- |
+| A run failed, or a number misses its limit | `/diagnose-failure`, or *Why?* beside the number |
+| "not installed", and a job waits | *Gates*, download the job, run it on the other computer, bring the result back |
+| A gate that was complete is shut | a file changed after it was signed; the review lists which |
+| A completed gate has to change | *Open it for changes again*, with a reason; every later gate shuts too |
+| "not possible yet" | the tool is not connected; nothing you or the agent write can replace its report |
+
+The classic agent chat under *Menu* does not follow this guide. It has four gates of its own and can start OpenROAD and
+OpenSTA where they are installed, without these gates and their reports. Use the normal chat for the chip.
+
+## Tensor-V today
+
+The repository holds the specification and no `model/`, `rtl/` or `tb/` yet. `check_specification` finds six critical
+gaps:
+
+- Four decisions are yours: DEC-001, DEC-002, DEC-005 and DEC-008.
+- The port list is missing. It comes from the chosen release of CVA6.
+- ASM-002, about the data cache, is to be settled by a trial with Verilog, which gate 1 does not open yet. Make the
+  trial in a separate folder with `rtl/` and `tb/` and no `specifications/`, where no gate holds. Then settle it with
+  what the trial showed.
+
+## What to connect next
+
+1. Planted faults. They need only the simulator, so they can run on this computer.
+2. Proofs, with SymbiYosys. After this gate 3 can be completed.
+3. Synthesis and the comparison of netlist and Verilog, with yosys and the SKY130 library.
+4. Layout, timing, power and the two checks of the layout, with OpenROAD, OpenSTA, KLayout or Magic, and Netgen.
+
+Steps 2 to 4 need tools that are not on this computer. They would go to the lab server as jobs, as simulation does.

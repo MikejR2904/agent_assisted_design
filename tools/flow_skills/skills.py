@@ -1,7 +1,8 @@
 """Read the skills of the flow, give the ones a gate needs, and find what is wrong with them.
 
 Each skill names its gate. An agent gets the skill of the gate it works towards and the one for
-failures, never all of them.
+failures, never all of them. The skill that leads through the whole flow names "flow" instead of a
+gate. A person calls it in a chat, so no agent of a single gate is given it.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from tools.flow_gates.model import Flow
 from tools.spec_gate.model import Specification
 
 ANY = "any"
+WHOLE = "flow"
 LONGEST = 80
 _LINK = re.compile(r"\]\(([^)#:]+)\)")
 _ID = re.compile(r"\b(?:REQ-[A-Z]+|TEST|DEC|ASM)-\d{3}\b")
@@ -115,12 +117,14 @@ def _of_one(skill: Skill, texts: dict[str, str], flow: Flow) -> list[str]:
     found += [f"the link {name} leads nowhere" for name in sorted(linked - beside)]
     found += [f"{name} is never mentioned" for name in sorted(beside - linked)]
     order = [gate.id for gate in flow.gates]
-    if skill.gate != ANY and skill.gate not in order:
+    if skill.gate not in {ANY, WHOLE, *order}:
         return [*found, f"there is no gate {skill.gate}"]
     for tool in skill.definition.allowed_tools:
         needed = flow.gate_for(tool)
         if needed == "unknown":
             found.append(f"there is no tool {tool}")
-        elif needed and (skill.gate == ANY or order.index(needed) >= order.index(skill.gate)):
+        elif needed and (
+            skill.gate in {ANY, WHOLE} or order.index(needed) >= order.index(skill.gate)
+        ):
             found.append(f"{tool} only opens after {needed}, too late for this skill")
     return found

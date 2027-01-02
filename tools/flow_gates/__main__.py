@@ -1,6 +1,7 @@
 """Look at the gates and decide them. Run from the root of the repository.
 
     python -m tools.flow_gates status
+    python -m tools.flow_gates next                                  what to do now, and who
     python -m tools.flow_gates key ROLE                              once for each role
     python -m tools.flow_gates approve GATE --as ROLE [--waive "NUMBER=REASON"]
     python -m tools.flow_gates send-back GATE --as ROLE --why REASON
@@ -76,6 +77,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path())
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("status")
+    commands.add_parser("next")
     commands.add_parser("key").add_argument("role")
     yes = commands.add_parser("approve")
     yes.add_argument("--waive", action="append", default=[])
@@ -95,6 +97,11 @@ def main(arguments: list[str] | None = None) -> int:
         gates = open_gates(asked.root, sign=signing(asked.root))
         if asked.command == "status":
             print("\n".join(shown(gates, gate.id) for gate in gates.flow.gates))
+            return 0
+        if asked.command == "next":
+            from tools.flow_agent.next_step import next_step, told
+
+            print(told(next_step(gates)))
             return 0
         digest = gates.verdict(asked.gate).digest
         print(shown(gates, asked.gate), "\n ", gates.flow.gate(asked.gate).asks)

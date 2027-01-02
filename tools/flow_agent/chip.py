@@ -15,6 +15,7 @@ from typing import Any
 
 from nailong_agent_sdk.foundations.hashing import canonical_hash
 from nailong_agent_sdk.starter import ToolEvent, tool
+from nailong_agent_sdk.starter.skill_files import SkillDefinition
 from nailong_cli.factory import Parts
 
 from tools.flow_gates.__main__ import open_gates
@@ -41,6 +42,8 @@ COMMANDS = {"run_command", "start_background", "shell_run"}
 SIGNING = re.compile(
     r"flow_gates|flow-gates|spec_studio|\.gates\b|let_sign|people\.yaml", re.IGNORECASE
 )
+# A skill names the tools of the flow. In a chat the coding tools write, each only in its folder.
+WRITES = {"write_rtl": "rtl", "write_testbench": "tb", "write_constraints": "constraints"}
 RUNNERS = {"check_specification", "run_model", *TOOLS}
 
 ABOUT = """\
@@ -54,8 +57,10 @@ locked. You cannot sign, and you never say that a gate is complete or passed bef
   files and lines to look at, what speaks against signing, and what you did not check. Do not write
   the answers for them, also not when asked.
 
-- flow_state gives the state now. When a gate stops you, say what would open it. Never look for a
-  way around it, also not with a command.
+- flow_state gives the state now and what comes next, for whom. A step "not possible yet" has no
+  tool: say so at once and do not replace it with something of your own.
+- When a gate stops you, say what would open it. Never look for a way around it, also not with a
+  command.
 - Change specifications/ with write_specification and change_specification and model/ with
   write_model and change_model. The paths of these tools start below that folder.
 - After a change of the specification run check_specification, and run_model when model/ changed.
@@ -88,7 +93,22 @@ def add_skills(parts: Parts, folder: Path = SKILLS) -> None:
     for skill in read_skills(folder):
         if skill.name not in known and skill.name not in parts.config.skills_off:
             draft = skill.status != "approved"
-            parts.skills.append(dataclasses.replace(skill.definition, manual_only=draft))
+            shown = for_a_chat(skill.definition)
+            parts.skills.append(dataclasses.replace(shown, manual_only=draft))
+
+
+def for_a_chat(skill: SkillDefinition) -> SkillDefinition:
+    """The skill with the names that its tools have in a chat. One without a list stays free."""
+
+    if not skill.allowed_tools:
+        return skill
+    allowed = ["flow_state"]
+    for name in skill.allowed_tools:
+        if folder := WRITES.get(name):
+            allowed += [f"{edit}({folder}/*)" for edit in ("write_file", "edit_file")]
+        else:
+            allowed.append(name)
+    return dataclasses.replace(skill, allowed_tools=tuple(allowed))
 
 
 def follow_the_flow(
@@ -261,13 +281,15 @@ def _of_the_chip(item: Any) -> Any:
 def _state_tool(gates: Gates) -> Any:
     @tool(read_only=True)
     def flow_state() -> dict[str, str]:
-        """The gates of the chip flow, worked out anew, what keeps each one shut, and what the
-        person is asked before they sign."""
+        """The gates of the chip flow, worked out anew, what keeps each one shut, what the person is
+        asked before they sign, and under "next" what comes next and who has to do it."""
+        from .next_step import next_step, told
+
         found = {verdict.gate: explain(verdict) for verdict in gates.verdicts()}
         for verdict in gates.verdicts():
             if verdict.state == "needs a person":
                 asked = " ".join(point.asks for point in gates.reviews()[verdict.gate])
                 found[verdict.gate] += f" The person is asked: {asked}"
-        return found
+        return {"next": told(next_step(gates)), **found}
 
     return flow_state

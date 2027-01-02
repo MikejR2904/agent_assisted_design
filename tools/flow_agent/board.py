@@ -23,6 +23,7 @@ from .assumed import doubts as assumed_wrongly
 from .assumed import untested
 from .chip import RUNNERS
 from .contain import doubts
+from .next_step import next_step
 
 NEWEST = 40
 
@@ -38,6 +39,7 @@ def board(project: Path) -> dict[str, Any]:
             "history": [],
             "jobs": [],
             "assumed": [],
+            "next": None,
         }
     gates = open_gates(project)
     records, may_sign = gates.log.read(), with_key(project)
@@ -64,6 +66,7 @@ def board(project: Path) -> dict[str, Any]:
         "history": history,
         "jobs": waiting,
         "assumed": untested(project),
+        "next": next_step(gates),
     }
 
 

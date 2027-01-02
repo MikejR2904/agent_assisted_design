@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 import { clsx } from 'clsx';
 import type { Gates } from '@/hooks/useGates';
@@ -53,6 +53,7 @@ export function GatesPanel({ gates, shown, onShow, onAsk, onOpenFile, onChipDesi
         )}
         {problem && <p role="alert" className="mt-4 rounded-xl bg-error/10 px-4 py-2.5 text-sm text-error">{problem}</p>}
 
+        {board.next && <NextStep next={board.next} onAsk={onAsk} />}
         <ChipNumbers board={board} onNumber={onNumber} />
 
         <ol className="mt-8 border-t border-surface-overlay">
@@ -77,6 +78,31 @@ export function GatesPanel({ gates, shown, onShow, onAsk, onOpenFile, onChipDesi
         {board.history.length > 0 && <History board={board} />}
       </div>
     </div>
+  );
+}
+
+const WHO = { agent: 'Agent', person: 'You', nobody: 'Not possible yet' };
+
+function NextStep({ next, onAsk }: { next: NonNullable<GateBoard['next']>; onAsk: (text: string) => void }) {
+  return (
+    <section className="mt-6">
+      <h2 className="text-base font-semibold text-gray-100">What to do now</h2>
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        {next.steps.map((step) => (
+          <Fragment key={step.text}>
+            <dt className={step.who === 'nobody' ? 'text-warning' : 'text-gray-500'}>{WHO[step.who]}</dt>
+            <dd className="text-gray-300">{step.text.replace(/^[a-z](?=[a-z]* )/, (letter) => letter.toUpperCase())}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {['/chip-flow', next.skill].filter(Boolean).map((skill) => (
+          <button key={skill} onClick={() => onAsk(skill)} className="rounded-lg border border-surface-overlay bg-surface-card px-3 py-1.5 text-sm text-gray-200 hover:bg-surface-elevated">
+            {skill === '/chip-flow' ? 'Let the agent lead' : `Use ${skill}`}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

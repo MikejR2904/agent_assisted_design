@@ -58,6 +58,7 @@ Files, Git, Editor and Terminal show the folder of the open chat.
 | Read the log, or take it along | *Evidence*, then *Read the log* beside a message, or *Download the record* |
 | Look at waves | Open a `.vcd` file under *Files*. Click to read the values at a time. |
 | Let it work at set times | *Settings*, *Schedules* |
+| Be led through the design of the chip | `/chip-flow`, see [the guide](ic-design/workflow.md) |
 | See what a gate needs | Click it above the chat, or open *Gates*. |
 | Complete a gate or send it back | *Gates*, then *Review and sign* or *Send back*. It takes the passphrase of the role. |
 

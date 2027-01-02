@@ -4,4 +4,6 @@
 
 ## Use it
 
+**[From specification to sign-off](docs/ic-design/workflow.md)** says what to do at each step of the chip, who does it, and what runs today.
+
 [Nailong](docs/nailong.md) is a chat with a coding agent that works on the design, held by the gates of the chip flow. How the gates, skills and lessons fit together is in [docs/ic-design](docs/ic-design/README.md).

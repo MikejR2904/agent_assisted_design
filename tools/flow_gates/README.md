@@ -38,6 +38,7 @@ and every later one. See `tools/spec_studio` for G1.
 `verification.programs`. A flow in which a gate waits for a tool that it shuts is refused when it is read.
 
     python -m tools.flow_gates status
+    python -m tools.flow_gates next                     what to do now, and who
     python -m tools.flow_gates key ROLE
     python -m tools.flow_gates approve GATE --as ROLE [--waive "NUMBER=REASON"]     asks the review
     python -m tools.flow_gates send-back GATE --as ROLE --why REASON

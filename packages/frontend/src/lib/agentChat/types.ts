@@ -153,6 +153,8 @@ export interface GateBoard {
   jobs: Job[];
   /** What was taken for granted and not shown, and what the specification has that is wrong. */
   assumed: Array<{ id: string; text: string; status: 'open' | 'broken' }>;
+  /** What to do now and who does it. None in a plan and when every gate is complete. */
+  next: { gate: string; works_on: string; skill: string; steps: Array<{ who: 'agent' | 'person' | 'nobody'; text: string }> } | null;
 }
 
 /** Work that was packed for another computer and waits for its result. */
