@@ -57,10 +57,9 @@ kept in `.nailong/kept`, by its digest.
 ## Limits
 
 - The web platform has its own G1 to G4 in `GateService.ts` and does not use these gates yet.
-- Only G1 works on real files today. `tools/flow_tools` writes the reports on lint, elaboration and simulation, tested
-  with stand-ins. The tools after that have made-up reports, and their number patterns in `flow.yaml` have to be
-  fitted to the real tools. The power and area limits belong to an invented
-  product.
+- The specification, lint, elaboration, simulation and planted faults have real tools. The reports after that do not,
+  and their number patterns in `flow.yaml` have to be fitted to the real tools. The power and area limits belong to
+  an invented product.
 - Only tools that go through the agent are held back. In Nailong a shell command may not name the gates or the keys,
   and a key that appears while it runs is taken out again. A command that hides what it does, or goes on in the
   background, can still get around this: it runs as the same user. Read a command before you allow it.

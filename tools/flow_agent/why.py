@@ -7,6 +7,7 @@ tool again. No model is asked. The project itself is not touched.
 
 from __future__ import annotations
 
+import itertools
 import re
 import tempfile
 import threading
@@ -225,6 +226,7 @@ class Why:
         words = {
             "run_model": "the programs of model/ as they were in these runs",
             "run_simulation": "the tests of tb/ as they were in these runs",
+            "run_fault_check": "the tests and faults of tb/ as they were in these runs",
         }
         return words.get(self.item.tool, "")
 
@@ -292,28 +294,28 @@ class Why:
     def _plans(
         self, good: dict[str, str], bad: dict[str, str], versions: dict[str, list[str]]
     ) -> dict[str, Any]:
-        """Which tests run, for every pair of the two files that say it."""
+        """What runs, for every choice of the files that say it."""
 
-        if self.item.tool != "run_simulation":
-            return {"- -": {}}
-        lists = ("tb/tests.yaml", "specifications/verification/tests.yaml")
+        if (plan_of := work.PLANS.get(self.item.tool)) is None:
+            return {swap.NO_LISTS: {}}
         choices = [
-            {good.get(name), bad.get(name), *versions.get(name, [])} - {None} for name in lists
+            {good.get(name), bad.get(name), *versions.get(name, [])} - {None} or {"-"}
+            for name in swap.LISTS
         ]
         found = {}
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as made:
             root = Path(made)
             for name, digest in {**good, **bad}.items():
                 self._put(root / name, digest)
-            for one in choices[0]:
-                for two in choices[1]:
-                    self._put(root / lists[0], one)
-                    self._put(root / lists[1], two)
-                    try:
-                        plan = work.tests_of(root)
-                    except ValueError as error:
-                        plan = {"cannot": str(error)[:300]}
-                    found[f"{one} {two}"] = plan
+            for chosen in itertools.product(*choices):
+                for name, digest in zip(swap.LISTS, chosen, strict=True):
+                    if digest != "-":
+                        self._put(root / name, digest)
+                try:
+                    plan = plan_of(root)
+                except ValueError as error:
+                    plan = {"cannot": str(error)[:300]}
+                found[" ".join(chosen)] = plan
         return found
 
     def _put(self, path: Path, digest: str) -> None:
@@ -338,7 +340,7 @@ class Why:
             else:
                 measure = swap.with_runner(folder, job, self.held, runner)
                 tools = runner.versions(self.item.tool)
-                job["swap"]["plans"].setdefault("- -", {})
+                job["swap"]["plans"].setdefault(swap.NO_LISTS, {})
             found = swap.search(job["swap"], measure, tell)
         return self.keep({**found, "tools": tools})
 

@@ -1,7 +1,19 @@
 # Planted faults for the tile unit
 
-Plant one at a time in a copy, run the same command, and see the named test fail for the right reason.
-Then run the unchanged design again. TEST-010 asks for the first six.
+`run_fault_check` plants each entry of `tb/faults.yaml` alone in a copy and runs the tests it names. TEST-010 asks for
+the first six of the table.
+
+    faults:
+      - id: FAULT-001
+        what: one factor is treated as unsigned
+        file: array/pe.sv
+        find: $signed(a) * $signed(b)
+        put: a * $signed(b)
+        tests: [TEST-002]
+
+`file` is below `rtl/`, and `find` stands in it exactly once. Every simulated test needs a fault that it notices.
+After the run read `reports/faults.log`: the test should fail for the right reason. Give `harmless` a reason only
+when the behaviour is the same for every input, and say so to the person, who has to agree.
 
 | Fault | Requirement | Test that must fail | A sign that it was found |
 | --- | --- | --- | --- |

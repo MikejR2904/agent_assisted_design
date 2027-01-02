@@ -16,6 +16,8 @@ from pathlib import Path
 MOST_RUNS = 60
 FEW = 8
 VERILOG = (".v", ".sv")
+LISTS = ("tb/tests.yaml", "specifications/verification/tests.yaml", "tb/faults.yaml")
+NO_LISTS = " ".join("-" for _ in LISTS)
 OPERATORS = {"<=": lambda a, b: a <= b, ">=": lambda a, b: a >= b, "==": lambda a, b: a == b}
 
 
@@ -147,10 +149,9 @@ def with_runner(folder: Path, job: dict, held, runner):
 
 
 def plan_of(files: dict) -> str:
-    """The tests that run depend on these two files, which only the first computer can read."""
+    """What runs depends on these files, which only the first computer can read."""
 
-    lists = ("tb/tests.yaml", "specifications/verification/tests.yaml")
-    return " ".join(files.get(name, "-") for name in lists)
+    return " ".join(files.get(name, "-") for name in LISTS)
 
 
 def run_job(folder: Path, job: dict, runner) -> dict:

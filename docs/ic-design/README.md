@@ -7,7 +7,7 @@ Start with [the guide](workflow.md): what to do at each step, and what runs toda
 | Specification | What do we build, and with which numbers? | `specifications/` |
 | Gates | May this step start? | `tools/flow_gates` |
 | Skills | How is this step done well? | `skills/` |
-| Chip tools | Does it hold? Lint, elaboration and simulation | `tools/flow_tools`, [how to use them](../nailong.md#chip-tools) |
+| Chip tools | Does it hold? Lint, elaboration, simulation and planted faults | `tools/flow_tools`, [how to use them](../nailong.md#chip-tools) |
 | Lessons | What did failed checks teach us? | `tools/flow_lessons`, [how it works](learning.md) |
 | Metrics | How did it go? | `tools/flow_metrics`, [list](metrics.md) |
 

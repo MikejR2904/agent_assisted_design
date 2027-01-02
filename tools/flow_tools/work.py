@@ -1,5 +1,5 @@
-"""Lint, elaboration and simulation of a chip project: run here when the tool is installed, or
-packed as a job for a computer that has it.
+"""Lint, elaboration, simulation and planted faults of a chip project: run here when the tool is
+installed, or packed as a job for a computer that has it.
 
 A job is a zip file with the files, their digests and the program that runs the tool. Its result is
 taken only once, and only while the files here are still the ones the job was made from. Who brings
@@ -21,12 +21,12 @@ import yaml
 from nailong_agent_sdk.foundations.contracts import StrictModel
 from nailong_agent_sdk.foundations.hashing import sha256_hex
 from nailong_agent_sdk.starter import note_files_used, tool
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from tools.flow_gates.gates import Gates, Verdict, explain
 from tools.spec_gate.model import Test as SpecTest
 
-from . import runner, swap, vivado
+from . import faults, runner, swap, vivado
 from .runner import NEEDS, ToolFailed, missing
 
 TOOLS = tuple(NEEDS)
@@ -51,6 +51,34 @@ class TestList(StrictModel):
     not_simulated: dict[str, str] = Field(default_factory=dict)
 
 
+class PlantedFault(StrictModel):
+    """One change of the Verilog that a test has to notice. ``find`` stands in the file once."""
+
+    id: str = Field(pattern=r"^FAULT-\d{3}$")
+    what: str = Field(min_length=3, max_length=200, pattern=r"^[^\r\n]+$")
+    file: str = Field(pattern=r"^[A-Za-z0-9_./-]+$")
+    find: str = Field(min_length=1)
+    put: str
+    tests: list[str] = Field(min_length=1)
+    harmless: str = Field(default="", pattern=r"^[^\r\n]*$")
+
+
+class FaultList(StrictModel):
+    """``tb/faults.yaml``."""
+
+    faults: list[PlantedFault] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _each_once(self) -> FaultList:
+        for kind, held in {
+            "id": [item.id for item in self.faults],
+            "change": [(item.file, item.find, item.put) for item in self.faults],
+        }.items():
+            if twice := next((item for item in held if held.count(item) > 1), None):
+                raise ValueError(f"two faults have the same {kind}: {twice}")
+        return self
+
+
 def job_of(gates: Gates, name: str) -> dict[str, Any]:
     """What a tool has to do, in words that need nothing but the files."""
 
@@ -62,7 +90,7 @@ def job_of(gates: Gates, name: str) -> dict[str, Any]:
     if odd := [n for n in files if any(letter in n for letter in " ;\"'")]:
         raise ValueError(f"the tools cannot read a file with such a name: {odd[0]}")
     job: dict[str, Any] = {"tool": name, "evidence": evidence, "sources": sources, "files": files}
-    return job | tests_of(root) if name == "run_simulation" else job
+    return job | PLANS[name](root) if name in PLANS else job
 
 
 def tests_of(root: Path) -> dict[str, Any]:
@@ -92,6 +120,31 @@ def tests_of(root: Path) -> dict[str, Any]:
         "not_listed": [name for name in wanted if name not in have],
         "left_out": listed.not_simulated,
     }
+
+
+def faults_of(root: Path) -> dict[str, Any]:
+    plan, path = tests_of(root), root / "tb/faults.yaml"
+    if not path.is_file():
+        raise ValueError(
+            "tb/faults.yaml does not exist. List each fault with id (FAULT-001), what, file (below "
+            "rtl/), find (text that stands there once), put (what to write instead) and tests."
+        )
+    listed = FaultList.model_validate(yaml.safe_load(path.read_text("utf-8")))
+    have = {test["id"] for test in plan["tests"]}
+    planted = []
+    for fault in listed.faults:
+        if unknown := sorted(set(fault.tests) - have):
+            raise ValueError(f"{fault.id}: tb/tests.yaml does not list {', '.join(unknown)}")
+        if ".." in Path(fault.file).parts or Path(fault.file).is_absolute():
+            raise ValueError(f"{fault.id}: {fault.file} is not below rtl/")
+        planted.append({**fault.model_dump(), "file": f"rtl/{fault.file.removeprefix('rtl/')}"})
+    return {**plan, "faults": planted}
+
+
+PLANS: dict[str, Callable[[Path], dict[str, Any]]] = {
+    "run_simulation": tests_of,
+    "run_fault_check": faults_of,
+}
 
 
 def evidence_of(gates: Gates, name: str) -> str:
@@ -195,6 +248,7 @@ def pack(gates: Gates, name: str, about: dict[str, Any] | None = None) -> dict[s
 def _pack_programs(packed: zipfile.ZipFile) -> None:
     packed.writestr("run.py", Path(runner.__file__).read_bytes())
     packed.writestr("vivado.py", Path(vivado.__file__).read_bytes())
+    packed.writestr("faults.py", Path(faults.__file__).read_bytes())
 
 
 def pack_search(gates: Gates, job: dict[str, Any], about: dict[str, Any], held: Any) -> Any:
@@ -322,7 +376,7 @@ def chip_tools(
                 "person finds it under Gates, takes it there and brings the result back. Say so, "
                 "and do not guess what the result will be."
             )
-        if name == "run_simulation":
+        if name in PLANS:
             tests = job_of(gates, name)["tests"]
             if not may_run(name, [f"{test['id']}: {', '.join(test['files'])}" for test in tests]):
                 raise ValueError("the person did not allow the tests to run")
@@ -344,7 +398,15 @@ def chip_tools(
         $dumpfile are kept."""
         return here_or_job("run_simulation")
 
-    return [tool(item) for item in (run_lint, run_elaboration, run_simulation)]
+    def run_fault_check() -> str:
+        """Plant each fault of tb/faults.yaml alone in a copy of rtl/, run the tests it names, and
+        write reports/faults.rpt. Every fault has to be noticed by a test, and every test has to
+        notice a fault. Each entry has id (FAULT-001), what, file (below rtl/), find (text that
+        stands there once), put (the wrong text) and tests, and "harmless" with a reason when the
+        behaviour stays the same. The tests have to pass without a fault first."""
+        return here_or_job("run_fault_check")
+
+    return [tool(item) for item in (run_lint, run_elaboration, run_simulation, run_fault_check)]
 
 
 def _tell(folder: Path, told: dict[str, Any]) -> None:

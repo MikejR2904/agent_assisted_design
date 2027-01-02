@@ -1,12 +1,12 @@
-"""Runs lint, elaboration or simulation in a folder that holds the files and ``job.json``.
+"""Runs lint, elaboration, simulation or planted faults in a folder with the files and ``job.json``.
 
 On this computer tools/flow_tools calls it. On another one, unpack a job there and run
 
     python3 run.py
 
 It needs Python 3.9 or later and nothing else, and the tool itself: verilator for lint, yosys for
-elaboration, iverilog for simulation, or Vivado for all three. It writes result-ID.zip, which the
-page takes back.
+elaboration, iverilog for simulation and faults, or Vivado for all of them. It writes
+result-ID.zip, which the page takes back.
 """
 
 from __future__ import annotations
@@ -24,14 +24,16 @@ import zipfile
 from pathlib import Path
 
 try:
-    from . import vivado
+    from . import faults, vivado
 except ImportError:
+    import faults  # type: ignore[import-not-found,no-redef]
     import vivado  # type: ignore[import-not-found,no-redef]
 
 NEEDS = {
     "run_lint": ["verilator"],
     "run_elaboration": ["yosys"],
     "run_simulation": ["iverilog", "vvp"],
+    "run_fault_check": ["iverilog", "vvp"],
 }
 VERSION = {"verilator": "--version", "yosys": "-V", "iverilog": "-V", "vvp": "-V"}
 SECONDS = 600
@@ -63,7 +65,12 @@ def run(folder: Path, job: dict) -> dict:
 
     if gone := missing(job["tool"]):
         raise ToolFailed(f"{', '.join(gone)} is not installed here")
-    work = {"run_lint": _lint, "run_elaboration": _elaborate, "run_simulation": _simulate}
+    work = {
+        "run_lint": _lint,
+        "run_elaboration": _elaborate,
+        "run_simulation": _simulate,
+        "run_fault_check": _check_faults,
+    }
     log: list[str] = []
     report = work[job["tool"]](folder, job, log)
     waves = folder / "waves"
@@ -160,6 +167,10 @@ def _simulate(folder: Path, job: dict, log: list[str]) -> str:
             "",
         ]
     )
+
+
+def _check_faults(folder: Path, job: dict, log: list[str]) -> str:
+    return faults.check(folder, job, log, sys.modules[__name__])
 
 
 def _one_test(folder: Path, job: dict, test: dict, log: list[str]) -> tuple[bool, str, dict]:

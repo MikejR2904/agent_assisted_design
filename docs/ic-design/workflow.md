@@ -3,7 +3,7 @@
 Type `/chip-flow` in a chat in the chip design. It says where the chip stands, does the part an agent may do, and
 stops where you have to decide. *Gates* shows the same next step, and so does `python -m tools.flow_gates next`.
 
-**Today the flow carries a design through specification, Verilog and simulation. No design can complete gate 3 or
+**Today the flow carries a design through specification, Verilog, simulation and planted faults. No design can complete gate 3 or
 a later one yet**, because their gates ask for reports that no program here writes.
 
 ## Who does what
@@ -24,7 +24,7 @@ a later one yet**, because their gates ask for reports that no program here writ
 | G2 Verilog | `run_elaboration` | Do the modules fit together, without latches? | yes, yosys or Vivado |
 | G3 verification | `run_simulation` | Do the tests pass? | yes, iverilog or Vivado |
 | G3 verification | `run_formal` | Are the control rules proven? | no |
-| G3 verification | `run_fault_check` | Would the tests notice a fault? | no |
+| G3 verification | `run_fault_check` | Would the tests notice a fault? | yes, iverilog or Vivado |
 | G4 synthesis | `run_synthesis` | Area and estimated timing | no |
 | G4 synthesis | `run_equivalence` | Is the netlist the same design? | no |
 | G5 physical design | `run_openroad` | Floorplan, placement, clock, routing | no |
@@ -61,7 +61,33 @@ It can once you set `status: approved` in the header of its `SKILL.md`.
 
 1. `/verify-rtl`. Tests go into `tb/` and are listed in `tb/tests.yaml`.
 2. A failed test leads back to step 2, or to step 1 when the specification is wrong.
-3. **Stops here today**: proofs and planted faults have no tool.
+3. Plant faults: list them in `tb/faults.yaml`, and `run_fault_check` shows whether the tests notice. See
+   [Planted faults](#planted-faults).
+4. **Stops here today**: proofs have no tool.
+
+#### Planted faults
+
+A test that passes says little until it was seen to fail. Each entry of `tb/faults.yaml` is one mistake a designer
+could make:
+
+    faults:
+      - id: FAULT-001
+        what: one factor is treated as unsigned
+        file: array/pe.sv                  below rtl/
+        find: $signed(a) * $signed(b)      stands in the file exactly once
+        put: a * $signed(b)
+        tests: [TEST-002]                  those that should notice
+
+The tool plants one at a time in a copy and runs the tests it names. Your files stay as they are. The gate needs at
+least one fault, none that nobody noticed, and no simulated test that never noticed one.
+
+- The tests must pass without a fault, before and after. Otherwise there is no report.
+- A fault that cannot be planted, changes only comments or does not compile counts as not noticed.
+- `harmless: why` is for a change that leaves the behaviour the same. It is planted all the same, and the report
+  names it. Judge the reason yourself when you sign.
+- A fault is noticed when the test fails in any way, also when it does not end. Whether it failed for the right
+  reason is in `reports/faults.log`.
+- The agent chooses the faults, so it can choose easy ones. Ask for one you thought of yourself.
 
 ### 4 to 6. Synthesis, layout and sign-off
 
@@ -94,9 +120,8 @@ gaps:
 
 ## What to connect next
 
-1. Planted faults. They need only the simulator, so they can run on this computer.
-2. Proofs, with SymbiYosys. After this gate 3 can be completed.
-3. Synthesis and the comparison of netlist and Verilog, with yosys and the SKY130 library.
-4. Layout, timing, power and the two checks of the layout, with OpenROAD, OpenSTA, KLayout or Magic, and Netgen.
+1. Proofs, with SymbiYosys. After this gate 3 can be completed.
+2. Synthesis and the comparison of netlist and Verilog, with yosys and the SKY130 library.
+3. Layout, timing, power and the two checks of the layout, with OpenROAD, OpenSTA, KLayout or Magic, and Netgen.
 
-Steps 2 to 4 need tools that are not on this computer. They would go to the lab server as jobs, as simulation does.
+All of them need tools that are not on this computer. They would go to the lab server as jobs, as simulation does.

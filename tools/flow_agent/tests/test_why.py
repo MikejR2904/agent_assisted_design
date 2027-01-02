@@ -64,9 +64,9 @@ def lint(project, monkeypatch):
     return run
 
 
-def tried(project):
+def tried(project, number=None):
     chats = Chats()
-    given = {"project": str(project), **LINT}
+    given = {"project": str(project), **(number or LINT)}
     answer(chats, "POST", ["why", "try"], given)
     until = time.monotonic() + 30
     while (found := answer(chats, "GET", ["why"], given))["running"]:
@@ -176,3 +176,27 @@ def test_a_tool_run_is_recorded_with_what_went_in_and_came_out(project, lint):
     held = {path.name for path in (project / ".nailong/kept").iterdir()}
     assert held == {record["report"], record["made_from"]["rtl/a.sv"]}
     assert json.dumps(record["made_from"])
+
+
+def test_a_test_that_became_too_weak_to_notice_a_fault_is_found(project, lint, monkeypatch):
+    def start(command, folder, seconds, log):
+        if not (folder / "rtl").is_dir() or command[0] != "vvp":
+            return 0, "version 12"
+        planted = "x - y" in (folder / "rtl/a.sv").read_text()
+        bad = planted and "looks" in (folder / "tb/t.sv").read_text()
+        return 0, "compared: 1\n" + ("" if bad else "result: pass\n")
+
+    monkeypatch.setattr(runner, "_start", start)
+    (project / "tb").mkdir()
+    (project / "tb/tests.yaml").write_text("tests: [{id: TEST-001, top: t, files: [t.sv]}]\n")
+    (project / "tb/faults.yaml").write_text(
+        "faults: [{id: FAULT-001, what: minus, file: a.sv, find: x + y, put: x - y, "
+        "tests: [TEST-001]}]\n"
+    )
+    (project / "tb/t.sv").write_text("looks\n")
+    lint("run_fault_check", a="x + y;\n")
+    (project / "tb/t.sv").write_text("sleeps\n")
+    lint("run_fault_check", a="x + y ;\n")
+    asked = {"report": "planted faults", "number": "planted faults nobody noticed"}
+    found = tried(project, asked)["found"]
+    assert found["verdict"] == "proven" and found["sets"] == [["tb/t.sv"]]

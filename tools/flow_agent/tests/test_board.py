@@ -160,5 +160,5 @@ def test_verification_goes_on_before_the_verilog_is_signed_and_says_what_has_no_
         ("person", "read"),
         ("agent", "run"),
         ("nobody", "run_formal"),
-        ("nobody", "run_fault_check"),
+        ("agent", "run"),
     ]

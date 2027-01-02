@@ -104,8 +104,8 @@ gates:
         asks: What is not tested or proven, such as sizes, corner cases and reset in the middle of work, and why may it stay so?
         look: ["reports/simulation.rpt", "reports/formal.rpt"]
       faults:
-        asks: Are the planted faults like the ones a designer would make? Name one that is missing.
-        look: ["reports/faults.rpt"]
+        asks: Are the planted faults like the ones a designer would make? Name one that is missing, and say whether you agree with each that is called harmless.
+        look: ["tb/faults.yaml", "reports/faults.rpt"]
     signed_by: [verification-lead]
     locks: [write_testbench]
     opens: [write_constraints, run_synthesis, run_equivalence]
@@ -134,7 +134,9 @@ gates:
         made_from: ["rtl/**/*", "tb/**/*", "formal/**/*"]
         says_it_finished: "^faults finished"
         measures:
-          planted faults nobody noticed: {find: 'not noticed: (\d+)', must: "==", limit: 0, source: REQ-VERIF-002}
+          planted faults: {find: '^planted faults: (\d+)', must: ">=", limit: 1, source: REQ-VERIF-002}
+          planted faults nobody noticed: {find: '^not noticed: (\d+)', must: "==", limit: 0, source: REQ-VERIF-002}
+          tests that noticed no fault: {find: '^tests that noticed no fault: (\d+)', must: "==", limit: 0, source: REQ-VERIF-002}
   - id: G4-synthesis
     title: Physical design may start
     asks: Are the constraints complete, and does the estimate leave room for wires?

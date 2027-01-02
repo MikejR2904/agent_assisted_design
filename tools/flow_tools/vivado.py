@@ -24,6 +24,7 @@ PROGRAMS = {
     "run_lint": ["vivado"],
     "run_elaboration": ["vivado"],
     "run_simulation": ["xvlog", "xelab", "xsim"],
+    "run_fault_check": ["xvlog", "xelab", "xsim"],
 }
 _SAFE = re.compile(r"[A-Za-z0-9_./\\:+=$ ~()-]*")
 _NO_NEWS = ("[Vivado_Tcl 4-5]", "[Common 17-69]", "[Synth 8-6156]")

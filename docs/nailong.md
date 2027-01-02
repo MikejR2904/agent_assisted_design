@@ -168,6 +168,9 @@ Simulation runs the tests listed in `tb/tests.yaml`:
 `result: pass`. One that compared nothing has not passed. What a failed
 test printed is shown to the agent, and all that the tools said is in `reports/simulation.log`. Waves of `$dumpfile` go to `reports/waves`.
 
+The agent can also plant faults in a copy of the Verilog, to see whether the tests notice: see
+[Planted faults](ic-design/workflow.md#planted-faults).
+
 ## A CPU as a task
 
 `tools/cpu_check/cpu.md` asks for a simple RV32I CPU. Copy it into an empty folder with `rtl/` and `tb/`, let the agent

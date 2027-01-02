@@ -36,7 +36,10 @@ GOOD = {
         "failed: 0\nnot run: 0\nmodel differences: 0\nrandom programs: 500\nsimulation finished",
     ),
     "run_formal": ("reports/formal.rpt", "not proven: 0\nnot reached: 0\nformal finished"),
-    "run_fault_check": ("reports/faults.rpt", "not noticed: 0\nfaults finished"),
+    "run_fault_check": (
+        "reports/faults.rpt",
+        "planted faults: 3\nnot noticed: 0\ntests that noticed no fault: 0\nfaults finished",
+    ),
     "run_synthesis": (
         "reports/synthesis.rpt",
         "unconstrained paths: 0\nestimated slack: 0.21\ncell area: 0.40\nsynthesis finished",
