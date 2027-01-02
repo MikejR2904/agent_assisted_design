@@ -43,7 +43,11 @@ SIGNING = re.compile(
     r"flow_gates|flow-gates|spec_studio|\.gates\b|let_sign|people\.yaml", re.IGNORECASE
 )
 # A skill names the tools of the flow. In a chat the coding tools write, each only in its folder.
-WRITES = {"write_rtl": "rtl", "write_testbench": "tb", "write_constraints": "constraints"}
+WRITES = {
+    "write_rtl": ("rtl",),
+    "write_testbench": ("tb", "formal"),
+    "write_constraints": ("constraints",),
+}
 RUNNERS = {"check_specification", "run_model", *TOOLS}
 
 ABOUT = """\
@@ -65,8 +69,9 @@ locked. You cannot sign, and you never say that a gate is complete or passed bef
   write_model and change_model. The paths of these tools start below that folder.
 - After a change of the specification run check_specification, and run_model when model/ changed.
 - run_lint and run_elaboration check rtl/, and run_simulation runs the tests of tb/tests.yaml.
-  run_fault_check plants the faults of tb/faults.yaml and sees whether the tests notice. When a
-  tool is not installed here, they make a job for another computer instead of a report.
+  run_fault_check plants the faults of tb/faults.yaml and sees whether the tests notice.
+  run_formal proves the assertions of formal/proofs.yaml. When a tool is not installed here, it
+  makes a job for another computer instead of a report.
 - A choice the person has not made is an open decision with a default. Never call it settled.
 - A tool that a person added, or one of an MCP server, writes only to the folders it names, and
   only when their gate is open. Anything else it changes there is put back.
@@ -105,8 +110,9 @@ def for_a_chat(skill: SkillDefinition) -> SkillDefinition:
         return skill
     allowed = ["flow_state"]
     for name in skill.allowed_tools:
-        if folder := WRITES.get(name):
-            allowed += [f"{edit}({folder}/*)" for edit in ("write_file", "edit_file")]
+        if folders := WRITES.get(name):
+            edits = ("write_file", "edit_file")
+            allowed += [f"{edit}({folder}/*)" for folder in folders for edit in edits]
         else:
             allowed.append(name)
     return dataclasses.replace(skill, allowed_tools=tuple(allowed))

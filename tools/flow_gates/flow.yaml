@@ -103,6 +103,9 @@ gates:
       gaps:
         asks: What is not tested or proven, such as sizes, corner cases and reset in the middle of work, and why may it stay so?
         look: ["reports/simulation.rpt", "reports/formal.rpt"]
+      assumptions:
+        asks: What do the proofs take for granted, and what makes each of these true in the real design?
+        look: ["reports/formal.rpt", "formal/**/*"]
       faults:
         asks: Are the planted faults like the ones a designer would make? Name one that is missing, and say whether you agree with each that is called harmless, also of the automatic ones.
         look: ["tb/faults.yaml", "reports/faults.rpt"]
@@ -126,8 +129,9 @@ gates:
         made_from: ["rtl/**/*", "formal/**/*"]
         says_it_finished: "^formal finished"
         measures:
-          assertions not proven: {find: 'not proven: (\d+)', must: "==", limit: 0, source: REQ-VERIF-004}
-          assertions never reached: {find: 'not reached: (\d+)', must: "==", limit: 0, source: REQ-VERIF-004}
+          assertions: {find: '^assertions: (\d+)', must: ">=", limit: 1, source: REQ-VERIF-004}
+          assertions not proven: {find: '^not proven: (\d+)', must: "==", limit: 0, source: REQ-VERIF-004}
+          assertions never reached: {find: '^not reached: (\d+)', must: "==", limit: 0, source: REQ-VERIF-004}
       planted faults:
         tool: run_fault_check
         report: reports/faults.rpt

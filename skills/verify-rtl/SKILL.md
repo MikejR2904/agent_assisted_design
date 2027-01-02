@@ -17,8 +17,9 @@ Goal: evidence that each requirement holds, from checks that have been seen to f
    `compared: N`, `differences: N`, and `result: pass` when it is content.
 3. Order: small directed cases, then the extremes, then random programs with random bus delays and
    slots used again. Print the seed.
-4. Prove control rules such as hazards, commit and one result for each instruction. For `a |-> b` also
-   show that `a` happens. Say up to which depth and size a proof holds.
+4. Prove control rules such as hazards, commit and one result for each instruction: see
+   [proofs](references/proofs.md), then run `run_formal`. Name the size a proof holds for and each
+   assumption.
 5. List [the planted faults](references/planted-faults.md) in `tb/faults.yaml` and run `run_fault_check`. If a fault goes
    unnoticed, repair the test first. The earlier pass was worth nothing for that claim.
 6. When a test fails, reduce it to the shortest program that still fails. Find the first cycle in which

@@ -1,5 +1,5 @@
-"""Lint, elaboration, simulation and planted faults of a chip project: run here when the tool is
-installed, or packed as a job for a computer that has it.
+"""Lint, elaboration, simulation, planted faults and proofs of a chip project: run here when the
+tool is installed, or packed as a job for a computer that has it.
 
 A job is a zip file with the files, their digests and the program that runs the tool. Its result is
 taken only once, and only while the files here are still the ones the job was made from. Who brings
@@ -26,7 +26,7 @@ from pydantic import Field, model_validator
 from tools.flow_gates.gates import Gates, Verdict, explain
 from tools.spec_gate.model import Test as SpecTest
 
-from . import faults, mutants, runner, swap, vivado
+from . import faults, mutants, proofs, runner, swap, vivado
 from .runner import NEEDS, ToolFailed, missing
 
 TOOLS = tuple(NEEDS)
@@ -83,6 +83,25 @@ class FaultList(StrictModel):
             if twice := next((item for item in held if held.count(item) > 1), None):
                 raise ValueError(f"two faults have the same {kind}: {twice}")
         return self
+
+
+class Proof(StrictModel):
+    """One module with assertions, mostly a wrapper around a block. ``depth`` is how many cycles the
+    induction looks back."""
+
+    id: str = Field(pattern=r"^PROOF-\d{3}$")
+    what: str = Field(min_length=3, max_length=200, pattern=r"^[^\r\n]+$")
+    top: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_$]*$")
+    files: list[str] = Field(min_length=1)
+    depth: int = Field(default=20, ge=1, le=1000)
+    seconds: int = Field(default=1800, ge=1, le=36_000)
+    solver: Literal["", "yices", "z3", "boolector", "bitwuzla", "cvc5"] = ""
+
+
+class ProofList(StrictModel):
+    """``formal/proofs.yaml``."""
+
+    proofs: list[Proof] = Field(min_length=1)
 
 
 def job_of(gates: Gates, name: str) -> dict[str, Any]:
@@ -147,9 +166,34 @@ def faults_of(root: Path) -> dict[str, Any]:
     return {**plan, "faults": planted, "automatic": listed.automatic}
 
 
+def proofs_of(root: Path) -> dict[str, Any]:
+    path = root / "formal/proofs.yaml"
+    if not path.is_file():
+        raise ValueError(
+            "formal/proofs.yaml does not exist. List each proof with id (PROOF-001), what, top and "
+            "files (below formal/), and depth when 20 cycles are not enough."
+        )
+    listed = ProofList.model_validate(yaml.safe_load(path.read_text("utf-8")))
+    names = [item.id for item in listed.proofs]
+    if twice := next((name for name in names if names.count(name) > 1), None):
+        raise ValueError(f"two proofs have the id {twice}")
+    for proof in listed.proofs:
+        for name in proof.files:
+            held = (root / "formal" / name).resolve()
+            if not held.is_relative_to((root / "formal").resolve()) or not held.is_file():
+                raise ValueError(f"{proof.id}: there is no file {name} in formal/")
+    return {
+        "proofs": [
+            {**proof.model_dump(), "files": [f"formal/{name}" for name in proof.files]}
+            for proof in listed.proofs
+        ]
+    }
+
+
 PLANS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "run_simulation": tests_of,
     "run_fault_check": faults_of,
+    "run_formal": proofs_of,
 }
 
 
@@ -256,6 +300,7 @@ def _pack_programs(packed: zipfile.ZipFile) -> None:
     packed.writestr("vivado.py", Path(vivado.__file__).read_bytes())
     packed.writestr("faults.py", Path(faults.__file__).read_bytes())
     packed.writestr("mutants.py", Path(mutants.__file__).read_bytes())
+    packed.writestr("proofs.py", Path(proofs.__file__).read_bytes())
 
 
 def pack_search(gates: Gates, job: dict[str, Any], about: dict[str, Any], held: Any) -> Any:
@@ -383,7 +428,7 @@ def chip_tools(
                 "person finds it under Gates, takes it there and brings the result back. Say so, "
                 "and do not guess what the result will be."
             )
-        if name in PLANS:
+        if name in {"run_simulation", "run_fault_check"}:
             tests = job_of(gates, name)["tests"]
             if not may_run(name, [f"{test['id']}: {', '.join(test['files'])}" for test in tests]):
                 raise ValueError("the person did not allow the tests to run")
@@ -417,7 +462,16 @@ def chip_tools(
         under "automatic" in tb/faults.yaml, such as AUTO-1a2b3c: why. The person judges it."""
         return here_or_job("run_fault_check")
 
-    return [tool(item) for item in (run_lint, run_elaboration, run_simulation, run_fault_check)]
+    def run_formal() -> str:
+        """Prove the assertions of formal/proofs.yaml with SymbiYosys and write reports/formal.rpt.
+        Each proof has id (PROOF-001), what, top and files (below formal/), and may have depth,
+        seconds and solver. Write "if (condition) assert(what follows);" in a clocked always block:
+        |-> and ##1 are not understood. The tool also looks for a run that reaches each condition,
+        and lists every assumption, because a proof holds only where they do."""
+        return here_or_job("run_formal")
+
+    made = (run_lint, run_elaboration, run_simulation, run_fault_check, run_formal)
+    return [tool(item) for item in made]
 
 
 def _tell(folder: Path, told: dict[str, Any]) -> None:

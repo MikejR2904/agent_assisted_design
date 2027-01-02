@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from nailong_agent_sdk.starter import ToolEvent
 
+from tools.flow_agent import next_step
 from tools.flow_agent.board import board, decide, let_sign
 from tools.flow_gates.__main__ import open_gates
 
@@ -146,7 +147,10 @@ def test_what_comes_next_says_who_has_to_do_it(chip, monkeypatch):
     assert all("write rtl/, which is empty" in s["text"] for s in shown["next"]["steps"])
 
 
-def test_verification_goes_on_before_the_verilog_is_signed_and_says_what_has_no_tool(chip):
+def test_verification_goes_on_before_the_verilog_is_signed_and_says_what_has_no_tool(
+    chip, monkeypatch
+):
+    monkeypatch.setattr(next_step, "RUNNERS", next_step.RUNNERS - {"run_formal"})
     sign(chip, ready(chip))
     (chip / "rtl").mkdir()
     (chip / "rtl/a.sv").write_text("module a; endmodule\n")

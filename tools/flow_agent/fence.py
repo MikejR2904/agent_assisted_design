@@ -24,6 +24,7 @@ from nailong_agent_sdk.starter import McpTools
 OPENED_BY = {
     "rtl": "write_rtl",
     "tb": "write_testbench",
+    "formal": "write_testbench",
     "constraints": "write_constraints",
     "model": "write_model",
 }

@@ -1,12 +1,13 @@
-"""Runs lint, elaboration, simulation or planted faults in a folder with the files and ``job.json``.
+"""Runs lint, elaboration, simulation, planted faults or proofs in a folder that holds the files and
+``job.json``.
 
 On this computer tools/flow_tools calls it. On another one, unpack a job there and run
 
     python3 run.py
 
 It needs Python 3.9 or later and nothing else, and the tool itself: verilator for lint, yosys for
-elaboration, iverilog for simulation and faults, or Vivado for all of them. It writes
-result-ID.zip, which the page takes back.
+elaboration, iverilog for simulation and faults, or Vivado for all of these, and SymbiYosys for
+proofs. It writes result-ID.zip, which the page takes back.
 """
 
 from __future__ import annotations
@@ -24,9 +25,10 @@ import zipfile
 from pathlib import Path
 
 try:
-    from . import faults, vivado
+    from . import faults, proofs, vivado
 except ImportError:
     import faults  # type: ignore[import-not-found,no-redef]
+    import proofs  # type: ignore[import-not-found,no-redef]
     import vivado  # type: ignore[import-not-found,no-redef]
 
 NEEDS = {
@@ -34,8 +36,15 @@ NEEDS = {
     "run_elaboration": ["yosys"],
     "run_simulation": ["iverilog", "vvp"],
     "run_fault_check": ["iverilog", "vvp"],
+    "run_formal": ["sby", "yosys"],
 }
-VERSION = {"verilator": "--version", "yosys": "-V", "iverilog": "-V", "vvp": "-V"}
+VERSION = {
+    "verilator": "--version",
+    "yosys": "-V",
+    "iverilog": "-V",
+    "vvp": "-V",
+    "sby": "--version",
+}
 SECONDS = 600
 LONGEST_LOG = 200_000
 MOST_LINES = 25
@@ -47,13 +56,13 @@ class ToolFailed(Exception):
 
 
 def missing(tool: str) -> list[str]:
-    """What has to be installed first. Vivado can stand in for every one of these tools."""
+    """What has to be installed first. Vivado can stand in for all but the proofs."""
 
     return [] if with_vivado(tool) else _absent(tool)
 
 
 def with_vivado(tool: str) -> bool:
-    return bool(_absent(tool)) and vivado.home() is not None
+    return tool in vivado.PROGRAMS and bool(_absent(tool)) and vivado.home() is not None
 
 
 def _absent(tool: str) -> list[str]:
@@ -70,6 +79,7 @@ def run(folder: Path, job: dict) -> dict:
         "run_elaboration": _elaborate,
         "run_simulation": _simulate,
         "run_fault_check": _check_faults,
+        "run_formal": _prove,
     }
     log: list[str] = []
     report = work[job["tool"]](folder, job, log)
@@ -171,6 +181,10 @@ def _simulate(folder: Path, job: dict, log: list[str]) -> str:
 
 def _check_faults(folder: Path, job: dict, log: list[str]) -> str:
     return faults.check(folder, job, log, sys.modules[__name__])
+
+
+def _prove(folder: Path, job: dict, log: list[str]) -> str:
+    return proofs.prove(folder, job, log, sys.modules[__name__])
 
 
 def _one_test(folder: Path, job: dict, test: dict, log: list[str]) -> tuple[bool, str, dict]:

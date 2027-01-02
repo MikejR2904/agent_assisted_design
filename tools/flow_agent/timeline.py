@@ -36,6 +36,7 @@ WATCHED = COMMAND_TOOLS | {
     "run_elaboration",
     "run_simulation",
     "run_fault_check",
+    "run_formal",
 }
 _EDITS = {"write_file", "edit_file", "notebook_edit"}
 

@@ -226,6 +226,7 @@ class Why:
         words = {
             "run_model": "the programs of model/ as they were in these runs",
             "run_simulation": "the tests of tb/ as they were in these runs",
+            "run_formal": "the proofs of formal/ as they were in these runs",
             "run_fault_check": "the tests and faults of tb/ as they were in these runs",
         }
         return words.get(self.item.tool, "")

@@ -3,8 +3,9 @@
 Type `/chip-flow` in a chat in the chip design. It says where the chip stands, does the part an agent may do, and
 stops where you have to decide. *Gates* shows the same next step, and so does `python -m tools.flow_gates next`.
 
-**Today the flow carries a design through specification, Verilog, simulation and planted faults. No design can complete gate 3 or
-a later one yet**, because their gates ask for reports that no program here writes.
+**Today the flow carries a design through specification, Verilog, simulation, planted faults and proofs. Gate 3 can be completed once SymbiYosys
+has run on a computer that has it. No design can complete gate 4 or a later one yet**, because their gates ask for
+reports that no program here writes.
 
 ## Who does what
 
@@ -23,7 +24,7 @@ a later one yet**, because their gates ask for reports that no program here writ
 | G2 Verilog | `run_lint` | Is the code clean? | yes, verilator or Vivado |
 | G2 Verilog | `run_elaboration` | Do the modules fit together, without latches? | yes, yosys or Vivado |
 | G3 verification | `run_simulation` | Do the tests pass? | yes, iverilog or Vivado |
-| G3 verification | `run_formal` | Are the control rules proven? | no |
+| G3 verification | `run_formal` | Are the control rules proven? | yes, SymbiYosys, mostly on another computer |
 | G3 verification | `run_fault_check` | Would the tests notice a fault? | yes, iverilog or Vivado |
 | G4 synthesis | `run_synthesis` | Area and estimated timing | no |
 | G4 synthesis | `run_equivalence` | Is the netlist the same design? | no |
@@ -103,6 +104,32 @@ take turns. The same Verilog always gives the same faults. They show how much th
 - *automatic faults noticed* is a fairer measure of the tests than the faults someone chose. It is no proof: 20 faults
   are a sample, and a real mistake can be of a kind the rules do not know, such as a forgotten case.
 
+#### Proofs
+
+A test tries some cases. A proof covers every case, for the rule it states and no other. `formal/proofs.yaml` lists them:
+
+    proofs:
+      - id: PROOF-001
+        what: an instruction gives one result
+        top: commit_checks                 the module with the assertions, mostly a wrapper around a block
+        files: [commit_checks.sv]          below formal/
+        depth: 20                          cycles the induction looks back, 20 when left out
+
+An assertion has the form `if (busy) assert (!done);` in a clocked `always` block. The free yosys does not read `|->`.
+The tool asks two questions about each proof:
+
+- Does every assertion hold in a run of any length? "No wrong run of up to 20 cycles was found" is not yet a proof. It
+  needs more depth, or another assertion that says what always holds in between.
+- Is each condition ever true? `if (busy) assert (...)` is proven as well when `busy` never happens, and says nothing.
+
+The gate needs at least one assertion, all proven and all reached. What to look at when you sign:
+
+- **Every `assume` in the report.** The proof holds only where these hold. A wrong one can hide a real fault.
+- Whether the assertions say what the requirement says. No tool knows that.
+- The size. A proof for four slots says nothing about sixteen.
+
+For a wrong run, the waves are in `reports/waves/PROOF-001.vcd`.
+
 ### 4 to 6. Synthesis, layout and sign-off
 
 `/synthesize`, `/place-and-route` and `/sign-off` hold the advice for these steps. The gates and their limits are
@@ -134,8 +161,8 @@ gaps:
 
 ## What to connect next
 
-1. Proofs, with SymbiYosys. After this gate 3 can be completed.
-2. Synthesis and the comparison of netlist and Verilog, with yosys and the SKY130 library.
-3. Layout, timing, power and the two checks of the layout, with OpenROAD, OpenSTA, KLayout or Magic, and Netgen.
+1. Synthesis and the comparison of netlist and Verilog, with yosys and the SKY130 library.
+2. Layout, timing, power and the two checks of the layout, with OpenROAD, OpenSTA, KLayout or Magic, and Netgen.
 
-All of them need tools that are not on this computer. They would go to the lab server as jobs, as simulation does.
+All of them, and the proofs, need tools that are not on this computer. They would go to the lab server as jobs, as the proofs do. The proofs were built from the
+source of SymbiYosys and tried with a stand-in only, so the first real run may show something to repair.

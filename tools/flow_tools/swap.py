@@ -16,7 +16,12 @@ from pathlib import Path
 MOST_RUNS = 60
 FEW = 8
 VERILOG = (".v", ".sv")
-LISTS = ("tb/tests.yaml", "specifications/verification/tests.yaml", "tb/faults.yaml")
+LISTS = (
+    "tb/tests.yaml",
+    "specifications/verification/tests.yaml",
+    "tb/faults.yaml",
+    "formal/proofs.yaml",
+)
 NO_LISTS = " ".join("-" for _ in LISTS)
 OPERATORS = {"<=": lambda a, b: a <= b, ">=": lambda a, b: a >= b, "==": lambda a, b: a == b}
 
